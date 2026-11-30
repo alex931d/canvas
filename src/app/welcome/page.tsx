@@ -260,7 +260,7 @@ export default function WelcomePage() {
             </div>
 
             <Reveal className="mt-14">
-              {/* Flickers on as it scrolls into view, bends as you scroll past, and opens a drawing. */}
+              {/* Its edge flutters a little near the cursor; it opens a drawing. */}
               <FlickerImage
                 src={editorScreenshot}
                 alt="The canvas editor: the tool sidebar, pen options, a pasted textbook example with a highlight and a red note, handwritten working with a boxed answer, and a hand-drawn graph."

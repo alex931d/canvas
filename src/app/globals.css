@@ -426,21 +426,18 @@
   box-shadow: 0 0 0 4px rgb(39 124 120 / 0.35);
 }
 
-/* The front page's picture, clicked: the screen flickers dark before the
-   link opens (src/components/landing/flicker-image.tsx). */
-@keyframes flicker-out {
-  0% { opacity: 0; }
-  12% { opacity: 0.85; }
-  20% { opacity: 0.15; }
-  34% { opacity: 0.9; }
-  42% { opacity: 0.4; }
-  60%, 100% { opacity: 1; }
+/* The equalizer that follows the cursor over the front page's picture
+   (src/components/landing/flicker-image.tsx). */
+@keyframes flicker-eq {
+  0%, 100% { height: 30%; }
+  50% { height: 100%; }
 }
-.flicker-out {
-  position: fixed;
-  inset: 0;
-  z-index: 80;
-  pointer-events: none;
-  background: #121115;
-  animation: flicker-out 600ms steps(1, end) forwards;
+.flicker-eq-bar {
+  height: 60%;
+  animation: flicker-eq 0.85s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flicker-eq-bar {
+    animation: none;
+  }
 }
