@@ -58,6 +58,7 @@ async function decor(page) {
     petals: Number(document.querySelector("[data-season-effects] canvas[data-particles-kind=petals]")?.dataset.particles ?? 0),
     bats: document.querySelectorAll("[data-season-effects] .season-bat").length,
     scene: document.querySelector("[data-season-scene]")?.dataset.seasonScene ?? null,
+    lights: document.querySelectorAll("[data-season-lights]").length,
     toggle: [...document.querySelectorAll("button")].find((b) => /decorations$/.test(b.textContent))?.textContent ?? null,
   }));
 }
@@ -122,6 +123,7 @@ try {
     if (want === "halloween") check("Halloween has bats flying", d.bats === 3);
     if (want === "easter") check("Easter has spring petals", d.petals > 5, `${d.petals} petals`);
     check(`the landing page's scenery: ${want ? SCENES[want] : "none"}`, d.scene === want, String(d.scene));
+    check(`${want === "christmas" ? "Christmas lights strung round the page" : "no Christmas lights"}`, want === "christmas" ? d.lights === 3 : d.lights === 0, `${d.lights} strings`);
     await page.browserContext().close();
   }
 
@@ -144,6 +146,23 @@ try {
   }
   const moved = poses[0].map((_, i) => new Set(poses.map((p) => p[i])).size > 1).filter(Boolean).length;
   check("the elves wave", town.waving && moved >= 3, `${moved} of 5 arms moved`);
+  const lights = await xmas.evaluate(() => {
+    const strings = [...document.querySelectorAll("[data-season-lights]")];
+    const top = strings.find((s) => s.closest("header"));
+    const logo = document.querySelector("header a").getBoundingClientRect();
+    return {
+      bulbs: strings.map((s) => s.querySelectorAll("[data-bulb]").length),
+      twinkle: strings.every((s) => [...s.querySelectorAll("[data-bulb]")].every((b) => getComputedStyle(b).animationName === "season-twinkle")),
+      // the top string hangs above the logo and links, not over them
+      clear: top ? top.getBoundingClientRect().bottom <= logo.top : false,
+      clicks: strings.every((s) => getComputedStyle(s).pointerEvents === "none"),
+    };
+  });
+  check(
+    "the lights twinkle along the top of the page, the hero and the closing board, clear of the logo and links",
+    lights.bulbs.length === 3 && lights.bulbs.every((n) => n >= 10) && lights.twinkle && lights.clear && lights.clicks,
+    JSON.stringify(lights),
+  );
   await xmas.browserContext().close();
 
   // Halloween: lanterns sputter out and catch again, each on its own.
@@ -221,6 +240,13 @@ try {
   const calmDark = await calmOctober.evaluate(() => document.documentElement.hasAttribute("data-lights-out") || !!document.querySelector("[data-lights-out-overlay]"));
   check("with reduced motion the lanterns stay lit and the lights stay on", !calmOut && !calmDark);
   await calmOctober.browserContext().close();
+  const calmDecember = await visitor("2026-12-10T12:00");
+  await calmDecember.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await calmDecember.goto(BASE, { waitUntil: "networkidle0" });
+  await calmDecember.waitForSelector("[data-season-lights] [data-bulb]");
+  const calmLights = await calmDecember.$$eval("[data-season-lights] [data-bulb]", (bs) => bs.every((b) => getComputedStyle(b).animationName === "none"));
+  check("with reduced motion the Christmas lights stay steady", calmLights);
+  await calmDecember.browserContext().close();
   const head = await fetch(BASE);
   check(
     "the landing page is still prerendered (the theme is worked out in the browser)",
@@ -259,7 +285,7 @@ try {
   const afterReload = await decor(july);
   check(
     "Hide Christmas decorations removes them, and it's remembered",
-    hidden.decor.length === 0 && hidden.effects === null && hidden.scene === null && afterReload.decor.length === 0 && afterReload.scene === null && afterReload.toggle === "Show Christmas decorations",
+    hidden.decor.length === 0 && hidden.effects === null && hidden.scene === null && hidden.lights === 0 && afterReload.decor.length === 0 && afterReload.scene === null && afterReload.lights === 0 && afterReload.toggle === "Show Christmas decorations",
     JSON.stringify(afterReload),
   );
   await july.click("xpath/.//button[normalize-space()='Show Christmas decorations']");
@@ -284,12 +310,13 @@ try {
       season: aside?.dataset.season ?? null,
       art: aside?.querySelectorAll("[data-season-decor] svg").length ?? 0,
       snow: Number(aside?.querySelector("canvas[data-particles-kind=snow]")?.dataset.particles ?? 0),
+      lights: aside?.querySelectorAll("[data-season-lights] [data-bulb]").length ?? 0,
       edge: active ? getComputedStyle(active).borderImageSource : "",
     };
   });
   check(
-    "the menu gets snow, candy canes and a candy-striped tab",
-    menu.season === "christmas" && menu.art >= 1 && menu.snow > 0 && /repeating-linear-gradient/.test(menu.edge),
+    "the menu gets snow, candy canes, a string of lights and a candy-striped tab",
+    menu.season === "christmas" && menu.art >= 1 && menu.snow > 0 && menu.lights >= 6 && /repeating-linear-gradient/.test(menu.edge),
     JSON.stringify({ ...menu, edge: menu.edge.slice(0, 40) }),
   );
 
