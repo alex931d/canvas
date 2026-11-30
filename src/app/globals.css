@@ -425,3 +425,22 @@
 .kit-range:focus-visible::-moz-range-thumb {
   box-shadow: 0 0 0 4px rgb(39 124 120 / 0.35);
 }
+
+/* The front page's picture, clicked: the screen flickers dark before the
+   link opens (src/components/landing/flicker-image.tsx). */
+@keyframes flicker-out {
+  0% { opacity: 0; }
+  12% { opacity: 0.85; }
+  20% { opacity: 0.15; }
+  34% { opacity: 0.9; }
+  42% { opacity: 0.4; }
+  60%, 100% { opacity: 1; }
+}
+.flicker-out {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  background: #121115;
+  animation: flicker-out 600ms steps(1, end) forwards;
+}
