@@ -1,8 +1,8 @@
 import { Check, Cloud, HardDrive, Minus, Plus } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import editorScreenshot from "@/components/landing/editor.webp";
+import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
@@ -271,12 +271,13 @@ export default function WelcomePage() {
             </div>
 
             <Reveal className="mt-14">
-              <Image
+              {/* Flickers on as it scrolls into view, bends as you scroll past, and opens a drawing. */}
+              <FlickerImage
                 src={editorScreenshot}
                 alt="The canvas editor: the tool sidebar, pen options, a pasted textbook example with a highlight and a red note, handwritten working with a boxed answer, and a hand-drawn graph."
                 sizes="(min-width: 1392px) 1216px, (min-width: 640px) calc(100vw - 144px), calc(100vw - 64px)"
-                placeholder="blur"
-                className="h-auto w-full rounded-xl shadow-float ring-1 ring-grey-900/10"
+                href="/local/new"
+                label="Start drawing"
               />
             </Reveal>
           </div>

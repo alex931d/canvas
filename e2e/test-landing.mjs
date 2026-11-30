@@ -24,7 +24,7 @@ check(
 );
 check("/welcome serves the same page", (await fetch(`${BASE}/welcome`)).status === 200);
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--enable-unsafe-swiftshader"] });
 const problems = [];
 async function newPage(ctx, viewport) {
   const page = await ctx.newPage();
@@ -46,7 +46,7 @@ const outline = await page.evaluate(() => ({
   landmarks: ["header", "main", "footer"].every((t) => document.querySelector(t)),
   imgsWithoutAlt: [...document.querySelectorAll("img")].filter((i) => !i.getAttribute("alt")).length,
   demo: document.querySelector("figure[role=img]")?.getAttribute("aria-label") ?? "",
-  start: [...document.querySelectorAll("a[href='/local/new']")].map((a) => a.textContent.trim()),
+  start: [...document.querySelectorAll("a[href='/local/new']:not([data-flicker])")].map((a) => a.textContent.trim()),
   canvas: [...document.querySelectorAll("header a[href='/local']")].map((a) => a.textContent.trim()),
   signup: [...document.querySelectorAll("a[href='/signup']")].length,
   pricing: [...document.querySelectorAll("a[href='/pricing']")].map((a) => a.textContent.trim()),
@@ -101,6 +101,51 @@ await page.waitForFunction(() => {
 }, { timeout: 10000 }).catch(() => {});
 const shot = await page.$eval("img[alt^='The canvas editor']", (img) => ({ w: img.naturalWidth, src: img.currentSrc }));
 check("the editor screenshot loads as an optimised image", shot.w > 0 && /\/_next\/image\?/.test(shot.src), `${shot.w}px`);
+
+// …drawn with WebGL so it flickers on, bends and flickers out when clicked
+const flicker = await page
+  .waitForSelector("[data-flicker=live]", { timeout: 10000 })
+  .then(() =>
+    page.$eval("[data-flicker]", (a) => ({
+      href: a.getAttribute("href"),
+      name: a.textContent.trim(),
+      canvas: !!a.querySelector("canvas:not(.hidden)"),
+      imgHidden: getComputedStyle(a.querySelector("img")).opacity === "0",
+    })),
+  )
+  .catch(() => null);
+check(
+  "the screenshot is drawn with WebGL and links to a new drawing",
+  flicker?.href === "/local/new" && /^Start drawing/.test(flicker.name) && flicker.canvas && flicker.imgHidden,
+  JSON.stringify(flicker),
+);
+const shotBox = await page.$eval("[data-flicker] img", (img) => {
+  const r = img.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+});
+await page.mouse.move(shotBox.x, shotBox.y);
+await page.mouse.move(shotBox.x + 30, shotBox.y - 10, { steps: 4 });
+await sleep(300);
+check("a pill follows the cursor over it", await page.$eval("[data-flicker] span.rounded-full", (p) => p.textContent === "Start drawing" && getComputedStyle(p).opacity === "1"));
+const leaving = page.waitForFunction(() => location.pathname.startsWith("/local"), { timeout: 10000 }).then(() => true).catch(() => false);
+await page.mouse.click(shotBox.x + 30, shotBox.y - 10);
+const shade = await page.waitForSelector(".flicker-out", { timeout: 2000 }).then(() => true).catch(() => false);
+check("clicking it flickers the screen dark, then opens a drawing", shade && (await leaving), page.url());
+await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+
+// With reduced motion it's the plain picture and a plain link.
+const calm = await browser.newPage();
+await calm.setViewport({ width: 1280, height: 900 });
+await calm.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+await calm.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+await calm.$eval("[data-flicker]", (a) => a.scrollIntoView({ block: "center" }));
+await sleep(800);
+const calmShot = await calm.$eval("[data-flicker]", (a) => ({
+  mode: a.dataset.flicker,
+  imgShown: getComputedStyle(a.querySelector("img")).opacity === "1",
+}));
+check("with reduced motion the screenshot is the plain picture", calmShot.mode === "plain" && calmShot.imgShown, JSON.stringify(calmShot));
+await calm.close();
 
 await page.evaluate(() => scrollTo(0, 0));
 await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("header a[href='/local']")]);
