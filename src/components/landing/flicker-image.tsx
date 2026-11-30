@@ -2,27 +2,25 @@
 
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { FlickerScene } from "./flicker-scene";
 
 /**
- * A picture that links somewhere, drawn with WebGL so it can flicker and
- * bend: it flickers on the first time it scrolls into view, bends with the
- * scroll and under the cursor, shows a pill that follows the cursor, and
- * when clicked the screen flickers dark before the link opens.
+ * A picture that links somewhere, drawn with WebGL so it can move a little:
+ * near the cursor its edge flutters, a few pixels at most, and scrolling
+ * bows it gently. A small equalizer follows the cursor over it.
  *
  * The plain <img> is always there underneath (and is what screen readers,
  * search engines, no-JavaScript and no-WebGL browsers get); with reduced
- * motion it's all that's shown and the link opens straight away.
+ * motion it's all that's shown.
  */
 
 type Mode = "plain" | "live";
 
 const RADIUS = 12; // rounded-xl
-/** Room around the picture for it to bend into, in CSS px. */
-const MARGIN = { x: 40, y: 90 };
+/** Room around the picture for it to move into, in CSS px. */
+const MARGIN = { x: 24, y: 32 };
 
 export function FlickerImage({
   src,
@@ -36,15 +34,14 @@ export function FlickerImage({
   alt: string;
   sizes: string;
   href: string;
-  /** What the link does, on the pill and for screen readers ("Start drawing"). */
+  /** What the link does, for screen readers ("Start drawing"). */
   label: string;
   className?: string;
 }) {
-  const router = useRouter();
   const linkRef = useRef<HTMLAnchorElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pillRef = useRef<HTMLSpanElement>(null);
+  const cursorRef = useRef<HTMLSpanElement>(null);
   const sceneRef = useRef<FlickerScene | null>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
   const [mode, setMode] = useState<Mode>("plain");
@@ -60,7 +57,6 @@ export function FlickerImage({
     if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) return;
 
     let disposed = false;
-    let seen = false;
     let visible = false;
     let resizeObserver: ResizeObserver | null = null;
     let viewObserver: IntersectionObserver | null = null;
@@ -75,7 +71,6 @@ export function FlickerImage({
       try {
         scene = createFlickerScene(canvas, img, RADIUS, MARGIN);
       } catch {
-        setMode("plain");
         return;
       }
       sceneRef.current = scene;
@@ -88,17 +83,10 @@ export function FlickerImage({
       resizeObserver.observe(img);
       // A bigger or smaller version loads when the window is resized.
       img.addEventListener("load", scene.refresh);
-      viewObserver = new IntersectionObserver(
-        ([entry]) => {
-          visible = entry.isIntersecting;
-          scene.running(visible && document.visibilityState === "visible");
-          if (entry.intersectionRatio >= 0.3 && !seen) {
-            seen = true;
-            scene.reveal();
-          }
-        },
-        { threshold: [0, 0.3] },
-      );
+      viewObserver = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        scene.running(visible && document.visibilityState === "visible");
+      });
       viewObserver.observe(link);
       setMode("live");
     };
@@ -123,32 +111,16 @@ export function FlickerImage({
     const r = img.getBoundingClientRect();
     const prev = last.current ?? { x: e.clientX, y: e.clientY };
     last.current = { x: e.clientX, y: e.clientY };
-    sceneRef.current?.pointer((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, e.clientX - prev.x, e.clientY - prev.y);
-    const pill = pillRef.current;
-    if (pill) pill.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px) translate(-50%, -150%)`;
-  };
-
-  const onClick = (e: React.MouseEvent) => {
-    const scene = sceneRef.current;
-    if (!scene || mode !== "live" || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    // The screen flickers dark while the picture flickers out, then the link opens.
-    const shade = document.createElement("div");
-    shade.className = "flicker-out";
-    shade.setAttribute("aria-hidden", "true");
-    document.body.appendChild(shade);
-    void scene.exit().then(() => {
-      router.push(href);
-      // Lift the shade once the next page is up (or if leaving was cancelled).
-      setTimeout(() => shade.remove(), 1500);
-    });
+    const moved = Math.hypot(e.clientX - prev.x, e.clientY - prev.y);
+    sceneRef.current?.pointer((e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height, moved);
+    const cursor = cursorRef.current;
+    if (cursor) cursor.style.transform = `translate(${e.clientX - r.left}px, ${e.clientY - r.top}px) translate(-50%, -50%)`;
   };
 
   return (
     <Link
       ref={linkRef}
       href={href}
-      onClick={onClick}
       onPointerEnter={() => {
         last.current = null;
         setHovering(true);
@@ -162,7 +134,7 @@ export function FlickerImage({
       data-flicker={mode}
       className={cn(
         "group relative block rounded-xl focus-visible:ring-[3px] focus-visible:ring-green/40 focus-visible:outline-none",
-        mode === "live" && "cursor-none",
+        mode === "live" && "[@media(pointer:fine)]:cursor-none",
         className,
       )}
     >
@@ -185,15 +157,19 @@ export function FlickerImage({
         style={{ left: -MARGIN.x, top: -MARGIN.y, width: `calc(100% + ${MARGIN.x * 2}px)`, height: `calc(100% + ${MARGIN.y * 2}px)` }}
       />
       {mode === "live" ? (
+        // A small equalizer in place of the cursor.
         <span
-          ref={pillRef}
+          ref={cursorRef}
           aria-hidden
+          data-flicker-cursor=""
           className={cn(
-            "pointer-events-none absolute top-0 left-0 rounded-full bg-white px-4 py-2 text-sm font-bold whitespace-nowrap text-grey-900 shadow-float ring-1 ring-grey-900/10 transition-opacity duration-200 [@media(pointer:coarse)]:hidden",
+            "pointer-events-none absolute top-0 left-0 flex h-3.5 items-end gap-[2px] drop-shadow-[0_0_2px_rgba(255,255,255,0.9)] transition-opacity duration-200 [@media(pointer:coarse)]:hidden",
             hovering ? "opacity-100" : "opacity-0",
           )}
         >
-          {label}
+          {[0, 1, 2, 3, 4].map((i) => (
+            <span key={i} className="flicker-eq-bar w-[2px] rounded-[1px] bg-grey-900" style={{ animationDelay: `${i * -0.17}s` }} />
+          ))}
         </span>
       ) : null}
     </Link>
