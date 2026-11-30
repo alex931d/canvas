@@ -67,14 +67,37 @@ const adminPage = await visitor();
 const ada = await signUp(adminPage, { name: "Ada Seasons", email: uniqueEmail("seasons") });
 spawnSync("node", ["scripts/role.mjs", "set", ada.email, "admin"]);
 async function setMode(mode) {
-  await adminPage.goto(`${BASE}/admin`, { waitUntil: "networkidle0" });
+  // The admin's tab to the front: pages opened since leave it in the
+  // background, where the browser holds back its scripts.
+  await adminPage.bringToFront();
+  // "load", not "networkidle0": the browser refreshes the cached theme in the
+  // background, and that request can stay listed as open.
+  await adminPage.goto(`${BASE}/admin`, { waitUntil: "load" });
   await adminPage.waitForSelector("#season-title");
-  await adminPage.$eval(`input[name=mode][value=${mode}]`, (i) => i.click());
+  // Pick it once the page has started up: a click before that is lost. The
+  // stored mode is the one checked in the page as sent (defaultChecked).
+  const stored = await adminPage.waitForFunction(
+    (m) => {
+      const input = document.querySelector(`input[name=mode][value=${m}]`);
+      if (input.defaultChecked) return "stored";
+      // Away and back: a click on an option that's already ticked changes nothing.
+      document.querySelector("input[name=mode]:not([value=" + m + "])").click();
+      input.click();
+      const save = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save theme");
+      return save && !save.disabled ? "picked" : false;
+    },
+    { timeout: 15_000, polling: 250 },
+    mode,
+  );
+  if ((await stored.jsonValue()) === "stored") return ""; // already set
   const button = "xpath/.//button[normalize-space()='Save theme']";
-  if (await adminPage.$eval(button, (b) => b.disabled)) return ""; // already set
+  // The page fetches the new mode for itself (waited for directly: a background
+  // refresh of the cached mode can keep the network from ever going quiet).
+  const refetched = adminPage.waitForResponse((r) => r.url().endsWith("/api/site/theme"), { timeout: 10_000 }).catch(() => null);
   await adminPage.click(button);
   await adminPage.waitForFunction(() => /^Saved\./.test(document.querySelector("[role=status]")?.textContent ?? ""), { timeout: 10_000 });
-  await adminPage.waitForNetworkIdle({ idleTime: 300 }); // the page fetches the new mode for itself
+  await refetched;
+  await sleep(300);
   return adminPage.$eval("[role=status]", (n) => n.textContent);
 }
 
@@ -334,10 +357,24 @@ try {
   await support.goto(`${BASE}/admin`, { waitUntil: "networkidle0" });
   await support.waitForSelector("[data-testid=users-table]");
   check("support staff don't get the setting", !(await support.$("#season-title")));
-  await adminPage.goto(`${BASE}/admin`, { waitUntil: "networkidle0" });
+  // The admin's tab to the front: pages opened since leave it in the
+  // background, where the browser holds back its scripts.
+  await adminPage.bringToFront();
+  // "load", not "networkidle0": the browser refreshes the cached theme in the
+  // background, and that request can stay listed as open.
+  await adminPage.goto(`${BASE}/admin`, { waitUntil: "load" });
   await adminPage.waitForSelector("#season-title");
   sql(`update users set role = 'support' where id = '${ada.id}'`);
-  await adminPage.$eval("input[name=mode][value=christmas]", (i) => i.click());
+  // Once the page has started up (see setMode): pick Christmas over Off.
+  await adminPage.waitForFunction(
+    () => {
+      document.querySelector("input[name=mode][value=off]").click();
+      document.querySelector("input[name=mode][value=christmas]").click();
+      const save = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Save theme");
+      return save && !save.disabled;
+    },
+    { timeout: 15_000, polling: 250 },
+  );
   await adminPage.click("xpath/.//button[normalize-space()='Save theme']");
   await adminPage.waitForSelector("[role=alert]", { timeout: 10_000 }).catch(() => {});
   check(
