@@ -8,8 +8,9 @@ import type { FlickerScene } from "./flicker-scene";
 
 /**
  * A picture that links somewhere, drawn with WebGL so it can move a little:
- * near the cursor its edge flutters, a few pixels at most, and scrolling
- * bows it gently. A small equalizer follows the cursor over it.
+ * near the cursor (or a finger, on phones and tablets) its edge flutters, a
+ * few pixels at most, and scrolling bows it gently. A small equalizer
+ * follows a mouse over it.
  *
  * The plain <img> is always there underneath (and is what screen readers,
  * search engines, no-JavaScript and no-WebGL browsers get); with reduced
@@ -92,11 +93,41 @@ export function FlickerImage({
     };
     const onVisibility = () => sceneRef.current?.running(visible && document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVisibility);
+
+    // Phones and tablets: the edge ripples under a finger as it touches or
+    // scrolls across the picture (passive, so scrolling stays smooth).
+    let lastTouch: { x: number; y: number } | null = null;
+    let release: ReturnType<typeof setTimeout> | undefined;
+    const onTouch = (e: TouchEvent) => {
+      const scene = sceneRef.current;
+      const t = e.touches[0];
+      if (!scene || !t) return;
+      const r = img.getBoundingClientRect();
+      const moved = lastTouch ? Math.hypot(t.clientX - lastTouch.x, t.clientY - lastTouch.y) : 0;
+      lastTouch = { x: t.clientX, y: t.clientY };
+      scene.pointer((t.clientX - r.left) / r.width, 1 - (t.clientY - r.top) / r.height, moved);
+      scene.hover(true);
+      clearTimeout(release);
+    };
+    const onTouchEnd = () => {
+      lastTouch = null;
+      clearTimeout(release);
+      release = setTimeout(() => sceneRef.current?.hover(false), 600);
+    };
+    link.addEventListener("touchstart", onTouch, { passive: true });
+    link.addEventListener("touchmove", onTouch, { passive: true });
+    link.addEventListener("touchend", onTouchEnd, { passive: true });
+    link.addEventListener("touchcancel", onTouchEnd, { passive: true });
     void start();
 
     return () => {
       disposed = true;
+      clearTimeout(release);
       document.removeEventListener("visibilitychange", onVisibility);
+      link.removeEventListener("touchstart", onTouch);
+      link.removeEventListener("touchmove", onTouch);
+      link.removeEventListener("touchend", onTouchEnd);
+      link.removeEventListener("touchcancel", onTouchEnd);
       resizeObserver?.disconnect();
       viewObserver?.disconnect();
       if (sceneRef.current) img.removeEventListener("load", sceneRef.current.refresh);
@@ -107,7 +138,8 @@ export function FlickerImage({
 
   const onPointerMove = (e: React.PointerEvent) => {
     const img = imgRef.current;
-    if (!img) return;
+    // Fingers are handled with touch events (see above), which keep coming while the page scrolls.
+    if (!img || e.pointerType === "touch") return;
     const r = img.getBoundingClientRect();
     const prev = last.current ?? { x: e.clientX, y: e.clientY };
     last.current = { x: e.clientX, y: e.clientY };
@@ -121,12 +153,16 @@ export function FlickerImage({
     <Link
       ref={linkRef}
       href={href}
-      onPointerEnter={() => {
+      // A mouse or pen only: changing the page on a touch "hover" makes iPhones
+      // wait for a second tap before following the link.
+      onPointerEnter={(e) => {
+        if (e.pointerType === "touch") return;
         last.current = null;
         setHovering(true);
         sceneRef.current?.hover(true);
       }}
-      onPointerLeave={() => {
+      onPointerLeave={(e) => {
+        if (e.pointerType === "touch") return;
         setHovering(false);
         sceneRef.current?.hover(false);
       }}

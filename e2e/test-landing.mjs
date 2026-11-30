@@ -1,7 +1,7 @@
 // The landing page: who sees it, its links, layout at phone-to-desktop
 // widths, the hero animation (and reduced motion), and basic accessibility.
 // Run against `npm run build && npm start` (see README); uses DATABASE_URL.
-import puppeteer from "puppeteer-core";
+import puppeteer, { KnownDevices } from "puppeteer-core";
 import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
@@ -152,6 +152,30 @@ const calmShot = await calm.$eval("[data-flicker]", (a) => ({
 }));
 check("with reduced motion the screenshot is the plain picture", calmShot.mode === "plain" && calmShot.imgShown, JSON.stringify(calmShot));
 await calm.close();
+
+// On a phone: it fits without sideways scrolling, a finger stirs it, and
+// one tap opens a drawing (no hover state to make iPhones wait for a second).
+const phone = await browser.newPage();
+await phone.emulate(KnownDevices["iPhone 13"]);
+await phone.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+await phone.$eval("[data-flicker]", (a) => a.scrollIntoView({ block: "center" }));
+await phone.waitForSelector("[data-flicker=live]", { timeout: 10000 }).catch(() => {});
+const fit = await phone.evaluate(() => ({
+  mode: document.querySelector("[data-flicker]").dataset.flicker,
+  sideways: document.documentElement.scrollWidth - innerWidth,
+  cursor: getComputedStyle(document.querySelector("[data-flicker-cursor]") ?? document.body).display,
+}));
+check("on a phone the picture fits, with no sideways scrolling and no cursor", fit.mode === "live" && fit.sideways === 0 && fit.cursor === "none", JSON.stringify(fit));
+const phoneBox = await phone.$eval("[data-flicker] img", (img) => {
+  const r = img.getBoundingClientRect();
+  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+});
+await Promise.all([
+  phone.waitForFunction(() => location.pathname.startsWith("/local"), { timeout: 10000 }).catch(() => {}),
+  phone.touchscreen.tap(phoneBox.x, phoneBox.y),
+]);
+check("one tap on it opens a drawing", new URL(phone.url()).pathname.startsWith("/local"), phone.url());
+await phone.close();
 
 await page.evaluate(() => scrollTo(0, 0));
 await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("header a[href='/local']")]);
