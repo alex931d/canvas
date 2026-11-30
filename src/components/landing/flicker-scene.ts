@@ -152,6 +152,7 @@ export function createFlickerScene(
   let stirTarget = 0;
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+  let still = false;
   const tick = () => {
     frameId = requestAnimationFrame(tick);
     uniforms.uTime.value = now();
@@ -163,6 +164,16 @@ export function createFlickerScene(
     // Moving the cursor stirs it up; it settles once the cursor stops.
     uniforms.uStir.value += (stirTarget - uniforms.uStir.value) * 0.1;
     stirTarget *= 0.9;
+    // Nothing moving (no cursor near it, no scrolling): draw the flat picture
+    // once and then nothing, to spare phones' batteries.
+    const quiet = uniforms.uHover.value < 0.002 && Math.abs(scroll) < 0.05;
+    if (quiet && still) return;
+    if (quiet) {
+      uniforms.uHover.value = 0;
+      uniforms.uScroll.value = 0;
+      scroll = 0;
+    }
+    still = quiet;
     renderer.render(scene, camera);
   };
 
@@ -180,6 +191,7 @@ export function createFlickerScene(
       geometry = new THREE.PlaneGeometry(width, height, 64, 40);
       mesh.geometry = geometry;
       uniforms.uSize.value.set(width, height);
+      still = false; // resizing clears the canvas: draw it again
       if (!on) renderer.render(scene, camera);
     },
     refresh() {
@@ -189,6 +201,7 @@ export function createFlickerScene(
       texture.dispose();
       texture = makeTexture();
       uniforms.uMap.value = texture;
+      still = false;
       if (!on) renderer.render(scene, camera);
     },
     pointer(u, v, moved) {
