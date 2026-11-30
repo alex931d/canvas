@@ -102,7 +102,7 @@ await page.waitForFunction(() => {
 const shot = await page.$eval("img[alt^='The canvas editor']", (img) => ({ w: img.naturalWidth, src: img.currentSrc }));
 check("the editor screenshot loads as an optimised image", shot.w > 0 && /\/_next\/image\?/.test(shot.src), `${shot.w}px`);
 
-// …drawn with WebGL so it flickers on, bends and flickers out when clicked
+// …drawn with WebGL so its edge flutters a little near the cursor
 const flicker = await page
   .waitForSelector("[data-flicker=live]", { timeout: 10000 })
   .then(() =>
@@ -126,11 +126,17 @@ const shotBox = await page.$eval("[data-flicker] img", (img) => {
 await page.mouse.move(shotBox.x, shotBox.y);
 await page.mouse.move(shotBox.x + 30, shotBox.y - 10, { steps: 4 });
 await sleep(300);
-check("a pill follows the cursor over it", await page.$eval("[data-flicker] span.rounded-full", (p) => p.textContent === "Start drawing" && getComputedStyle(p).opacity === "1"));
-const leaving = page.waitForFunction(() => location.pathname.startsWith("/local"), { timeout: 10000 }).then(() => true).catch(() => false);
-await page.mouse.click(shotBox.x + 30, shotBox.y - 10);
-const shade = await page.waitForSelector(".flicker-out", { timeout: 2000 }).then(() => true).catch(() => false);
-check("clicking it flickers the screen dark, then opens a drawing", shade && (await leaving), page.url());
+const eq = await page.$eval("[data-flicker-cursor]", (c) => ({
+  shown: getComputedStyle(c).opacity === "1",
+  bars: c.children.length,
+  moving: getComputedStyle(c.firstElementChild).animationName === "flicker-eq",
+}));
+check("a small equalizer follows the cursor over it", eq.shown && eq.bars === 5 && eq.moving, JSON.stringify(eq));
+await Promise.all([
+  page.waitForFunction(() => location.pathname.startsWith("/local"), { timeout: 10000 }),
+  page.mouse.click(shotBox.x + 30, shotBox.y - 10),
+]);
+check("clicking it opens a new drawing", new URL(page.url()).pathname.startsWith("/local"), page.url());
 await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
 
 // With reduced motion it's the plain picture and a plain link.
