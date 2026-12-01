@@ -7,11 +7,13 @@ import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
 import { Skeleton } from "@/components/kit";
 import { Reveal } from "@/components/motion/reveal";
 import { BuddiesSection } from "@/components/settings/buddies-section";
+import { ApiTokensForMembers, ApiTokensSection } from "@/components/settings/api-tokens-section";
 import { BrowserEffectsSection, EffectsSection } from "@/components/settings/effects-section";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SigningInSection } from "@/components/settings/signing-in-section";
 import { HeaderUserSlot } from "@/components/header-user-slot";
 import { HeaderUserMenu, SidebarUserMenu } from "@/components/user-menu";
+import { listApiTokens } from "@/lib/api/tokens";
 import { googleEnabled, googleLinkFor, hasPassword } from "@/lib/auth/google";
 import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
@@ -19,6 +21,7 @@ import { getSettings } from "@/lib/buddy/progress";
 import { getWildRules } from "@/lib/site/settings";
 import { pendingSetup, twoFactorAvailable, twoFactorStatus } from "@/lib/auth/two-factor";
 import { getPreferences } from "@/lib/profile/server";
+import { siteOrigin } from "@/lib/site-url";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -32,7 +35,7 @@ async function HeaderUser() {
   return <HeaderUserMenu user={user} className="md:hidden" />;
 }
 
-/** Your name and picture, how you log in, how drawings and to-do boards animate, and what the study buddies get up to. */
+/** Your name and picture, how you log in, how drawings and to-do boards animate, what the study buddies get up to, and API tokens for Claude. */
 export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
@@ -80,10 +83,12 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
     searchParams,
   ]);
   const { isMember } = membership;
-  const [buddies, rules, setup] = await Promise.all([
+  const [buddies, rules, setup, tokens, origin] = await Promise.all([
     isMember ? getSettings(user.id) : null,
     isMember ? getWildRules() : null,
     !twoFactor.enabled && twoFactor.settingUp ? pendingSetup(user) : null,
+    isMember ? listApiTokens(user.id) : [],
+    isMember ? siteOrigin() : "",
   ]);
   return (
     <div className="grid gap-6">
@@ -144,6 +149,17 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
           </p>
         )}
       </Reveal>
+      <Reveal
+        as="section"
+        id="api"
+        aria-labelledby="api-title"
+        className="@container scroll-mt-6 rounded-xl bg-card p-5 md:p-8"
+      >
+        <h2 id="api-title" className="mb-6 text-xl font-bold">
+          API and Claude
+        </h2>
+        {isMember ? <ApiTokensSection initial={tokens} origin={origin} /> : <ApiTokensForMembers />}
+      </Reveal>
     </div>
   );
 }
@@ -156,6 +172,7 @@ function SettingsSkeleton() {
       <Skeleton className="h-[544px] w-full rounded-xl bg-card @[500px]:h-[474px] @[736px]:h-[346px]" />
       <Skeleton className="h-[716px] w-full rounded-xl bg-card @[500px]:h-[664px] @[736px]:h-[449px]" />
       <Skeleton className="h-[1165px] w-full rounded-xl bg-card @[500px]:h-[1190px] @[832px]:h-[731px]" />
+      <Skeleton className="h-[300px] w-full rounded-xl bg-card" />
     </div>
   );
 }

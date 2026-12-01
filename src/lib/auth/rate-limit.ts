@@ -102,6 +102,10 @@ function makeLimiters() {
     workspacesByUser: bucket("workspacesByUser", 60, 1),
     /** Settings page choices saved: 60, then one a second, per user. */
     preferencesByUser: bucket("preferencesByUser", 60, 1),
+    /** REST API requests (/api/v1, the MCP server): bursts of 120, then two a second, per user. */
+    apiByUser: bucket("apiByUser", 120, 0.5),
+    /** API tokens made: 10, then one every 30 s, per user. */
+    apiTokensByUser: bucket("apiTokensByUser", 10, 30),
   };
 }
 
