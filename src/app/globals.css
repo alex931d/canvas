@@ -441,3 +441,84 @@
     animation: none;
   }
 }
+
+/* The SVG cats on postcards (src/components/landing/cat-card.tsx): they blink
+   and swish their tails, and when pointed at (or tapped) their eyes turn to
+   hearts, or to happy arcs with stars bursting round them. */
+.cat-card svg * {
+  transform-box: fill-box;
+}
+.cat-card .cat-lid {
+  transform-origin: center top;
+  transform: scaleY(0);
+  animation: cat-blink 5.5s ease-in-out infinite;
+}
+.cat-card .cat-tail {
+  transform-origin: 0% 100%;
+  animation: cat-tail 2.8s ease-in-out infinite alternate;
+}
+.cat-card .cat-bubble {
+  animation: cat-bubble 1.6s ease-in infinite;
+}
+.cat-card .cat-sniff {
+  animation: cat-sniff 1.2s ease-in-out infinite;
+}
+.cat-card .cat-love,
+.cat-card .cat-float,
+.cat-card .cat-spark {
+  opacity: 0;
+  transform-origin: center;
+}
+.cat-card:is(:hover, :focus-visible, [data-happy]) .cat-eyes {
+  opacity: 0;
+}
+.cat-card:is(:hover, :focus-visible, [data-happy]) .cat-love {
+  opacity: 1;
+  animation: cat-pop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+}
+.cat-card:is(:hover, :focus-visible, [data-happy]) .cat-float {
+  animation: cat-float 1.5s ease-out infinite;
+}
+.cat-card:is(:hover, :focus-visible, [data-happy]) .cat-spark {
+  animation: cat-spark 1.1s ease-out infinite;
+}
+@keyframes cat-blink {
+  0%, 90%, 100% { transform: scaleY(0); }
+  94% { transform: scaleY(1); }
+}
+@keyframes cat-tail {
+  from { transform: rotate(-10deg); }
+  to { transform: rotate(12deg); }
+}
+@keyframes cat-bubble {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-14px); opacity: 0; }
+}
+@keyframes cat-sniff {
+  0%, 100% { opacity: 0.2; transform: translateX(4px); }
+  50% { opacity: 1; transform: translateX(0); }
+}
+@keyframes cat-pop {
+  from { transform: scale(0.3); }
+  to { transform: scale(1); }
+}
+@keyframes cat-float {
+  0% { opacity: 0; transform: translateY(6px) scale(0.5); }
+  25% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-26px) scale(1); }
+}
+@keyframes cat-spark {
+  0% { opacity: 0; transform: scale(0) rotate(0deg); }
+  35% { opacity: 1; transform: scale(1.15) rotate(45deg); }
+  100% { opacity: 0; transform: scale(0.5) rotate(110deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-card *,
+  .cat-card:is(:hover, :focus-visible, [data-happy]) * {
+    animation: none !important;
+  }
+  /* Still delighted, just without the motion. */
+  .cat-card:is(:hover, :focus-visible, [data-happy]) :is(.cat-float, .cat-spark) {
+    opacity: 1;
+  }
+}

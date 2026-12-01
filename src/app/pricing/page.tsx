@@ -12,6 +12,7 @@ import {
   linkFocus,
 } from "@/components/landing/site-chrome";
 import { HeaderAccount } from "@/components/landing/header-account";
+import { MembershipFeatures } from "@/components/landing/membership-features";
 import { LocalDate } from "@/components/local-time";
 import { SeasonalBoardDecor, SeasonalEffects } from "@/components/seasonal/site-decor";
 import { Button, Skeleton } from "@/components/kit";
@@ -362,6 +363,8 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
             </div>
           </div>
         </section>
+
+        <MembershipFeatures />
 
         <section aria-labelledby="steps-title" className={cn(OUTER, "py-20 sm:py-24")}>
           <div className={INNER}>
