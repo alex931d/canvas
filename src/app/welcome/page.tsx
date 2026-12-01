@@ -316,7 +316,7 @@ export default function WelcomePage() {
                     </li>
                   ))}
                 </ul>
-                <CatCard cat="nerd" says="Um, actually…" tilt="rotate-2" className="mt-10" />
+                <CatCard cat="nerd" says="Um, actually…" reaction="stars" tilt="rotate-2" className="mt-10" />
               </Reveal>
               <Reveal>
                 <TogetherScene />
