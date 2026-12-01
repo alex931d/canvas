@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { SeasonalHeaderDecor, SeasonalLights } from "@/components/seasonal/site-decor";
+import { SeasonalHeaderDecor } from "@/components/seasonal/site-decor";
 import { Button } from "@/components/kit";
 import { cn } from "@/lib/utils";
 
@@ -53,8 +53,6 @@ export function SignedInLinks() {
 export function SiteHeader({ current, account }: { current?: "pricing"; account: React.ReactNode }) {
   return (
     <header className={cn(OUTER, "relative")}>
-      {/* At Christmas, a string of lights along the very top of the page. */}
-      <SeasonalLights variant="page" />
       <div className={cn(INNER, "flex h-20 items-center justify-between gap-4")}>
         <span className="flex items-center gap-2">
           <Wordmark className="text-2xl sm:text-[28px]" />
