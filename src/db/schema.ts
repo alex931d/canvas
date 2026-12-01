@@ -179,6 +179,32 @@ export const aiUsage = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.month] })],
 ).enableRLS();
 
+/**
+ * Personal API tokens, for the REST API (/api/v1) and so the MCP server
+ * (the repository's `mcp` branch) can draw on someone's canvas. Only a
+ * SHA-256 hash of each token is kept: the token itself is shown once, when
+ * it's made (src/lib/api/tokens.ts). Revoking one deletes its row.
+ */
+export const apiTokens = pgTable(
+  "api_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** What it's for, as its owner named it ("Claude Desktop"). */
+    name: text("name").notNull(),
+    /** Hex SHA-256 of the whole token. */
+    tokenHash: text("token_hash").notNull().unique(),
+    /** The token's first characters ("stb_a1b2c3"), to tell tokens apart. */
+    prefix: text("prefix").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Updated at most every few minutes. */
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (t) => [index("api_tokens_user_id_idx").on(t.userId)],
+).enableRLS();
+
 export const sessions = pgTable(
   "sessions",
   {

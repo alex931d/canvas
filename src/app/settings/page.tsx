@@ -5,16 +5,19 @@ import { StaffSidebarLink } from "@/components/admin/staff-sidebar-link";
 import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
 import { Skeleton } from "@/components/kit";
 import { Reveal } from "@/components/motion/reveal";
+import { ApiTokensForMembers, ApiTokensSection } from "@/components/settings/api-tokens-section";
 import { BrowserEffectsSection, EffectsSection } from "@/components/settings/effects-section";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SigningInSection } from "@/components/settings/signing-in-section";
 import { HeaderUserSlot } from "@/components/header-user-slot";
 import { HeaderUserMenu, SidebarUserMenu } from "@/components/user-menu";
+import { listApiTokens } from "@/lib/api/tokens";
 import { googleEnabled, googleLinkFor, hasPassword } from "@/lib/auth/google";
 import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { pendingSetup, twoFactorAvailable, twoFactorStatus } from "@/lib/auth/two-factor";
 import { getPreferences } from "@/lib/profile/server";
+import { siteOrigin } from "@/lib/site-url";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -28,7 +31,7 @@ async function HeaderUser() {
   return <HeaderUserMenu user={user} className="md:hidden" />;
 }
 
-/** Your name and picture, how you log in, and how drawings and to-do boards animate. */
+/** Your name and picture, how you log in, how drawings and to-do boards animate, and API tokens for Claude. */
 export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
@@ -75,6 +78,7 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
     searchParams,
   ]);
   const setup = !twoFactor.enabled && twoFactor.settingUp ? await pendingSetup(user) : null;
+  const [tokens, origin] = membership.isMember ? await Promise.all([listApiTokens(user.id), siteOrigin()]) : [[], ""];
   return (
     <div className="grid gap-6">
       <Reveal as="section" aria-labelledby="profile-title" className="@container rounded-xl bg-card p-5 md:p-8">
@@ -119,6 +123,17 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
         {/* Without a membership, effect choices are kept in this browser. */}
         {membership.isMember ? <EffectsSection initial={preferences} /> : <BrowserEffectsSection initial={preferences} />}
       </Reveal>
+      <Reveal
+        as="section"
+        id="api"
+        aria-labelledby="api-title"
+        className="@container scroll-mt-6 rounded-xl bg-card p-5 md:p-8"
+      >
+        <h2 id="api-title" className="mb-6 text-xl font-bold">
+          API and Claude
+        </h2>
+        {membership.isMember ? <ApiTokensSection initial={tokens} origin={origin} /> : <ApiTokensForMembers />}
+      </Reveal>
     </div>
   );
 }
@@ -131,6 +146,7 @@ function SettingsSkeleton() {
       <Skeleton className="h-[544px] w-full rounded-xl bg-card @[500px]:h-[474px] @[736px]:h-[346px]" />
       <Skeleton className="h-[716px] w-full rounded-xl bg-card @[500px]:h-[664px] @[736px]:h-[449px]" />
       <Skeleton className="h-[1165px] w-full rounded-xl bg-card @[500px]:h-[1190px] @[832px]:h-[731px]" />
+      <Skeleton className="h-[300px] w-full rounded-xl bg-card" />
     </div>
   );
 }

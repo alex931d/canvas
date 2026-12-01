@@ -15,14 +15,23 @@ import { SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, isPublicPath, secureCookies } f
  *    the session against the database.
  * 3. Keeps the cookie alive: re-sets it on page loads so active users stay
  *    signed in (Lucia's Next.js notes). Expiry itself is decided server-side.
+ *
+ * The REST API (/api/v1) is for programs, which send no Origin header: a
+ * request there with an `Authorization: Bearer` token skips the CSRF check.
+ * That's safe because those routes only accept the token (never the session
+ * cookie), and another site can't make a browser send someone's token.
  */
 const STRIPE_WEBHOOK_PATH = "/api/stripe/webhook";
+const API_PREFIX = "/api/v1/";
 
 export function proxy(request: NextRequest) {
   const { method, nextUrl } = request;
 
   // Stripe's servers send no Origin header; the route checks Stripe's signature instead.
   if (nextUrl.pathname === STRIPE_WEBHOOK_PATH) return NextResponse.next();
+  if (nextUrl.pathname.startsWith(API_PREFIX) && /^Bearer\s/i.test(request.headers.get("authorization") ?? "")) {
+    return NextResponse.next();
+  }
 
   if (method !== "GET" && method !== "HEAD") {
     const fetchSite = request.headers.get("sec-fetch-site");
