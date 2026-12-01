@@ -34,21 +34,41 @@ function worksheet(system, user) {
   const count = Number(/exactly (\d+)/.exec(system)?.[1] ?? 0);
   if (/answer keys/.test(system)) {
     const prompts = user.split("\n").map((l) => l.replace(/^\d+\. /, ""));
-    return { title: "Worksheet", instructions: "Solve each one. Show your work.", problems: prompts.map((p, i) => ({ prompt: p, answer: "\\text{answer " + (i + 1) + "}" })) };
+    return {
+      title: "Worksheet",
+      instructions: "Solve each one. Show your work.",
+      problems: prompts.map((p, i) => ({ prompt: p, answer: scripted.answers[p] ?? "\\text{answer " + (i + 1) + "}" })),
+    };
   }
   const topic = /Topic: (.*)/.exec(user)?.[1] ?? "More practice";
   return {
     title: topic === "More practice" ? topic : "Practice: " + topic,
     instructions: "Solve for x.",
-    problems: Array.from({ length: count }, (_, i) => ({ prompt: `x + ${i + 1} = ${2 * (i + 1)}`, answer: `x = ${i + 1}` })),
+    problems: scripted.extra?.length
+      ? scripted.extra.slice(0, count)
+      : Array.from({ length: count }, (_, i) => ({ prompt: `x + ${i + 1} = ${2 * (i + 1)}`, answer: `x = ${i + 1}` })),
   };
 }
+
+// POST /__test/worksheet {"answers": {"2x + 3 = 11": "x = 4"}, "extra": [{prompt, answer}]}:
+// real-looking answer keys and practice problems, for recording the feature
+// videos (scripts/record-features.mjs). The suites leave it empty.
+let scripted = { answers: {}, extra: null };
 
 // POST /__test/busy {"times": n, "model": "only-this-one"}: the next n answers
 // (for that model, or any) are 503 "high demand", like an overloaded provider.
 let busy = { times: 0, model: null };
 
 createServer((req, res) => {
+  if (req.method === "POST" && req.url === "/__test/worksheet") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      scripted = { answers: {}, extra: null, ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+    return;
+  }
   if (req.method === "POST" && req.url === "/__test/busy") {
     let raw = "";
     req.on("data", (c) => (raw += c));
