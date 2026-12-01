@@ -53,7 +53,7 @@ const outline = await page.evaluate(() => ({
   login: [...document.querySelectorAll("a[href='/login']")].map((a) => a.textContent.trim()),
   text: document.body.innerText,
 }));
-check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 5, outline.h2.join(" | "));
+check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 6, outline.h2.join(" | "));
 check("header, main and footer landmarks", outline.landmarks);
 check(
   "drawing for free and the $5 membership are on the page, self-hosting isn't",
@@ -91,6 +91,36 @@ check(
   "keyboard reaches Open canvas with a visible focus ring",
   focused.text === "Open canvas" && / 3px/.test(focused.ring),
   focused.ring.match(/[^,]* 3px/)?.[0] ?? focused.ring,
+);
+
+// whiteboards are so 1900s: three cat memes pasted on a piece of canvas, with handwritten captions
+await page.$eval("#memes-title", (h) => h.scrollIntoView({ block: "center" }));
+await page.waitForFunction(
+  () => [...document.querySelectorAll("[data-meme] img")].every((img) => img.complete && img.naturalWidth > 0),
+  { timeout: 10000 },
+).catch(() => {});
+const memes = await page.evaluate(() => {
+  const section = document.querySelector("#memes-title").closest("section");
+  return {
+    title: document.querySelector("#memes-title").textContent,
+    photos: [...section.querySelectorAll("[data-meme]")].map((f) => {
+      const img = f.querySelector("img");
+      return {
+        alt: img.alt,
+        ok: img.complete && img.naturalWidth > 0 && /\/_next\/image\?/.test(img.currentSrc),
+        caption: f.querySelector("figcaption").textContent,
+        hand: /Caveat/.test(getComputedStyle(f.querySelector("figcaption")).fontFamily),
+      };
+    }),
+  };
+});
+check(
+  "whiteboards are so 1900s: three cat memes as optimised photos, with alt text and handwritten captions",
+  memes.title === "Whiteboards are so 1900s" &&
+    memes.photos.length === 3 &&
+    memes.photos.every((m) => m.ok && m.alt && m.caption && m.hand) &&
+    memes.photos[1].caption.startsWith("Um, actually…"),
+  JSON.stringify(memes.photos.map((m) => [m.ok, m.hand, m.caption])),
 );
 
 // the editor screenshot loads (it's lazy, so scroll to it)
@@ -175,6 +205,20 @@ await Promise.all([
   phone.touchscreen.tap(phoneBox.x, phoneBox.y),
 ]);
 check("one tap on it opens a drawing", new URL(phone.url()).pathname.startsWith("/local"), phone.url());
+
+// On a phone each meme's caption sits beside its picture, inside the board.
+await phone.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+await phone.$eval("#memes-title", (h) => h.closest("section").scrollIntoView({ block: "end" }));
+await sleep(600);
+const row = await phone.evaluate(() => {
+  const board = document.querySelector("#memes-title").closest("section").querySelector("[data-meme]").parentElement.getBoundingClientRect();
+  return [...document.querySelectorAll("[data-meme]")].map((f) => {
+    const img = f.querySelector("img").getBoundingClientRect();
+    const cap = f.querySelector("figcaption").getBoundingClientRect();
+    return { beside: cap.left >= img.right - 0.5, inside: img.left >= board.left - 0.5 && cap.right <= board.right + 0.5 };
+  });
+});
+check("on a phone each meme's caption sits beside its picture, inside the board", row.length === 3 && row.every((m) => m.beside && m.inside), JSON.stringify(row));
 await phone.close();
 
 await page.evaluate(() => scrollTo(0, 0));
