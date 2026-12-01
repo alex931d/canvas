@@ -4,7 +4,7 @@ import Link from "next/link";
 import editorScreenshot from "@/components/landing/editor.webp";
 import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
-import { MemeScene } from "@/components/landing/meme-board";
+import { CatCard } from "@/components/landing/cat-card";
 import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
@@ -287,12 +287,16 @@ export default function WelcomePage() {
         {/* ------------------------------------------------------------ checking */}
         <section aria-labelledby="check-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
           <div className={INNER}>
-            <Reveal className="max-w-[40rem]">
-              <SectionHeading id="check-title">Find the step that went wrong</SectionHeading>
-              <p className="mt-4 text-lg leading-relaxed text-grey-500">
-                A right or wrong answer only gets you so far. canvas reads your working line by line, marks each step,
-                and shows what the line that slipped should say.
-              </p>
+            {/* Room on the right for the cat's speech bubble, which hangs past its card. */}
+            <Reveal className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+              <div className="max-w-[40rem]">
+                <SectionHeading id="check-title">Find the step that went wrong</SectionHeading>
+                <p className="mt-4 text-lg leading-relaxed text-grey-500">
+                  A right or wrong answer only gets you so far. canvas reads your working line by line, marks each
+                  step, and shows what the line that slipped should say.
+                </p>
+              </div>
+              <CatCard cat="judging" says="Step 3? Really?" className="lg:mr-36" />
             </Reveal>
 
             <ol className="mt-12 grid gap-x-10 gap-y-9 sm:grid-cols-2 xl:grid-cols-4">
@@ -306,24 +310,6 @@ export default function WelcomePage() {
                 </Reveal>
               ))}
             </ol>
-          </div>
-        </section>
-
-        {/* ------------------------------------------------------------ whiteboards, and three cat memes */}
-        <section aria-labelledby="memes-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
-          <div className={INNER}>
-            <div className="grid gap-12 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center lg:gap-16">
-              <Reveal>
-                <SectionHeading id="memes-title">Whiteboards are so 1900s</SectionHeading>
-                <p className="mt-4 text-lg leading-relaxed text-grey-500">
-                  A whiteboard can&apos;t check your math, and someone always wipes it before you&apos;ve copied it
-                  down. On canvas the page never runs out and nothing gets erased.
-                </p>
-              </Reveal>
-              <Reveal>
-                <MemeScene />
-              </Reveal>
-            </div>
           </div>
         </section>
 
@@ -341,6 +327,7 @@ export default function WelcomePage() {
                     </li>
                   ))}
                 </ul>
+                <CatCard cat="nerd" says="Um, actually…" tilt="rotate-2" className="mt-10" />
               </Reveal>
               <Reveal>
                 <TogetherScene />
@@ -420,6 +407,7 @@ export default function WelcomePage() {
                   Compare the plans
                 </Link>
               </div>
+              <CatCard cat="smell" says="*sniff* smells free" className="mt-10" />
             </div>
 
             <div className="grid gap-px overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/10 sm:grid-cols-2">
