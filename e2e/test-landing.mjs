@@ -93,38 +93,57 @@ check(
   focused.ring.match(/[^,]* 3px/)?.[0] ?? focused.ring,
 );
 
-// three little cat memes, each a photo card with a speech bubble, in three sections
-for (const cat of ["judging", "nerd", "smell"]) {
-  // The photos load lazily, as each comes near the screen.
-  await page.$eval(`[data-cat=${cat}]`, (f) => f.scrollIntoView({ block: "center" }));
-  await sleep(300);
-}
-await page.waitForFunction(
-  () => [...document.querySelectorAll("[data-cat] img")].every((img) => img.complete && img.naturalWidth > 0),
-  { timeout: 10000 },
-).catch(() => {});
+// three little cats, drawn in SVG on postcards with speech bubbles, in three sections
 const cats = await page.evaluate(() =>
   [...document.querySelectorAll("[data-cat]")].map((f) => {
-    const img = f.querySelector("img");
-    const card = img.getBoundingClientRect();
+    const card = f.querySelector("button.cat-card").getBoundingClientRect();
     const bubble = f.querySelector("figcaption").getBoundingClientRect();
     return {
       cat: f.dataset.cat,
       section: f.closest("section").getAttribute("aria-labelledby"),
       says: f.querySelector("figcaption").textContent,
-      ok: img.complete && img.naturalWidth > 0 && !!img.alt && /\/_next\/image\?/.test(img.currentSrc),
-      small: card.width <= 140,
+      drawn: !!f.querySelector("svg .cat-eyes") && !f.querySelector("img"),
+      named: /Pet the cat$/.test(f.querySelector("button").getAttribute("aria-label")),
+      small: card.width <= 150, // 140 px, tilted
       above: bubble.bottom <= card.top + card.height / 2 && bubble.left > card.left,
     };
   }),
 );
 check(
-  "three little cat memes, each a photo card with a speech bubble, in the check, together and closing sections",
+  "three little SVG cats on postcards with speech bubbles, in the check, together and closing sections",
   cats.map((c) => `${c.cat}@${c.section}:${c.says}`).join() ===
     "judging@check-title:Step 3? Really?,nerd@together-title:Um, actually…,smell@start-title:*sniff* smells free" &&
-    cats.every((c) => c.ok && c.small && c.above),
+    cats.every((c) => c.drawn && c.named && c.small && c.above),
   JSON.stringify(cats),
 );
+// Pointing at a cat delights it: heart eyes (or stars), and a tap does the same.
+await page.$eval("[data-cat=judging]", (f) => f.scrollIntoView({ block: "center" }));
+await sleep(300);
+const look = (cat) =>
+  page.$eval(`[data-cat=${cat}]`, (f) => ({
+    eyes: getComputedStyle(f.querySelector(".cat-eyes")).opacity,
+    love: getComputedStyle(f.querySelector(".cat-love")).opacity,
+    joy: [...f.querySelectorAll(".cat-float, .cat-spark")].map((n) => getComputedStyle(n).animationName).join(),
+    pressed: f.querySelector("button").getAttribute("aria-pressed"),
+  }));
+const calmCat = await look("judging");
+await page.hover("[data-cat=judging] button");
+await sleep(500);
+const hovered = await look("judging");
+check(
+  "pointing at a cat gives it heart eyes, with hearts floating up",
+  calmCat.eyes === "1" && calmCat.love === "0" && hovered.eyes === "0" && hovered.love === "1" && /cat-float/.test(hovered.joy),
+  JSON.stringify({ calmCat, hovered }),
+);
+await page.mouse.move(5, 5);
+await page.$eval("[data-cat=nerd]", (f) => f.scrollIntoView({ block: "center" }));
+await page.click("[data-cat=nerd] button");
+await page.mouse.move(5, 5);
+await sleep(400);
+const tapped = await look("nerd");
+check("a tap (or click) delights it too, and stays: the nerd cat gets stars", tapped.pressed === "true" && tapped.love === "1" && /cat-spark/.test(tapped.joy), JSON.stringify(tapped));
+await page.click("[data-cat=nerd] button");
+await page.mouse.move(5, 5);
 
 // the editor screenshot loads (it's lazy, so scroll to it)
 await page.$eval("img[alt^='The canvas editor']", (img) => img.scrollIntoView());
@@ -273,6 +292,88 @@ for (const [w, h, mobile] of [[360, 740, true], [390, 844, true], [820, 1180, tr
   await p.close();
 }
 check("no sideways scrolling, and the hero fits its board, at 360–1920 px", widths.every((w) => /:0$/.test(w)), widths.join(" "));
+
+// ------------------------------------------------------------ the pricing page's tour of the membership
+{
+  const pp = await newPage(ctx, { width: 1440, height: 900 });
+  await pp.goto(`${BASE}/pricing`, { waitUntil: "load" });
+  await sleep(800); // videos may keep the network busy, so not networkidle
+  const tour = await pp.evaluate(() => ({
+    features: [...document.querySelectorAll("[data-feature]")].map((a) => a.dataset.feature),
+    titled: [...document.querySelectorAll("[data-feature]")].every((a) => a.querySelector("h3")?.id === a.getAttribute("aria-labelledby")),
+    videos: [...document.querySelectorAll("video[data-feature-video]")].map((v) => ({
+      name: v.dataset.featureVideo,
+      label: v.getAttribute("aria-label"),
+      poster: v.poster,
+      src: v.querySelector("source").src,
+      quiet: v.muted && v.loop && v.playsInline && v.preload === "none",
+      playing: !v.paused,
+    })),
+    cats: [...document.querySelectorAll("[data-feature] [data-cat]")].map((c) => `${c.closest("[data-feature]").dataset.feature}:${c.dataset.cat}`),
+  }));
+  check(
+    "the pricing page tours the membership: seven features, each titled, with a muted, looping video",
+    tour.features.join() === "math-check,geometry,proof,worksheet,chemistry,flashcards,together" &&
+      tour.titled &&
+      tour.videos.map((v) => v.name).join() === tour.features.join() &&
+      tour.videos.every((v) => v.label && v.quiet),
+    JSON.stringify(tour.videos.map((v) => [v.name, v.quiet, !!v.label])),
+  );
+  const served = await Promise.all(
+    tour.videos.flatMap((v) => [v.src, v.poster]).map(async (u) => {
+      const r = await fetch(u, { redirect: "manual" });
+      return `${r.status} ${r.headers.get("content-type")}`;
+    }),
+  );
+  check("its videos and posters are served to anyone", served.every((x) => /^200 (video\/mp4|image\/webp)/.test(x)), served.join(" | "));
+  check("nothing plays before it's on screen", tour.videos.every((v) => !v.playing));
+  await pp.$eval("[data-feature=chemistry] video", (v) => v.scrollIntoView({ block: "center" }));
+  const plays = await pp
+    .waitForFunction(() => {
+      const v = document.querySelector("[data-feature=chemistry] video");
+      return !v.paused && v.currentTime > 0.5;
+    }, { timeout: 15_000 })
+    .then(() => true)
+    .catch(() => false);
+  const nowPlaying = await pp.evaluate(() => [...document.querySelectorAll("video")].filter((v) => !v.paused).map((v) => v.dataset.featureVideo));
+  check("a video plays once it's on screen, and only that one", plays && nowPlaying.join() === "chemistry", nowPlaying.join());
+  check(
+    "cats on postcards by five of the features",
+    tour.cats.join() === "math-check:judging,geometry:teacher,proof:nerd,chemistry:chemist,flashcards:smell",
+    tour.cats.join(),
+  );
+  await pp.$eval("[data-feature=geometry] [data-cat]", (c) => c.scrollIntoView({ block: "center" }));
+  await pp.hover("[data-feature=geometry] [data-cat] button");
+  await sleep(500);
+  const teacher = await pp.$eval("[data-feature=geometry] [data-cat]", (f) => ({
+    love: getComputedStyle(f.querySelector(".cat-love")).opacity,
+    stars: [...f.querySelectorAll(".cat-spark")].every((n) => getComputedStyle(n).animationName === "cat-spark"),
+  }));
+  check("and the teacher cat sees stars when pointed at", teacher.love === "1" && teacher.stars, JSON.stringify(teacher));
+  await pp.close();
+
+  // With reduced motion: no playing by itself, and the player's controls to play it.
+  const rp = await newPage(ctx, { width: 1440, height: 900 });
+  await rp.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await rp.goto(`${BASE}/pricing`, { waitUntil: "load" });
+  await sleep(800); // videos may keep the network busy, so not networkidle
+  await rp.$eval("[data-feature=chemistry] video", (v) => v.scrollIntoView({ block: "center" }));
+  await sleep(1500);
+  const still = await rp.$eval("[data-feature=chemistry] video", (v) => ({ paused: v.paused, controls: v.controls }));
+  check("with reduced motion the videos wait to be played, with their controls", still.paused && still.controls, JSON.stringify(still));
+  await rp.close();
+
+  // Phones: the tour fits.
+  const phone = await newPage(ctx, { width: 390, height: 844, isMobile: true, hasTouch: true });
+  await phone.goto(`${BASE}/pricing`, { waitUntil: "load" });
+  await sleep(800); // videos may keep the network busy, so not networkidle
+  const fit = await phone.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    bubbles: [...document.querySelectorAll("[data-feature] [data-cat] figcaption")].every((b) => b.getBoundingClientRect().right <= innerWidth),
+  }));
+  check("on a phone the tour fits, cats and speech bubbles too", fit.overflow === 0 && fit.bubbles, JSON.stringify(fit));
+  await phone.close();
+}
 
 // ------------------------------------------------------------ who sees it
 const ctxB = await browser.createBrowserContext();
