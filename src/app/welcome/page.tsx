@@ -4,6 +4,7 @@ import Link from "next/link";
 import editorScreenshot from "@/components/landing/editor.webp";
 import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
+import { MemeScene } from "@/components/landing/meme-board";
 import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
@@ -294,6 +295,24 @@ export default function WelcomePage() {
                 </Reveal>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ whiteboards, and three cat memes */}
+        <section aria-labelledby="memes-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
+          <div className={INNER}>
+            <div className="grid gap-12 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center lg:gap-16">
+              <Reveal>
+                <SectionHeading id="memes-title">Whiteboards are so 1900s</SectionHeading>
+                <p className="mt-4 text-lg leading-relaxed text-grey-500">
+                  A whiteboard can&apos;t check your math, and someone always wipes it before you&apos;ve copied it
+                  down. On canvas the page never runs out and nothing gets erased.
+                </p>
+              </Reveal>
+              <Reveal>
+                <MemeScene />
+              </Reveal>
+            </div>
           </div>
         </section>
 
