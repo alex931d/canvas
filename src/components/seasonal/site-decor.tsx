@@ -102,7 +102,7 @@ export function SeasonalBoardDecor() {
     <div aria-hidden data-season-decor={theme} className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
       {theme === "christmas" ? (
         <>
-          <HangingLights size={1.25} sag={16} spacing={40} swag={300} still={reduced} className="absolute inset-x-0 top-0" />
+          <HangingLights size={1.25} sag={16} spacing={56} swag={300} still={reduced} className="absolute inset-x-0 top-0" />
           <CandyCane className="absolute top-3 right-[8%] h-20 w-auto rotate-[8deg]" />
           <CandyCane className="absolute top-5 right-[calc(8%+38px)] h-14 w-auto -rotate-[6deg]" />
           <CandyCanePair className="absolute bottom-5 left-5 hidden h-24 w-auto lg:block" />
@@ -176,20 +176,3 @@ function LightsOut() {
   );
 }
 
-/**
- * Christmas lights strung across the top of the page (in the site header,
- * above its logo and links) or of a dark board (`glow`). Nothing outside
- * Christmas or with decorations hidden.
- */
-export function SeasonalLights({ variant }: { variant: "page" | "dark-board" }) {
-  const theme = useSeason();
-  const reduced = useReducedMotion();
-  if (theme !== "christmas") return null;
-  return variant === "page" ? (
-    <HangingLights size={0.75} sag={5} spacing={26} swag={190} top={0} still={reduced} className="absolute inset-x-0 top-0" />
-  ) : (
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 overflow-hidden rounded-t-xl">
-      <HangingLights size={1.25} sag={16} spacing={40} swag={300} glow still={reduced} />
-    </div>
-  );
-}
