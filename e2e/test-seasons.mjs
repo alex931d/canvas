@@ -123,7 +123,7 @@ try {
     if (want === "halloween") check("Halloween has bats flying", d.bats === 3);
     if (want === "easter") check("Easter has spring petals", d.petals > 5, `${d.petals} petals`);
     check(`the landing page's scenery: ${want ? SCENES[want] : "none"}`, d.scene === want, String(d.scene));
-    check(`${want === "christmas" ? "Christmas lights strung round the page" : "no Christmas lights"}`, want === "christmas" ? d.lights === 3 : d.lights === 0, `${d.lights} strings`);
+    check(`${want === "christmas" ? "Christmas lights strung round the page" : "no Christmas lights"}`, want === "christmas" ? d.lights === 1 : d.lights === 0, `${d.lights} strings`);
     await page.browserContext().close();
   }
 
@@ -148,19 +148,17 @@ try {
   check("the elves wave", town.waving && moved >= 3, `${moved} of 5 arms moved`);
   const lights = await xmas.evaluate(() => {
     const strings = [...document.querySelectorAll("[data-season-lights]")];
-    const top = strings.find((s) => s.closest("header"));
-    const logo = document.querySelector("header a").getBoundingClientRect();
     return {
+      // one string, on the hero board; none along the top of the page or on the closing board
+      where: strings.map((s) => (s.closest("[data-season-decor]") ? "hero" : s.closest("header") ? "header" : "elsewhere")),
       bulbs: strings.map((s) => s.querySelectorAll("[data-bulb]").length),
       twinkle: strings.every((s) => [...s.querySelectorAll("[data-bulb]")].every((b) => getComputedStyle(b).animationName === "season-twinkle")),
-      // the top string hangs above the logo and links, not over them
-      clear: top ? top.getBoundingClientRect().bottom <= logo.top : false,
       clicks: strings.every((s) => getComputedStyle(s).pointerEvents === "none"),
     };
   });
   check(
-    "the lights twinkle along the top of the page, the hero and the closing board, clear of the logo and links",
-    lights.bulbs.length === 3 && lights.bulbs.every((n) => n >= 10) && lights.twinkle && lights.clear && lights.clicks,
+    "one string of lights twinkles across the hero, and nowhere else on the page",
+    lights.where.join() === "hero" && lights.bulbs[0] >= 10 && lights.twinkle && lights.clicks,
     JSON.stringify(lights),
   );
   await xmas.browserContext().close();
