@@ -11,7 +11,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 import { Panda } from "@/components/buddy/panda";
 import { SeasonalScene } from "@/components/seasonal/scenes";
-import { SeasonalBoardDecor, SeasonalEffects, SeasonalLights } from "@/components/seasonal/site-decor";
+import { SeasonalBoardDecor, SeasonalEffects } from "@/components/seasonal/site-decor";
 import {
   DOT_GRID,
   INNER,
@@ -381,7 +381,6 @@ export default function WelcomePage() {
         {/* ------------------------------------------------------------ free, then the membership */}
         <section aria-labelledby="start-title" className="px-3 sm:px-6">
           <Reveal className="relative mx-auto grid max-w-[1392px] gap-12 rounded-xl bg-grey-900 px-5 py-14 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center xl:px-16 xl:py-20">
-            <SeasonalLights variant="dark-board" />
             <div>
               <h2
                 id="start-title"
