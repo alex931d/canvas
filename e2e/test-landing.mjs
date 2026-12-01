@@ -110,9 +110,9 @@ const cats = await page.evaluate(() =>
   }),
 );
 check(
-  "three little SVG cats on postcards with speech bubbles, in the check, together and closing sections",
+  "the same five SVG cats as the pricing page, on postcards with speech bubbles, through the landing page",
   cats.map((c) => `${c.cat}@${c.section}:${c.says}`).join() ===
-    "judging@check-title:Step 3? Really?,nerd@together-title:Um, actually…,smell@start-title:*sniff* smells free" &&
+    "teacher@tools-title:Ha~ more room!,judging@check-title:Step 3? Really?,nerd@together-title:Um, actually…,chemist@saving-title:Lab notes: saved!,smell@start-title:*sniff* smells free" &&
     cats.every((c) => c.drawn && c.named && c.small && c.above),
   JSON.stringify(cats),
 );
@@ -236,7 +236,7 @@ const onScreen = await phone.evaluate(() =>
     return r.left >= 0 && r.right <= innerWidth;
   }),
 );
-check("on a phone the cats' speech bubbles fit on screen", onScreen.length === 3 && onScreen.every(Boolean), JSON.stringify(onScreen));
+check("on a phone the cats' speech bubbles fit on screen", onScreen.length === 5 && onScreen.every(Boolean), JSON.stringify(onScreen));
 await phone.close();
 
 await page.evaluate(() => scrollTo(0, 0));
