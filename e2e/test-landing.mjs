@@ -53,7 +53,7 @@ const outline = await page.evaluate(() => ({
   login: [...document.querySelectorAll("a[href='/login']")].map((a) => a.textContent.trim()),
   text: document.body.innerText,
 }));
-check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 6, outline.h2.join(" | "));
+check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 5, outline.h2.join(" | "));
 check("header, main and footer landmarks", outline.landmarks);
 check(
   "drawing for free and the $5 membership are on the page, self-hosting isn't",
@@ -93,34 +93,37 @@ check(
   focused.ring.match(/[^,]* 3px/)?.[0] ?? focused.ring,
 );
 
-// whiteboards are so 1900s: three cat memes pasted on a piece of canvas, with handwritten captions
-await page.$eval("#memes-title", (h) => h.scrollIntoView({ block: "center" }));
+// three little cat memes, each a photo card with a speech bubble, in three sections
+for (const cat of ["judging", "nerd", "smell"]) {
+  // The photos load lazily, as each comes near the screen.
+  await page.$eval(`[data-cat=${cat}]`, (f) => f.scrollIntoView({ block: "center" }));
+  await sleep(300);
+}
 await page.waitForFunction(
-  () => [...document.querySelectorAll("[data-meme] img")].every((img) => img.complete && img.naturalWidth > 0),
+  () => [...document.querySelectorAll("[data-cat] img")].every((img) => img.complete && img.naturalWidth > 0),
   { timeout: 10000 },
 ).catch(() => {});
-const memes = await page.evaluate(() => {
-  const section = document.querySelector("#memes-title").closest("section");
-  return {
-    title: document.querySelector("#memes-title").textContent,
-    photos: [...section.querySelectorAll("[data-meme]")].map((f) => {
-      const img = f.querySelector("img");
-      return {
-        alt: img.alt,
-        ok: img.complete && img.naturalWidth > 0 && /\/_next\/image\?/.test(img.currentSrc),
-        caption: f.querySelector("figcaption").textContent,
-        hand: /Caveat/.test(getComputedStyle(f.querySelector("figcaption")).fontFamily),
-      };
-    }),
-  };
-});
+const cats = await page.evaluate(() =>
+  [...document.querySelectorAll("[data-cat]")].map((f) => {
+    const img = f.querySelector("img");
+    const card = img.getBoundingClientRect();
+    const bubble = f.querySelector("figcaption").getBoundingClientRect();
+    return {
+      cat: f.dataset.cat,
+      section: f.closest("section").getAttribute("aria-labelledby"),
+      says: f.querySelector("figcaption").textContent,
+      ok: img.complete && img.naturalWidth > 0 && !!img.alt && /\/_next\/image\?/.test(img.currentSrc),
+      small: card.width <= 140,
+      above: bubble.bottom <= card.top + card.height / 2 && bubble.left > card.left,
+    };
+  }),
+);
 check(
-  "whiteboards are so 1900s: three cat memes as optimised photos, with alt text and handwritten captions",
-  memes.title === "Whiteboards are so 1900s" &&
-    memes.photos.length === 3 &&
-    memes.photos.every((m) => m.ok && m.alt && m.caption && m.hand) &&
-    memes.photos[1].caption.startsWith("Um, actually…"),
-  JSON.stringify(memes.photos.map((m) => [m.ok, m.hand, m.caption])),
+  "three little cat memes, each a photo card with a speech bubble, in the check, together and closing sections",
+  cats.map((c) => `${c.cat}@${c.section}:${c.says}`).join() ===
+    "judging@check-title:Step 3? Really?,nerd@together-title:Um, actually…,smell@start-title:*sniff* smells free" &&
+    cats.every((c) => c.ok && c.small && c.above),
+  JSON.stringify(cats),
 );
 
 // the editor screenshot loads (it's lazy, so scroll to it)
@@ -206,19 +209,15 @@ await Promise.all([
 ]);
 check("one tap on it opens a drawing", new URL(phone.url()).pathname.startsWith("/local"), phone.url());
 
-// On a phone each meme's caption sits beside its picture, inside the board.
+// On a phone the cats and their speech bubbles stay on screen.
 await phone.goto(`${BASE}/`, { waitUntil: "networkidle0" });
-await phone.$eval("#memes-title", (h) => h.closest("section").scrollIntoView({ block: "end" }));
-await sleep(600);
-const row = await phone.evaluate(() => {
-  const board = document.querySelector("#memes-title").closest("section").querySelector("[data-meme]").parentElement.getBoundingClientRect();
-  return [...document.querySelectorAll("[data-meme]")].map((f) => {
-    const img = f.querySelector("img").getBoundingClientRect();
-    const cap = f.querySelector("figcaption").getBoundingClientRect();
-    return { beside: cap.left >= img.right - 0.5, inside: img.left >= board.left - 0.5 && cap.right <= board.right + 0.5 };
-  });
-});
-check("on a phone each meme's caption sits beside its picture, inside the board", row.length === 3 && row.every((m) => m.beside && m.inside), JSON.stringify(row));
+const onScreen = await phone.evaluate(() =>
+  [...document.querySelectorAll("[data-cat]")].map((f) => {
+    const r = f.querySelector("figcaption").getBoundingClientRect();
+    return r.left >= 0 && r.right <= innerWidth;
+  }),
+);
+check("on a phone the cats' speech bubbles fit on screen", onScreen.length === 3 && onScreen.every(Boolean), JSON.stringify(onScreen));
 await phone.close();
 
 await page.evaluate(() => scrollTo(0, 0));
