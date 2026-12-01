@@ -253,6 +253,7 @@ export default function WelcomePage() {
                   Pan in any direction and zoom from a whole page of notes down to a single digit. There&apos;s no edge
                   to run into.
                 </p>
+                <CatCard cat="teacher" says="Ha~ more room!" reaction="stars" tilt="rotate-2" className="mt-10" />
               </Reveal>
               <dl className="grid gap-x-10 gap-y-7 sm:grid-cols-2 xl:grid-cols-3">
                 {TOOLS.map((tool, i) => (
@@ -360,6 +361,7 @@ export default function WelcomePage() {
                   Drawings are private to your account until you share them. Passwords are only ever stored as Argon2id
                   hashes, and you stay logged in until you&apos;ve been away for 30 days.
                 </p>
+                <CatCard cat="chemist" says="Lab notes: saved!" className="mt-10" />
               </Reveal>
 
               <ol className="space-y-9 border-l-2 border-grey-900/10 pl-8 lg:mt-3">
