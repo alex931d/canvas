@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BrandName } from "@/components/brand";
 
 const wordmarkFocus = "rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-white/40";
 
@@ -12,8 +13,8 @@ export function SplitLayout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,560px)_1fr] lg:p-5">
       {/* Phones: a dark bar with the wordmark */}
       <header className="flex h-[70px] items-center justify-center rounded-b-lg bg-grey-900 lg:hidden">
-        <Link href="/" className={`text-2xl font-extrabold tracking-[-0.04em] text-white ${wordmarkFocus}`}>
-          canvas
+        <Link href="/" aria-label="studiables.com home" className={`text-2xl text-white ${wordmarkFocus}`}>
+          <BrandName />
         </Link>
       </header>
 
@@ -21,9 +22,10 @@ export function SplitLayout({ children }: { children: React.ReactNode }) {
       <aside className="relative hidden flex-col justify-between overflow-hidden rounded-xl bg-grey-900 p-10 text-white lg:flex">
         <Link
           href="/"
-          className={`self-start text-[32px] leading-none font-extrabold tracking-[-0.04em] ${wordmarkFocus}`}
+          aria-label="studiables.com home"
+          className={`self-start text-[32px] ${wordmarkFocus}`}
         >
-          canvas
+          <BrandName />
         </Link>
 
         <div aria-hidden className="relative mx-auto my-10 w-full max-w-[380px] font-hand text-[44px] leading-[1.35]">

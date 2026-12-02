@@ -158,7 +158,7 @@ await slow.browserContext().close();
 
 // ================================================================= email codes
 const ada = await signUp(p, { name: "Ada Byron", email: uniqueEmail("code"), verify: false });
-const first8 = await waitForEmail(ada.email, /is your canvas code/);
+const first8 = await waitForEmail(ada.email, /is your Studiables code/);
 const adaCode = codeFrom(first8);
 const verifyLink = linkFrom(first8, "/verify-email");
 check(
@@ -221,7 +221,7 @@ await p.reload({ waitUntil: "networkidle0" });
 await p.waitForSelector(RESEND);
 const before = Date.now();
 await act(p, RESEND);
-const second = await waitForEmail(ada.email, /is your canvas code/, { after: before - 1000 });
+const second = await waitForEmail(ada.email, /is your Studiables code/, { after: before - 1000 });
 const newCode = codeFrom(second);
 check(
   "Send a new code emails a different code and starts the wait again",
@@ -255,7 +255,7 @@ check("confirmed accounts skip /verify-email", path(p) !== "/verify-email", path
 // Five wrong codes use a code up.
 const q = await newPage();
 const bea = await signUp(q, { name: "Bea", email: uniqueEmail("tries"), verify: false });
-const beaCode = codeFrom(await waitForEmail(bea.email, /is your canvas code/));
+const beaCode = codeFrom(await waitForEmail(bea.email, /is your Studiables code/));
 let lastWrong = "";
 for (let i = 0; i < 5; i++) {
   await typeInto(q, "#code", String((Number(beaCode) + 1 + i) % 100_000_000).padStart(8, "0"));
@@ -364,7 +364,7 @@ check(
 );
 check("…and only emails real accounts", (await inbox(unknown)).length === 0);
 
-const resetMail = await waitForEmail(cleo.email, /Reset your canvas password/);
+const resetMail = await waitForEmail(cleo.email, /Reset your Studiables password/);
 const resetLink = linkFrom(resetMail, "/reset-password/");
 const token = resetLink.split("/reset-password/")[1] ?? "";
 check(
@@ -422,7 +422,7 @@ await anon.goto(resetLink, { waitUntil: "networkidle0" });
 check("a used link doesn't work again", /doesn't work anymore/.test(await text(anon, "h1")));
 
 await askForReset(anon, cleo.email);
-const second2 = await waitForEmail(cleo.email, /Reset your canvas password/, { after: Date.parse(resetMail.at) + 1 });
+const second2 = await waitForEmail(cleo.email, /Reset your Studiables password/, { after: Date.parse(resetMail.at) + 1 });
 const expiring = linkFrom(second2, "/reset-password/");
 sql(`update password_reset_tokens set expires_at = now() - interval '1 second' where user_id = '${cleo.id}'`);
 await anon.goto(expiring, { waitUntil: "networkidle0" });
@@ -433,7 +433,7 @@ const s = await newPage();
 const squat = await signUp(s, { name: "Squatter", email: uniqueEmail("squat"), verify: false });
 const owner = await newPage();
 await askForReset(owner, squat.email);
-const squatLink = linkFrom(await waitForEmail(squat.email, /Reset your canvas password/), "/reset-password/");
+const squatLink = linkFrom(await waitForEmail(squat.email, /Reset your Studiables password/), "/reset-password/");
 await owner.goto(squatLink, { waitUntil: "networkidle0" });
 await owner.waitForSelector("#confirm");
 await owner.type("#password", NEW_PASSWORD);
@@ -453,7 +453,7 @@ for (let i = 0; i < 4; i++) await askForReset(anon, flood);
 await sleep(1500);
 check(
   "an inbox gets at most 3 reset emails in a row",
-  (await inbox(flood)).filter((m) => /Reset your canvas password/.test(m.subject)).length === 3 &&
+  (await inbox(flood)).filter((m) => /Reset your Studiables password/.test(m.subject)).length === 3 &&
     sql(`select count(*) from password_reset_tokens where user_id = '${floodUser.id}'`) === "3",
 );
 

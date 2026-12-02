@@ -168,7 +168,7 @@ function SetupSteps({
   return (
     <ol className="grid gap-6" aria-label="Set up two-factor sign-in">
       <li className="grid gap-3">
-        <p className="text-sm font-bold">1. Add canvas to your authenticator app</p>
+        <p className="text-sm font-bold">1. Add Studiables to your authenticator app</p>
         <p className={muted}>Scan this code with the app.</p>
         <div
           className="size-44 overflow-hidden rounded-lg bg-white p-1 ring-1 ring-grey-100 [&>svg]:size-full"
@@ -227,7 +227,7 @@ function SetupSteps({
 
 function RecoveryCodes({ codes, email, onDone }: { codes: string[]; email: string; onDone: () => void }) {
   const [copied, setCopied] = useState(false);
-  const text = `canvas recovery codes for ${email}\nEach one works once, when you can't use your authenticator app.\n\n${codes.join("\n")}\n`;
+  const text = `Studiables recovery codes for ${email}\nEach one works once, when you can't use your authenticator app.\n\n${codes.join("\n")}\n`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text);
@@ -368,7 +368,7 @@ function ConfirmWithCode({
 const GOOGLE_RESULTS: Record<string, { ok: boolean; text: string }> = {
   linked: { ok: true, text: "Google is connected. You can log in with it from now on." },
   already: { ok: true, text: "That Google account was already connected." },
-  taken: { ok: false, text: "That Google account is connected to a different canvas account." },
+  taken: { ok: false, text: "That Google account is connected to a different Studiables account." },
   "has-other": { ok: false, text: "A different Google account is connected. Disconnect it first." },
   cancelled: { ok: false, text: "Connecting Google was cancelled." },
   failed: { ok: false, text: "Connecting Google didn't work. Try again." },

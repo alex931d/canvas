@@ -53,7 +53,7 @@ export function LoginForm({
           next={next}
           note={
             <>
-              New to canvas? This makes you an account, under the{" "}
+              New to Studiables? This makes you an account, under the{" "}
               <Link href="/terms" className={linkClass}>
                 terms of service
               </Link>

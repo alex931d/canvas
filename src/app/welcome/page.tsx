@@ -30,7 +30,7 @@ import {
  */
 
 export const metadata: Metadata = {
-  title: "canvas: sketch it, paste it, check it",
+  title: { absolute: "Studiables: sketch it, paste it, check it" },
   description:
     `An infinite canvas for notes, math and chemistry, free in your browser with no account. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds AI math checks, chemistry tools, flashcards and drawing live with classmates.`,
 };
@@ -103,7 +103,7 @@ const SAVE_STEPS = [
   },
   {
     when: "If something goes wrong",
-    text: "Offline, or closed the tab too soon? Unsynced changes come back the next time you open the drawing. If browser storage fills up, canvas clears copies the server already has and keeps saving.",
+    text: "Offline, or closed the tab too soon? Unsynced changes come back the next time you open the drawing. If browser storage fills up, Studiables clears copies the server already has and keeps saving.",
   },
 ];
 
@@ -293,7 +293,7 @@ export default function WelcomePage() {
               <div className="max-w-[40rem]">
                 <SectionHeading id="check-title">Find the step that went wrong</SectionHeading>
                 <p className="mt-4 text-lg leading-relaxed text-grey-500">
-                  A right or wrong answer only gets you so far. canvas reads your working line by line, marks each
+                  A right or wrong answer only gets you so far. Studiables reads your working line by line, marks each
                   step, and shows what the line that slipped should say.
                 </p>
               </div>
