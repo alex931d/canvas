@@ -14,5 +14,22 @@
 		-Server
 	}
 
-	reverse_proxy app:3000
+	# Analytics: Umami's tracker script and the visits it sends.
+	handle /stats/* {
+		reverse_proxy umami:3000
+	}
+
+	handle {
+		reverse_proxy app:3000
+	}
+}
+
+# The analytics dashboard. Needs a DNS record for analytics.<DOMAIN>
+# pointing at this server, like the main domain.
+analytics.{$DOMAIN} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	reverse_proxy umami:3000
 }

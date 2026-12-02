@@ -52,6 +52,12 @@ if [ -z "$(setting ENCRYPTION_KEY)" ]; then
   echo "Added an ENCRYPTION_KEY to deploy/.env (for two-factor sign-in). Keep a copy somewhere safe."
 fi
 
+# Analytics (Umami): its own secret, made once.
+if [ -z "$(setting UMAMI_APP_SECRET)" ]; then
+  sed -i '/^UMAMI_APP_SECRET=/d' .env
+  printf '\n# Signs analytics (Umami) logins. Made by deploy.sh; changing it signs everyone out.\nUMAMI_APP_SECRET=%s\n' "$(random_hex 32)" >>.env
+fi
+
 domain=$(setting DOMAIN)
 [ -n "$domain" ] && [ "$domain" != canvas.example.com ] || fail "Set DOMAIN in deploy/.env to your domain."
 [[ "$(setting POSTGRES_PASSWORD)" =~ ^[A-Za-z0-9]{16,}$ ]] ||
@@ -124,6 +130,11 @@ else
   done
 fi
 echo "== Starting"
+# Umami keeps its data in its own database next to the app's: make it once.
+docker compose up -d --no-build --wait db >/dev/null
+if ! docker compose exec -T db psql -U canvas -d canvas -tAc "select 1 from pg_database where datname = 'umami'" | grep -qx 1; then
+  docker compose exec -T db createdb -U canvas umami || fail "Couldn't make the analytics database."
+fi
 if ! docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300; then
   docker compose ps
   docker compose logs --tail 60 app
@@ -133,3 +144,7 @@ docker image prune -f >/dev/null
 
 echo "✓ canvas ${DEPLOYMENT_ID} is running: https://${domain}"
 echo "  (The first start gets the HTTPS certificate, which can take a minute.)"
+if [ -z "$(setting UMAMI_WEBSITE_ID)" ]; then
+  echo "  Analytics: open https://analytics.${domain} (admin / umami, then change the password),"
+  echo "  add the website ${domain}, and put its website ID in deploy/.env as UMAMI_WEBSITE_ID=…, then run this again."
+fi
