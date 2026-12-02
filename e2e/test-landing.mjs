@@ -438,5 +438,27 @@ await ctxB.close();
 
 console.log("\nproblems:", problems.length ? problems : "none");
 check("no console errors or failed requests", problems.length === 0);
+// "Start drawing" again in the same visit (Next keeps the page it left
+// alive): each click makes and opens a new drawing, never stuck on /local/new.
+{
+  const again = await newPage(await browser.createBrowserContext(), { width: 1280, height: 900 });
+  await again.goto(`${BASE}/welcome`, { waitUntil: "load" });
+  const opened = [];
+  for (let round = 0; round < 3; round++) {
+    const link = await again.waitForSelector("xpath/.//a[normalize-space()='Start drawing']");
+    await link.click();
+    await again
+      .waitForFunction(() => /^\/local\/(?!new$)[\w-]+$/.test(location.pathname), { timeout: 10_000 })
+      .catch(() => {});
+    opened.push(new URL(again.url()).pathname);
+    await again.goBack({ waitUntil: "load" }).catch(() => {});
+  }
+  check(
+    "Start drawing works again and again in one visit",
+    opened.every((path) => /^\/local\/(?!new$)[\w-]+$/.test(path)) && new Set(opened).size === 3,
+    opened.join(" "),
+  );
+}
+
 await browser.close();
 process.exit(failures ? 1 : 0);
