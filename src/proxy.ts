@@ -89,6 +89,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except build assets and the favicon.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Everything except build assets and the site's icons (browser tabs,
+  // home screens and the web app manifest fetch them without a session).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|icons/|manifest.webmanifest).*)"],
 };
