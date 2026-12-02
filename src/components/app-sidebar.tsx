@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronsLeft } from "lucide-react";
+import { BrandIcon, BrandName } from "@/components/brand";
 import Link from "next/link";
 import { useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { Kbd, Tip } from "@/components/kit";
@@ -87,10 +88,10 @@ export function AppSidebar({
       <Link
         href="/"
         className="hidden h-[101px] shrink-0 items-center px-8 short:h-20 shorter:h-16 text-[32px] leading-none font-extrabold tracking-[-0.04em] text-white md:flex"
-        aria-label="canvas, all drawings"
+        aria-label="Studiables, all drawings"
       >
-        <span className="rail:hidden">canvas</span>
-        <span className="hidden rail:inline">c</span>
+        <BrandName className="text-[19px] rail:hidden" />
+        <BrandIcon className="hidden size-10 rail:block" />
       </Link>
 
       <nav className="flex min-h-0 flex-1 overflow-x-auto px-2 pt-2 md:block md:overflow-x-visible md:overflow-y-auto md:px-0 md:pt-4 md:pb-2">

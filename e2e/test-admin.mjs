@@ -368,7 +368,7 @@ check(
 );
 const sentAt = Date.now();
 await act(admin, button("Email a password reset link"));
-const reset = await waitForEmail(uma.email, /Reset your canvas password/, { after: sentAt - 1000 }).catch(() => null);
+const reset = await waitForEmail(uma.email, /Reset your Studiables password/, { after: sentAt - 1000 }).catch(() => null);
 check(
   "Email a password reset link sends the same email as Forgot password",
   !!reset && /\/reset-password\//.test(reset.text) && /Sent a reset link/.test(await panelText(admin)),

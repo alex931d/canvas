@@ -249,7 +249,7 @@ const server = http.createServer(async (req, res) => {
     const customer = customers.get(session.customer);
     return page(
       res,
-      "Subscribe to canvas membership",
+      "Subscribe to Studiables membership",
       `<p>US$5.00 per month, for ${customer?.email ?? "you"}.</p>
        ${button(`/c/pay/${session.id}/complete`, "pay", "Subscribe")}
        <p><a id="back" href="${session.cancel_url}">Back to canvas</a></p>`,
@@ -281,7 +281,7 @@ const server = http.createServer(async (req, res) => {
       : "You have no active plan.";
     return page(
       res,
-      "Manage your canvas billing",
+      "Manage your Studiables billing",
       `<p id="state">${state}</p>
        ${sub && !sub.cancel_at_period_end ? button(`/p/session/${portal.id}/cancel-later`, "cancel-later", "Cancel plan") : ""}
        ${sub && sub.cancel_at_period_end ? button(`/p/session/${portal.id}/renew`, "renew", "Renew plan") : ""}

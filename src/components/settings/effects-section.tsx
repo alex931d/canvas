@@ -78,7 +78,7 @@ export function EffectsSection({ initial, inBrowser = false }: { initial: Prefer
     <div className="grid gap-10">
       {reduce ? (
         <p className="rounded-lg bg-beige-100 px-4 py-3 text-sm leading-relaxed">
-          This device is set to reduce motion, so canvas keeps these effects off here.{" "}
+          This device is set to reduce motion, so Studiables keeps these effects off here.{" "}
           {inBrowser
             ? "What you pick is kept in this browser for when motion is allowed."
             : "What you pick still applies on your other devices."}

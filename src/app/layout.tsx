@@ -7,7 +7,7 @@ import { TipProvider, Toaster } from "@/components/kit";
 import { MotionProvider } from "@/components/motion/provider";
 
 export const metadata: Metadata = {
-  title: "canvas",
+  title: { default: "Studiables", template: "%s · Studiables" },
   description: "An infinite canvas for notes and math, saved to Postgres as you draw.",
 };
 

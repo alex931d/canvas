@@ -340,7 +340,7 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
 
               {/* The membership: what it adds, and the next step for whoever is looking */}
               <div className="rounded-xl bg-grey-900 p-6 text-white sm:p-8" data-testid="plan-member">
-                <h2 className="text-lg font-bold">canvas membership</h2>
+                <h2 className="text-lg font-bold">Studiables membership</h2>
                 <p className="mt-3 flex items-baseline gap-2">
                   <span className="text-[64px] leading-none font-extrabold tracking-[-0.03em]">{MEMBERSHIP.price}</span>
                   <span className="text-lg text-grey-300">{MEMBERSHIP.per}</span>

@@ -623,7 +623,7 @@ export class LocalDrawingStore {
       this.enqueue(async () => {
         const freed = (await this.evictUploadedImages(false)) + (await this.evictLegacy());
         if (freed > 0) {
-          this.notice = `Browser storage is nearly full, so Canvas removed ${freed} local ${
+          this.notice = `Browser storage is nearly full, so Studiables removed ${freed} local ${
             freed === 1 ? "copy" : "copies"
           } of images and videos already on the server.`;
           this.lastEstimateAt = 0;
