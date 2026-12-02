@@ -21,18 +21,18 @@ const UPDATED = { iso: "2026-11-26", text: "November 26, 2026" };
 
 export const metadata: Metadata = {
   title: "Terms of service",
-  description: "The terms for using canvas: the free plan, your account, the membership, your drawings and the rules.",
+  description: "The terms for using Studiables: the free plan, your account, the membership, your drawings and the rules.",
 };
 
 const SECTIONS = [
-  { id: "who", title: "Who can use canvas" },
+  { id: "who", title: "Who can use Studiables" },
   { id: "account", title: "Your account" },
-  { id: "free", title: "Using canvas for free" },
+  { id: "free", title: "Using Studiables for free" },
   { id: "membership", title: "Membership and payment" },
   { id: "content", title: "Your drawings and other content" },
-  { id: "rules", title: "Using canvas fairly" },
+  { id: "rules", title: "Using Studiables fairly" },
   { id: "ai", title: "Math checks and other AI features" },
-  { id: "changes-to-canvas", title: "Keeping canvas running" },
+  { id: "changes-to-canvas", title: "Keeping Studiables running" },
   { id: "ending", title: "Closing your account" },
   { id: "disclaimers", title: "Disclaimers" },
   { id: "liability", title: "Limits on liability" },
@@ -116,16 +116,16 @@ export default function TermsPage() {
 
             <article className="max-w-[42rem] space-y-10 text-[17px] leading-[1.7] text-grey-900">
               <p className="text-lg leading-relaxed">
-                These terms are the agreement between you and canvas for using the canvas website and app, with or
-                without an account. By creating an account or using canvas, you agree to them. If you don&apos;t agree, please don&apos;t use
-                canvas.
+                These terms are the agreement between you and Studiables for using the Studiables website and app, with or
+                without an account. By creating an account or using Studiables, you agree to them. If you don&apos;t agree, please don&apos;t use
+                Studiables.
               </p>
 
               <Section id="who">
                 <p>
-                  You need to be at least 13 years old to use canvas. If you&apos;re under 18, or under the age of
+                  You need to be at least 13 years old to use Studiables. If you&apos;re under 18, or under the age of
                   majority where you live, a parent or guardian has to agree to these terms for you, and is responsible
-                  for how you use canvas, including any payments.
+                  for how you use Studiables, including any payments.
                 </p>
               </Section>
 
@@ -136,7 +136,7 @@ export default function TermsPage() {
                     Keep your password to yourself. You&apos;re responsible for what happens in your account, so tell
                     us straight away if you think someone else has got into it.
                   </li>
-                  <li>We may ask you to confirm your email address before you can use canvas.</li>
+                  <li>We may ask you to confirm your email address before you can use Studiables.</li>
                   <li>
                     Your account is for you. To work with other people, share a drawing with them instead of sharing
                     your login.
@@ -147,7 +147,7 @@ export default function TermsPage() {
               <Section id="free">
                 <ul>
                   <li>
-                    You can draw on canvas for free, without an account. Free drawings, and the images and videos on
+                    You can draw on Studiables for free, without an account. Free drawings, and the images and videos on
                     them, are saved in your browser on your device. They don&apos;t reach our servers.
                   </li>
                   <li>
@@ -210,11 +210,11 @@ export default function TermsPage() {
               <Section id="content">
                 <ul>
                   <li>
-                    What you make and upload in canvas (drawings, notes, equations, flashcards, to-do boards, images
+                    What you make and upload in Studiables (drawings, notes, equations, flashcards, to-do boards, images
                     and videos) stays yours.
                   </li>
                   <li>
-                    You give us permission to store, copy, process and show your content only as needed to run canvas
+                    You give us permission to store, copy, process and show your content only as needed to run Studiables
                     for you: saving it, making previews, showing it to the people you share a drawing with, and sending
                     what you select to our AI provider when you ask for a math check.
                   </li>
@@ -222,7 +222,7 @@ export default function TermsPage() {
                     Anyone you share a drawing with can see everything on it and copy it, and can change it if you let
                     them edit. Share with care.
                   </li>
-                  <li>You&apos;re responsible for what you put in canvas, and need the right to upload it.</li>
+                  <li>You&apos;re responsible for what you put in Studiables, and need the right to upload it.</li>
                   <li>
                     Keep copies of anything important. Any drawing can be saved as a backup from its Export menu.
                   </li>
@@ -230,7 +230,7 @@ export default function TermsPage() {
               </Section>
 
               <Section id="rules">
-                <p>When you use canvas, don&apos;t:</p>
+                <p>When you use Studiables, don&apos;t:</p>
                 <ul>
                   <li>break the law, or help someone else break it;</li>
                   <li>
@@ -240,9 +240,9 @@ export default function TermsPage() {
                   <li>bully, harass or pretend to be other people, including in shared drawings;</li>
                   <li>upload malware, or try to get into accounts, data or systems that aren&apos;t yours;</li>
                   <li>
-                    get around our limits, payments or security, or overload canvas with automated or bulk requests;
+                    get around our limits, payments or security, or overload Studiables with automated or bulk requests;
                   </li>
-                  <li>copy, resell or rent out canvas itself, or access to it.</li>
+                  <li>copy, resell or rent out Studiables itself, or access to it.</li>
                 </ul>
                 <p>We may remove content that breaks these rules.</p>
               </Section>
@@ -263,12 +263,12 @@ export default function TermsPage() {
               <Section id="changes-to-canvas">
                 <ul>
                   <li>
-                    We work to keep canvas running, but it may sometimes be unavailable, for maintenance or because
+                    We work to keep Studiables running, but it may sometimes be unavailable, for maintenance or because
                     something has gone wrong.
                   </li>
-                  <li>We may add, change or remove features as canvas grows.</li>
+                  <li>We may add, change or remove features as Studiables grows.</li>
                   <li>
-                    If we ever close canvas, we&apos;ll tell you at least 30 days ahead so you can save your drawings,
+                    If we ever close Studiables, we&apos;ll tell you at least 30 days ahead so you can save your drawings,
                     and we won&apos;t charge you for any time after it closes.
                   </li>
                 </ul>
@@ -290,7 +290,7 @@ export default function TermsPage() {
 
               <Section id="disclaimers">
                 <p>
-                  canvas is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. As far as the law allows, we
+                  Studiables is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;. As far as the law allows, we
                   don&apos;t make promises about it beyond the ones in these terms, including any implied promise that
                   it will suit a particular purpose, be free of errors, or be available without interruption.
                 </p>
@@ -299,8 +299,8 @@ export default function TermsPage() {
               <Section id="liability">
                 <p>
                   As far as the law allows, we aren&apos;t liable for indirect, incidental, special, consequential or
-                  punitive losses, or for lost data, profits or revenue. Our total liability for any claim about canvas
-                  is limited to the greater of what you paid us for canvas in the 12 months before the claim, or US$50.
+                  punitive losses, or for lost data, profits or revenue. Our total liability for any claim about Studiables
+                  is limited to the greater of what you paid us for Studiables in the 12 months before the claim, or US$50.
                 </p>
                 <p>
                   Some places don&apos;t allow these limits, and there they apply only as far as allowed. Nothing in
@@ -312,7 +312,7 @@ export default function TermsPage() {
                 <p>
                   We may update these terms. When we do, we&apos;ll change the date at the top, and for important
                   changes we&apos;ll email you at least 30 days before they take effect, unless a change is needed
-                  sooner for legal or security reasons. If you keep using canvas after the changes take effect, you
+                  sooner for legal or security reasons. If you keep using Studiables after the changes take effect, you
                   accept them; if you don&apos;t, cancel your membership before then.
                 </p>
               </Section>

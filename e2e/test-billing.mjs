@@ -109,7 +109,7 @@ check(
 );
 // Confirm with the real code, the way a person would.
 const { waitForEmail } = await import("./helpers.mjs");
-const code = /(\d{4}) (\d{4})/.exec((await waitForEmail(me.email, /is your canvas code/)).text).slice(1).join("");
+const code = /(\d{4}) (\d{4})/.exec((await waitForEmail(me.email, /is your Studiables code/)).text).slice(1).join("");
 await page.goto(`${BASE}/verify-email`, { waitUntil: "networkidle0" });
 await page.type("#code", code);
 await page.click("form:has(#code) button[type=submit]");

@@ -50,7 +50,7 @@ check(
   "sign-up asks for the code it emailed",
   new URL(page.url()).pathname === "/verify-email" && (await page.$eval("h1", (h) => h.textContent)) === "Check your email",
 );
-const codeMail = await waitForEmail(a.email, /is your canvas code/);
+const codeMail = await waitForEmail(a.email, /is your Studiables code/);
 await page.type("#code", /(\d{4}) (\d{4})/.exec(codeMail.text).slice(1).join(""));
 await page.click("form:has(#code) button[type=submit]");
 // The redirect is a client-side navigation: wait for the pricing page itself.

@@ -22,7 +22,7 @@ export function TwoFactorForm({ email, next, contact }: { email: string; next: s
           </>
         ) : (
           <>
-            Open your authenticator app and enter the 6-digit code it shows for canvas (
+            Open your authenticator app and enter the 6-digit code it shows for Studiables (
             <strong className="font-bold text-grey-900">{email}</strong>).
           </>
         )}
@@ -71,7 +71,7 @@ export function TwoFactorForm({ email, next, contact }: { email: string; next: s
                 from {email}, and we&apos;ll help you get back in.
               </>
             ) : (
-              "Contact the canvas team from this email address, and they'll help you get back in."
+              "Contact the Studiables team from this email address, and they'll help you get back in."
             )}
           </p>
         ) : null}

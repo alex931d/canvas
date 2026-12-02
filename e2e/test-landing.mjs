@@ -71,7 +71,7 @@ check(
 );
 check(
   "the header opens the canvas and has the one login link",
-  outline.canvas.join() === "Open canvas" && outline.login.length === 1,
+  outline.canvas.join() === "Open Studiables" && outline.login.length === 1,
   `${outline.canvas.join()} / ${outline.login.length}`,
 );
 check(
@@ -80,7 +80,7 @@ check(
   outline.pricing.join(" | "),
 );
 
-// keyboard: wordmark, Pricing, Log in, Open canvas, with a visible focus ring
+// keyboard: wordmark, Pricing, Log in, Open Studiables, with a visible focus ring
 for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
 await sleep(300); // the button's ring fades in (transition-all)
 const focused = await page.evaluate(() => ({
@@ -88,8 +88,8 @@ const focused = await page.evaluate(() => ({
   ring: getComputedStyle(document.activeElement).boxShadow,
 }));
 check(
-  "keyboard reaches Open canvas with a visible focus ring",
-  focused.text === "Open canvas" && / 3px/.test(focused.ring),
+  "keyboard reaches Open Studiables with a visible focus ring",
+  focused.text === "Open Studiables" && / 3px/.test(focused.ring),
   focused.ring.match(/[^,]* 3px/)?.[0] ?? focused.ring,
 );
 
@@ -241,7 +241,7 @@ await phone.close();
 
 await page.evaluate(() => scrollTo(0, 0));
 await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("header a[href='/local']")]);
-check("Open canvas opens this browser's drawings, no account needed", new URL(page.url()).pathname === "/local");
+check("Open Studiables opens this browser's drawings, no account needed", new URL(page.url()).pathname === "/local");
 await page.goto(`${BASE}/signup`, { waitUntil: "networkidle0" });
 await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("aside a[href='/']")]);
 check("the wordmark on the auth pages leads back to the landing page", /Sketch it/.test(await page.$eval("h1", (h) => h.textContent)));

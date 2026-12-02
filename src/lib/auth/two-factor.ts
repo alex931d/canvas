@@ -25,7 +25,7 @@ import { canEncrypt, decrypt, encrypt } from "./secret-box";
  *    login once a code from it has been entered (confirmSetup).
  */
 
-const ISSUER = "canvas";
+const ISSUER = "Studiables";
 const DIGITS = 6;
 const STEP_SECONDS = 30;
 const RECOVERY_CODES = 10;
