@@ -222,7 +222,7 @@ await q.goto(`${BASE}/settings`, { waitUntil: "networkidle0" });
 await viaGoogle(q, link("Connect Google"), { email: victim });
 check(
   "a Google account linked to another canvas account can't be connected",
-  /connected to a different canvas account/.test(await text(q)) && !googleSub(quinn.email),
+  /connected to a different Studiables account/.test(await text(q)) && !googleSub(quinn.email),
 );
 
 // ================================================================ two-factor still applies

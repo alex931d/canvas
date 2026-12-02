@@ -482,7 +482,7 @@ check("ending again starts a new 30 days", schedule() === "30", schedule());
 // A week before, a reminder.
 const remindFrom = Date.now();
 sql(`update storage_deletions set delete_after = now() + interval '6 days', reminded_at = null where user_id = '${me.id}'`);
-const reminder = await waitForEmail(me.email, /^Your 3 drawings on canvas will be deleted on/, { after: remindFrom, timeout: 15_000 }).catch(() => null);
+const reminder = await waitForEmail(me.email, /^Your 3 drawings on Studiables will be deleted on/, { after: remindFrom, timeout: 15_000 }).catch(() => null);
 check("a week before, a reminder", !!reminder && /Renew to keep everything/.test(reminder.text), reminder?.subject);
 
 // The day comes: all of it goes.

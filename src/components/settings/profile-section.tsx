@@ -172,7 +172,7 @@ export function ProfileSection({
         </div>
         <p className="text-sm leading-relaxed text-grey-500">
           {member
-            ? "Your picture is cropped to the middle square of the photo. People you share a drawing with see it, and so does canvas staff."
+            ? "Your picture is cropped to the middle square of the photo. People you share a drawing with see it, and so does Studiables staff."
             : "Your picture is cropped to the middle square of the photo and kept in this browser. It moves to your account when you get the membership."}
         </p>
       </div>

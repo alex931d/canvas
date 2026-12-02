@@ -13,7 +13,7 @@ import { DEFAULT_AI_MONTHLY_CALLS } from "./ai-allowance";
  * put the new STRIPE_PRICE_ID in your environment.
  */
 export const MEMBERSHIP = {
-  productName: "canvas membership",
+  productName: "Studiables membership",
   /** In the currency's smallest unit: 500 cents. */
   unitAmount: 500,
   currency: "usd",

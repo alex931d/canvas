@@ -33,7 +33,7 @@ function chooser(params) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign in – Google Accounts (mock)</title></head>
 <body style="font-family:sans-serif;max-width:420px;margin:48px auto">
 <h1>Choose an account</h1>
-<p>to continue to <strong>canvas</strong> (mock Google)</p>
+<p>to continue to <strong>Studiables</strong> (mock Google)</p>
 <form method="post" action="/o/oauth2/v2/auth/decide">${hidden}
 <p><label>Email <input name="email" id="google-email" type="email" required></label></p>
 <p><label>Name <input name="name" id="google-name"></label></p>

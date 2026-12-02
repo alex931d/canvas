@@ -36,7 +36,7 @@ export async function deliver(email: Email): Promise<void> {
     return;
   }
   await server.sendMail({
-    from: process.env.EMAIL_FROM?.trim() || "canvas <no-reply@localhost>",
+    from: process.env.EMAIL_FROM?.trim() || "Studiables <no-reply@localhost>",
     to: email.to,
     subject: email.subject,
     text: email.text,
