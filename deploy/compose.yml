@@ -18,11 +18,15 @@ x-logging: &logging
 
 services:
   app:
+    # deploy/deploy.sh sets APP_IMAGE in deploy/.env: the image GitHub built
+    # for this commit (ghcr.io/...:sha-<commit>), or canvas-app:latest when
+    # BUILD_ON_SERVER=1 builds it here instead.
     build:
       context: ..
       args:
         NEXT_DEPLOYMENT_ID: ${DEPLOYMENT_ID:-}
-    image: canvas-app:latest
+    image: ${APP_IMAGE:-canvas-app:latest}
+    pull_policy: never
     restart: unless-stopped
     init: true
     env_file: .env
