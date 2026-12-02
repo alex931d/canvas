@@ -123,6 +123,15 @@ export function SiteFooter() {
           className="-mx-2 flex gap-1 sm:-mx-3"
         >
           <Link
+            href="/tools"
+            className={cn(
+              navLink,
+              "font-normal text-grey-500 hover:text-grey-900",
+            )}
+          >
+            Free tools
+          </Link>
+          <Link
             href="/pricing"
             className={cn(
               navLink,
