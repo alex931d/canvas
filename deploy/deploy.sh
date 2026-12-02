@@ -67,8 +67,33 @@ if [ "$pull" = 1 ] && git -C .. rev-parse --abbrev-ref '@{upstream}' >/dev/null 
   echo "== Pulling the latest code"
   git -C .. pull --ff-only
 fi
-DEPLOYMENT_ID=$(git -C .. rev-parse --short HEAD 2>/dev/null || date +%s)
+DEPLOYMENT_ID=$(git -C .. rev-parse --short=7 HEAD 2>/dev/null || date +%s)
 export DEPLOYMENT_ID
+
+# Use the image GitHub builds for every push to main (.github/workflows/image.yml),
+# unless BUILD_ON_SERVER=1 in deploy/.env: building needs more memory than a
+# small server has. IMAGE in deploy/.env overrides where it comes from.
+build_here=$(setting BUILD_ON_SERVER)
+if [ "$build_here" = 1 ]; then
+  app_image=canvas-app:latest
+else
+  repo=$(setting IMAGE)
+  if [ -z "$repo" ]; then
+    origin=$(git -C .. remote get-url origin 2>/dev/null || true)
+    path=$(printf '%s' "$origin" | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##')
+    [ -n "$path" ] && [ "$path" != "$origin" ] ||
+      fail "Can't tell which GitHub repository this is. Set IMAGE=ghcr.io/<owner>/<repo> in deploy/.env, or BUILD_ON_SERVER=1."
+    repo="ghcr.io/$(printf '%s' "$path" | tr '[:upper:]' '[:lower:]')"
+  fi
+  app_image="$repo:sha-$DEPLOYMENT_ID"
+fi
+# compose.yml reads APP_IMAGE from deploy/.env, so later docker compose
+# commands (logs, restart, up) keep using this version.
+if grep -q '^APP_IMAGE=' .env; then
+  sed -i "s#^APP_IMAGE=.*#APP_IMAGE=$app_image#" .env
+else
+  printf '\n# Set by deploy.sh: the app version running now.\nAPP_IMAGE=%s\n' "$app_image" >>.env
+fi
 
 # ----------------------------------------------------------------- backup
 if docker compose ps --status running --services 2>/dev/null | grep -qx backup; then
@@ -77,10 +102,29 @@ if docker compose ps --status running --services 2>/dev/null | grep -qx backup; 
 fi
 
 # ------------------------------------------------------------ build & run
-echo "== Building version ${DEPLOYMENT_ID} (a few minutes)"
-docker compose build app
+if [ "$build_here" = 1 ]; then
+  echo "== Building version ${DEPLOYMENT_ID} here (a few minutes; needs 4 GB of memory or swap)"
+  docker compose build app
+else
+  # GitHub starts building when the commit is pushed; wait for it if needed.
+  echo "== Downloading version ${DEPLOYMENT_ID} ($app_image)"
+  tries=0
+  hinted=0
+  until out=$(docker pull -q "$app_image" 2>&1); do
+    tries=$((tries + 1))
+    [ "$tries" = 1 ] && echo "   Not there yet: GitHub is probably still building it (the \"Build image\" run in the repository's Actions tab). Checking every 30 seconds…"
+    if [ "$hinted" = 0 ] && printf '%s' "$out" | grep -qiE 'denied|unauthorized'; then
+      hinted=1
+      pkg=${app_image%:*}
+      pkg=${pkg##*/}
+      echo "   GitHub also says \"denied\". If the build has finished, the image is still private: on GitHub, open your profile › Packages › ${pkg} › Package settings, and change the visibility to Public. It holds no secrets."
+    fi
+    [ "$tries" -lt 40 ] || fail "Still no image for ${DEPLOYMENT_ID} after 20 minutes. Check the Actions tab on GitHub, and that the package is public. (Last answer: $out)"
+    sleep 30
+  done
+fi
 echo "== Starting"
-if ! docker compose up -d --remove-orphans --wait --wait-timeout 300; then
+if ! docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300; then
   docker compose ps
   docker compose logs --tail 60 app
   fail "Something didn't start: see the logs above (docker compose logs app, from deploy/)."
