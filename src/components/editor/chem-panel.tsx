@@ -11,6 +11,7 @@ import {
   type ChemicalElement,
   type ElementCategory,
 } from "@/lib/chem/elements";
+import { CATEGORY_COLORS, tablePosition } from "@/lib/chem/table";
 import { FormulaError, molarMass, parseSpecies, speciesToMhchem, speciesToText } from "@/lib/chem/formula";
 import type { MathElement } from "@/lib/canvas/schema";
 import { cn } from "@/lib/utils";
@@ -27,18 +28,6 @@ import type { Place } from "./math-tools/shared";
 
 type Insert = (value: Pick<MathElement, "syntax" | "source">) => Promise<void> | void;
 
-const CATEGORY_COLORS: Record<ElementCategory, string> = {
-  alkali: "#f9c8a0",
-  "alkaline-earth": "#f6e39b",
-  transition: "#c6e3f0",
-  lanthanide: "#e9dcc4",
-  actinide: "#f0d0f0",
-  "post-transition": "#c9e7d2",
-  metalloid: "#e2d4f5",
-  nonmetal: "#d3dbf7",
-  halogen: "#fbcfdc",
-  "noble-gas": "#e5e3e8",
-};
 
 const fmt = (n: number, digits = 3) =>
   n.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -347,11 +336,7 @@ function PeriodicTable({ onUse }: { onUse: (el: ChemicalElement) => void }) {
   const [selected, setSelected] = useState<ChemicalElement>(ELEMENTS[25]); // iron
 
   // f-block rows go below the table; placeholders mark where they belong.
-  const position = (el: ChemicalElement) => {
-    if (el.group > 0) return { col: el.group, row: el.period };
-    const first = el.period === 6 ? 57 : 89;
-    return { col: 3 + (el.z - first), row: el.period + 3 };
-  };
+  const position = tablePosition;
 
   return (
     <div className="flex flex-col gap-4">
