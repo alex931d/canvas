@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "@fontsource-variable/public-sans/wght.css";
 import "@fontsource/caveat/500.css";
 import "./globals.css";
@@ -28,6 +29,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TipProvider>{children}</TipProvider>
         </MotionProvider>
         <Toaster />
+        {/* Analytics (Umami): empty until UMAMI_WEBSITE_ID is set on the server. */}
+        <Script src="/analytics.js" strategy="afterInteractive" />
       </body>
     </html>
   );
