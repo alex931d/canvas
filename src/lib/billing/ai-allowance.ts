@@ -1,5 +1,5 @@
 /**
- * The membership's monthly AI allowance: math checks, proof checks and
+ * The membership's monthly AI allowance: AI chat questions, math checks, proof checks and
  * worksheet calls together, per calendar month (UTC). Change it with
  * AI_MONTHLY_CALLS. A call the AI provider fails (busy, timed out, a bad
  * key) is given back, so only answers count.

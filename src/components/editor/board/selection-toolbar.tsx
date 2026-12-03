@@ -1,6 +1,6 @@
 "use client";
 
-import { Columns3, Copy, GalleryVerticalEnd, Lock, Pencil, Play, Sparkles, Trash2 } from "lucide-react";
+import { Columns3, Copy, GalleryVerticalEnd, Lock, MessageCircleQuestion, Pencil, Play, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/kit";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { CanvasElement, KanbanElement } from "@/lib/canvas/schema";
@@ -21,6 +21,8 @@ export function SelectionToolbar({
   onCheck,
   checkLocked = false,
   onFlashcard,
+  onAskAi,
+  askLocked = false,
   onPresent,
   onRenameFrame,
   onAddColumn,
@@ -39,6 +41,9 @@ export function SelectionToolbar({
   /** Part of the membership, which this person doesn't have: Check math offers it. */
   checkLocked?: boolean;
   onFlashcard?: () => void;
+  /** Ask the AI chat about what's selected. */
+  onAskAi?: () => void;
+  askLocked?: boolean;
   onPresent?: (frameId: string) => void;
   onRenameFrame?: (frameId: string) => void;
   onAddColumn: (board: KanbanElement) => void;
@@ -62,6 +67,19 @@ export function SelectionToolbar({
         <Sparkles /> Check math
         {checkLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
       </Button>
+      {onAskAi ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={onAskAi}
+          title="Ask the AI about this"
+          data-testid="ask-ai"
+          data-locked={askLocked || undefined}
+        >
+          <MessageCircleQuestion /> Ask AI
+          {askLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
+        </Button>
+      ) : null}
       {onFlashcard ? (
         <Button size="sm" variant="ghost" onClick={onFlashcard} title="Make a flashcard from this">
           <GalleryVerticalEnd /> Flashcard
