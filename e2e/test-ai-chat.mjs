@@ -61,6 +61,11 @@ const ask = await page.waitForSelector("[data-testid=ask-ai]", { timeout: 5000 }
 check("selecting work offers Ask AI", !!ask);
 await ask?.click();
 await page.waitForSelector("[data-testid=ai-chat-panel]", { timeout: 8000 });
+// Wait for the panel to finish sliding in, so buttons in it stay put when clicked.
+await page.waitForFunction(() => {
+  const r = document.querySelector("[data-testid=ai-chat-panel]")?.getBoundingClientRect();
+  return r && Math.abs(r.right - innerWidth) < 1;
+}, { timeout: 5000 }).catch(() => {});
 const attached = await page.waitForSelector("[data-testid=ai-chat-attachment] img", { timeout: 5000 }).then((el) => el.evaluate((i) => i.src.slice(0, 22))).catch(() => "");
 check("it opens the chat with a picture of the selection", /^data:image\/(webp|png)/.test(attached), attached);
 check("a new chat explains what to do", /Draw a loop around your work/.test(await page.$eval("[data-testid=ai-chat-panel]", (p) => p.innerText).catch(() => "")));
