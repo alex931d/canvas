@@ -189,7 +189,7 @@ function AiAllowanceMeter({ ai }: { ai: AiAllowance }) {
       </div>
       <p className="mt-2 text-xs text-grey-500">
         {ai.left === 0 ? "All used. " : null}
-        Starts over on <LocalDate iso={ai.resetsAt} />. Math checks, proof checks and AI worksheets each count once.
+        Starts over on <LocalDate iso={ai.resetsAt} />. Math checks, proof checks, AI worksheets and AI chat questions each count once.
       </p>
     </div>
   );

@@ -222,7 +222,7 @@ const QUESTIONS = [
   },
   {
     q: "What does the membership add?",
-    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks and AI worksheets share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; team workspaces; study buddies that keep your streak; and Claude drawing on your canvas through the Claude Code plugin or Claude Desktop.",
+    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; an AI chat beside every drawing; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks, AI worksheets and chat questions share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; team workspaces; study buddies that keep your streak; and Claude drawing on your canvas through the Claude Code plugin or Claude Desktop.",
   },
   {
     q: "What happens to my drawings when I join?",

@@ -463,6 +463,31 @@ export const drawings = pgTable(
   ],
 ).enableRLS();
 
+/**
+ * The AI chat beside a drawing: each person's own conversation about it
+ * (src/app/api/drawings/[id]/chat). A message may carry a picture of the
+ * part of the canvas it asks about, as a small WebP or PNG data URL.
+ */
+export const aiChatMessages = pgTable(
+  "ai_chat_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** "user" or "assistant". */
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    /** The picture a question was about, if any. */
+    image: text("image"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_chat_messages_drawing_user_idx").on(t.drawingId, t.userId, t.createdAt)],
+).enableRLS();
+
 export type MemberRole = "editor" | "viewer";
 
 /**

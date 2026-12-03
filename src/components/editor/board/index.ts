@@ -12,4 +12,4 @@
  *   types.ts      interaction states and the board's public types
  */
 export { Board } from "./board";
-export type { BoardHandle, FlashcardCapture, TracedPicture } from "./types";
+export type { BoardHandle, ChatCapture, FlashcardCapture, TracedPicture } from "./types";
