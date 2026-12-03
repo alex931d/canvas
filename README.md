@@ -31,6 +31,18 @@ assistant mcp add --env STUDIABLES_TOKEN=stb_your_token --env STUDIABLES_URL=htt
 it to the current project only. Check it's connected with `assistant mcp list`, or
 `/mcp` inside coding assistants.
 
+**assistant plugin**: instead of the command above, you can install the
+Studiables plugin, which also teaches AI assistant to lay out good study notes
+(`/studiables:draw <topic>`). Run these in coding assistants:
+
+```
+/plugin marketplace add alex931d/canvas
+/plugin install studiables@studiables
+```
+
+It asks for your token when you enable it and keeps it in your system's
+secure storage. Change it later with `/plugin configure studiables@studiables`.
+
 **desktop assistants**: open **Settings › Developer › Edit Config** and add
 `studiables` to `mcpServers` in `mcp.json`:
 
