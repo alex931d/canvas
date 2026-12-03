@@ -31,6 +31,18 @@ claude mcp add --env STUDIABLES_TOKEN=stb_your_token --env STUDIABLES_URL=https:
 it to the current project only. Check it's connected with `claude mcp list`, or
 `/mcp` inside Claude Code.
 
+**Claude Code plugin**: instead of the command above, you can install the
+Studiables plugin, which also teaches Claude to lay out good study notes
+(`/studiables:draw <topic>`). Run these in Claude Code:
+
+```
+/plugin marketplace add alex931d/canvas
+/plugin install studiables@studiables
+```
+
+It asks for your token when you enable it and keeps it in your system's
+secure storage. Change it later with `/plugin configure studiables@studiables`.
+
 **Claude Desktop**: open **Settings › Developer › Edit Config** and add
 `studiables` to `mcpServers` in `claude_desktop_config.json`:
 

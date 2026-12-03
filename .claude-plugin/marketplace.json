@@ -1,0 +1,15 @@
+{
+  "name": "studiables",
+  "description": "Studiables for Claude Code: draw notes, equations, chemistry and graphs on your Studiables canvas.",
+  "owner": {
+    "name": "Studiables",
+    "url": "https://studiables.com"
+  },
+  "plugins": [
+    {
+      "name": "studiables",
+      "source": "./plugins/studiables",
+      "description": "Let Claude draw on your Studiables canvas: notes, typeset equations, chemistry, graphs, diagrams, to-do boards and slides."
+    }
+  ]
+}
