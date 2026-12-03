@@ -1,0 +1,38 @@
+{
+  "name": "studiables",
+  "displayName": "Studiables",
+  "version": "1.0.0",
+  "description": "Let Claude draw on your Studiables canvas: notes, typeset equations, chemistry, graphs, diagrams, to-do boards and slides. Needs a Studiables membership and an API token from Settings › API and Claude.",
+  "author": {
+    "name": "Studiables",
+    "url": "https://studiables.com"
+  },
+  "homepage": "https://github.com/alex931d/canvas/tree/mcp",
+  "repository": "https://github.com/alex931d/canvas",
+  "keywords": ["whiteboard", "math", "chemistry", "notes", "study", "latex"],
+  "mcpServers": {
+    "studiables": {
+      "command": "npx",
+      "args": ["-y", "github:alex931d/canvas#mcp"],
+      "env": {
+        "STUDIABLES_TOKEN": "${user_config.api_token}",
+        "STUDIABLES_URL": "${user_config.site_url}"
+      }
+    }
+  },
+  "userConfig": {
+    "api_token": {
+      "type": "string",
+      "title": "Studiables API token",
+      "description": "Make one on studiables.com in Settings › API and Claude. It starts with stb_ and is shown only once.",
+      "required": true,
+      "sensitive": true
+    },
+    "site_url": {
+      "type": "string",
+      "title": "Studiables address",
+      "description": "Leave as is unless you run your own Studiables server.",
+      "default": "https://studiables.com"
+    }
+  }
+}

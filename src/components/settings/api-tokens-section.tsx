@@ -138,6 +138,11 @@ export function ApiTokensSection({ initial, origin }: { initial: ApiTokenSummary
             text={claudeDesktop(fresh.token, origin)}
             testId="api-token-claude-desktop"
           />
+          <CopyBlock
+            label="Or the Claude Code plugin: run these in Claude Code, then paste the token when it asks"
+            text={"/plugin marketplace add alex931d/canvas\n/plugin install studiables@studiables"}
+            testId="api-token-claude-plugin"
+          />
           <Button variant="secondary" className="justify-self-start" onClick={() => setFresh(null)}>
             Done, I&apos;ve copied it
           </Button>
