@@ -100,5 +100,6 @@ export const MEMBERSHIP_INCLUDES = [
   "Geometry, trig and proof tools, and worksheets with answer keys",
   "Chemistry tools and flashcards",
   "Drawing live with others, and team workspaces",
+  "AI assistant drawing on your canvas, through the assistant plugin or desktop assistants",
   "Cancel any time",
 ] as const;

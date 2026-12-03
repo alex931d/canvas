@@ -20,6 +20,7 @@ const PAGES = [
   "/tools/periodic-table/iron",
   "/guides/algebra-mistakes",
   "/guides/balancing-equations-mistakes",
+  "/assistant",
 ];
 for (const path of PAGES) {
   const res = await fetch(BASE + path, { redirect: "manual" });
