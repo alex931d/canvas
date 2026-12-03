@@ -13,6 +13,16 @@ export type FlashcardCapture = {
   text: string;
 };
 
+/** Part of the canvas to ask the AI chat about. */
+export type ChatCapture = {
+  /** A WebP (or PNG) data URL. */
+  dataUrl: string;
+  width: number;
+  height: number;
+  /** Text and equation sources in the selection. */
+  text: string;
+};
+
 /** Strokes traced from part of a picture (src/lib/canvas/trace.ts), in the traced pixels. */
 export type TracedPicture = {
   strokes: { points: number[]; size: number }[];

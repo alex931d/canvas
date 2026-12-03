@@ -19,7 +19,9 @@ import {
   Sparkles,
   Trash2,
   Undo2,
+  MessageCircleQuestion,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -76,7 +78,11 @@ import { LocalDrawingStore, type LocalStatus } from "@/lib/local-store/store";
 import { typesetMath } from "@/lib/math/layout";
 import { DEFAULT_PREFERENCES, type Preferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
-import { Board, type BoardHandle, type FlashcardCapture } from "./board";
+import { Board, type BoardHandle, type ChatCapture, type FlashcardCapture } from "./board";
+import { answerNote } from "./chat-note";
+
+/** The AI chat, loaded the first time it opens (it brings KaTeX). */
+const AiChatPanel = dynamic(() => import("./ai-chat-panel").then((m) => m.AiChatPanel), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
 import { MathPanel, type MathTab } from "./math-tools/math-panel";
@@ -257,11 +263,17 @@ export function CanvasEditor({
   const [presentation, setPresentation] = useState<Presentation>(initialPresentation);
   const [presenting, setPresenting] = useState<{ startId: string | null } | null>(null);
   // One side panel at a time: they open in the same place.
+  const [chatOpen, setChatOpenState] = useState(false);
+  /** The AI chat has been opened at least once: from then on it stays mounted, keeping its messages. */
+  const [chatUsed, setChatUsed] = useState(false);
+  /** A picture of part of the canvas, waiting to go with the next question. */
+  const [chatAttachment, setChatAttachment] = useState<ChatCapture | null>(null);
   const setChemOpen = (open: boolean) => {
     setChemOpenState(open);
     if (open) {
       setSlidesOpenState(false);
       setMathOpenState(false);
+      setChatOpenState(false);
     }
   };
   const setMathOpen = (open: boolean) => {
@@ -269,6 +281,7 @@ export function CanvasEditor({
     if (open) {
       setSlidesOpenState(false);
       setChemOpenState(false);
+      setChatOpenState(false);
     }
   };
   const setSlidesOpen = (open: boolean) => {
@@ -276,7 +289,35 @@ export function CanvasEditor({
     if (open) {
       setChemOpenState(false);
       setMathOpenState(false);
+      setChatOpenState(false);
     } else setSlideFocus(null);
+  };
+  /** The AI chat needs a membership and a drawing kept in the account. */
+  const chatLocked = locked("ai-chat") || browser;
+  const setChatOpen = (open: boolean) => {
+    if (open && chatLocked) return void setUpgrade("ai-chat");
+    setChatOpenState(open);
+    if (open) {
+      setChatUsed(true);
+      setChemOpenState(false);
+      setMathOpenState(false);
+      setSlidesOpenState(false);
+    }
+  };
+  /** "Ask AI" on a selection: open the chat with a picture of it. */
+  const askAi = (capture: ChatCapture) => {
+    if (chatLocked) return void setUpgrade("ai-chat");
+    setChatAttachment(capture);
+    setChatOpen(true);
+  };
+  /** An answer as a sticky note, in the middle of the part of the board the chat doesn't cover. */
+  const addAnswerToCanvas = (answer: string) => {
+    const panel = document.querySelector("[data-testid=ai-chat-panel]");
+    const boardBox = document.querySelector("[data-testid=board]")?.getBoundingClientRect();
+    const narrow = window.matchMedia("(max-width: 639px)").matches;
+    const covered = panel && boardBox && !narrow ? Math.max(0, boardBox.right - panel.getBoundingClientRect().left) : 0;
+    const ids = boardRef.current?.insertFigure(answerNote(answer), covered) ?? [];
+    if (ids.length) toast.success("Added to the canvas.", { id: "ai-chat-add", duration: 2000 });
   };
   const [shareOpen, setShareOpen] = useState(false);
   const [flashcard, setFlashcard] = useState<FlashcardCapture | null>(null);
@@ -745,6 +786,14 @@ export function CanvasEditor({
       Icon: Sparkles,
       run: startMathCheck,
     },
+    {
+      id: "ai-chat",
+      label: "AI chat",
+      hint: chatLocked ? MEMBERS_HINT : "Ask the AI about your work; loop around part of it to show it",
+      words: "ask help tutor explain question hint",
+      Icon: MessageCircleQuestion,
+      run: () => setChatOpen(true),
+    },
     { id: "slides", label: "Slides", hint: "Frames as slides: order, style, present", words: "presentation frames", Icon: PresentationIcon, run: () => setSlidesOpen(true) },
     ...(slides.length
       ? [{ id: "present", label: "Present", hint: "Show the slides full screen", words: "slideshow presentation", Icon: Play, run: () => present(null) }]
@@ -1113,6 +1162,22 @@ export function CanvasEditor({
             </MenuContent>
           </Menu>
 
+          <Tip content={chatLocked ? "The AI chat is part of the membership" : "Ask the AI about your work"}>
+            <Button
+              variant="light"
+              className={BAR_BUTTON}
+              onClick={() => setChatOpen(!chatOpen)}
+              disabled={!ready}
+              aria-label="AI chat"
+              aria-pressed={chatOpen}
+              data-testid="ai-chat-button"
+              data-locked={chatLocked || undefined}
+            >
+              <MessageCircleQuestion /> <span className="max-xl:hidden">AI chat</span>
+              {chatLocked ? <Lock className="size-3.5 opacity-80 max-xl:hidden" aria-label="Members" /> : null}
+            </Button>
+          </Tip>
+
           <Tip
             content={
               locked("math-check")
@@ -1171,6 +1236,8 @@ export function CanvasEditor({
             onPointerWorld={onPointerWorld}
             onSelectionChange={onSelectionChange}
             onMakeFlashcard={(capture) => allow("flashcards") && setFlashcard(capture)}
+            onAskAi={askAi}
+            askAiLocked={chatLocked}
             onTracePicture={() => traceInputRef.current?.click()}
             onOpenFrame={(frameId) => {
               setSlidesOpen(true);
@@ -1224,6 +1291,19 @@ export function CanvasEditor({
       />
 
       <ToolSearch open={searchOpen} onOpenChange={setSearchOpen} items={searchItems} />
+
+      {chatUsed && !browser ? (
+        <AiChatPanel
+          open={chatOpen}
+          onOpenChange={setChatOpen}
+          drawingId={id}
+          attachment={chatAttachment}
+          onClearAttachment={() => setChatAttachment(null)}
+          canAddToCanvas={!readOnly}
+          onAddToCanvas={addAnswerToCanvas}
+          onResponse={noteAiCallsLeft}
+        />
+      ) : null}
 
       <SlidesPanel
         open={slidesOpen}

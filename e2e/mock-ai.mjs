@@ -107,6 +107,32 @@ createServer((req, res) => {
       res.end(JSON.stringify([{ error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } }]));
       return;
     }
+    // The AI chat (src/lib/ai/tutor.ts): a Markdown answer with math, saying
+    // what it was asked and whether a picture came with it.
+    try {
+      const json = JSON.parse(body);
+      if (/study helper inside Studiables/.test(String(json.messages?.[0]?.content ?? ""))) {
+        const last = json.messages[json.messages.length - 1];
+        const parts = Array.isArray(last.content) ? last.content : [{ type: "text", text: last.content }];
+        const question = parts.find((p) => p.type === "text")?.text ?? "";
+        const picture = parts.some((p) => p.type === "image_url");
+        writeFileSync(
+          "/tmp/mock-ai-chat.json",
+          JSON.stringify({ turns: json.messages.length - 2, question, picture, jsonMode: !!json.response_format, history: json.messages.slice(1, -1) }),
+        );
+        const reply =
+          `You asked: ${question}\n\n` +
+          (picture ? "I can see your working. **Line 2** is where it slips: subtract 3 from both sides, so $2x = 8$.\n\n" : "") +
+          "$$x = \\frac{8}{2} = 4$$\n\n- Check it: $2(4) + 3 = 11$\n- Then *always* plug your answer back in.";
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: reply } }] }));
+        }, 1200);
+        return;
+      }
+    } catch {
+      /* not the chat */
+    }
     let answer = verdict;
     try {
       const json = JSON.parse(body);

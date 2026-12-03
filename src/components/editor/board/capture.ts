@@ -46,6 +46,24 @@ export function mathCheckImage(
   return png.length > 4_000_000 ? canvas.toDataURL("image/jpeg", 0.9) : png;
 }
 
+/**
+ * A region as a picture for the AI chat: about 1,000 px across, as WebP (PNG
+ * where the browser can't), small enough to keep with the conversation.
+ */
+export function chatImage(
+  elements: readonly CanvasElement[],
+  background: string,
+  region: Rect,
+  polygon: Point[] | undefined,
+  env: RenderEnv,
+): { dataUrl: string; width: number; height: number } {
+  const scale = clamp(1000 / Math.max(region.w, region.h, 1), 0.25, 3);
+  const canvas = renderRegion({ elements, background, region, scale, env, clip: polygon });
+  const webp = canvas.toDataURL("image/webp", 0.85);
+  const dataUrl = webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/png");
+  return { dataUrl, width: canvas.width, height: canvas.height };
+}
+
 /** A picture about 1,200 px across, as WebP (PNG where the browser can't), and its size. */
 export async function regionBlob(
   elements: readonly CanvasElement[],

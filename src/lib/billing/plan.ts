@@ -33,6 +33,7 @@ export type Plan = "free" | "member";
 /** What only members can do. Everything else on the canvas is free. */
 export type MemberFeature =
   | "math-check"
+  | "ai-chat"
   | "math-tools"
   | "worksheets"
   | "chemistry"
@@ -49,6 +50,10 @@ export const MEMBER_FEATURES: Record<MemberFeature, { title: string; text: strin
   "math-check": {
     title: "Checking math is part of the membership",
     text: "Loop around an equation, handwritten or a screenshot, and the AI checks each step and shows where it goes wrong.",
+  },
+  "ai-chat": {
+    title: "The AI chat is part of the membership",
+    text: "Loop around your work and ask about it: the AI explains, checks your steps or gives you a hint, and keeps the conversation with the drawing.",
   },
   "math-tools": {
     title: "The geometry, trig and proof tools are part of the membership",
@@ -96,7 +101,7 @@ export const FREE_INCLUDES = [
 /** What the membership adds on top of the free plan. */
 export const MEMBERSHIP_INCLUDES = [
   "Drawings kept in your account, on every device",
-  `Step-by-step math checks, proof checks and AI worksheets: ${DEFAULT_AI_MONTHLY_CALLS} a month`,
+  `Step-by-step math checks, proof checks, AI worksheets and an AI chat beside every drawing: ${DEFAULT_AI_MONTHLY_CALLS} AI uses a month`,
   "Geometry, trig and proof tools, and worksheets with answer keys",
   "Chemistry tools and flashcards",
   "Drawing live with others, and team workspaces",
