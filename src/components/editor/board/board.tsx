@@ -87,6 +87,7 @@ import type {
   BoardHandle,
   ClickAction,
   EquationEdit,
+  ChatCapture,
   FlashcardCapture,
   Handle,
   Interaction,
@@ -94,7 +95,7 @@ import type {
   TextEdit,
   TracedPicture,
 } from "./types";
-import { mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
+import { chatImage, mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
 import { cardMoveResult, cardTargetAt, kanbanById, newBoardAt } from "./kanban-drag";
 import { MediaImporter, isMediaFile, tracedStrokes } from "./media";
 import { clamp, isEditableTarget, KEEP_ASPECT, newId, round1, UNERASABLE } from "./util";
@@ -122,6 +123,8 @@ export function Board({
   onPointerWorld,
   onSelectionChange,
   onMakeFlashcard,
+  onAskAi,
+  askAiLocked = false,
   onTracePicture,
   onOpenFrame,
   onPresentFrame,
@@ -157,6 +160,9 @@ export function Board({
   onSelectionChange?: (ids: string[]) => void;
   /** Capture the selection as a picture and start a flashcard from it. */
   onMakeFlashcard?: (capture: FlashcardCapture) => void;
+  /** Ask the AI chat about a picture of what's selected (or inside a lasso loop). */
+  onAskAi?: (capture: ChatCapture) => void;
+  askAiLocked?: boolean;
   /** Open "Trace a picture" (the U key). */
   onTracePicture?: () => void;
   /** A frame's title was double-clicked: show it in the slides panel. */
@@ -815,6 +821,13 @@ export function Board({
     if (!what) return null;
     const picture = await regionBlob(what.scene, propsRef.current.background, what.region, what.polygon, pictureEnv());
     return picture ? { ...picture, text: textOf(what.chosen) } : null;
+  };
+
+  const askAi = () => {
+    if (askAiLocked) return void onLocked?.("ai-chat");
+    const what = selectionScene(elementsRef.current, selected, lassoRegion);
+    if (!what) return;
+    onAskAi?.({ ...chatImage(what.scene, propsRef.current.background, what.region, what.polygon, pictureEnv()), text: textOf(what.chosen) });
   };
 
   const makeFlashcard = async () => {
@@ -1729,6 +1742,8 @@ export function Board({
           onCheck={checkSelection}
           checkLocked={mathCheckLocked}
           onFlashcard={onMakeFlashcard ? () => void makeFlashcard() : undefined}
+          onAskAi={onAskAi ? askAi : undefined}
+          askLocked={askAiLocked}
           onPresent={onPresentFrame}
           onRenameFrame={onOpenFrame}
           onAddColumn={(board) => dispatch({ type: "update", elements: [addColumn(board, newId())] })}

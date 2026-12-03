@@ -106,7 +106,7 @@ export function MembershipFeatures() {
             What the membership adds
           </h2>
           <p className="mt-4 text-lg leading-relaxed text-grey-500">
-            Everything below is the real app. Math checks, proof checks and AI worksheets share 250 AI uses a month.
+            Everything below is the real app. Math checks, proof checks, AI worksheets and AI chat questions share 250 AI uses a month.
           </p>
         </Reveal>
 

@@ -141,6 +141,13 @@
       "when": 1796128036817,
       "tag": "0019_api_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796276448192,
+      "tag": "0020_ai_chat",
+      "breakpoints": true
     }
   ]
 }

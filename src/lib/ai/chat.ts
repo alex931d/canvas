@@ -66,6 +66,9 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type UserContent = string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
 
+/** Earlier turns of a conversation, oldest first, sent before `user`. */
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+
 /**
  * Asks once (with the retries above) and returns the reply's text.
  * `name` is how the tool is called in messages: "math checker".
@@ -77,12 +80,17 @@ export async function askAi({
   user,
   temperature = 0,
   tooLong = "The AI took too long to answer. Try again with less.",
+  history = [],
+  json = true,
 }: {
   name: string;
   system: string;
   user: UserContent;
   temperature?: number;
   tooLong?: string;
+  history?: ChatTurn[];
+  /** Ask for a JSON reply (the checkers do); a chat answers in plain text. */
+  json?: boolean;
 }): Promise<string> {
   const { baseUrl, apiKey, model, fallbackModel, isLocal } = aiConfig();
   const tag = `[${name.replace(/\s+/g, "-")}]`;
@@ -96,11 +104,8 @@ export async function askAi({
   const body = {
     model: model as string,
     temperature,
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: user },
-    ],
-    response_format: { type: "json_object" },
+    messages: [{ role: "system", content: system }, ...history, { role: "user", content: user }],
+    ...(json ? { response_format: { type: "json_object" } } : {}),
   };
 
   const send = (payload: object) =>
@@ -119,7 +124,7 @@ export async function askAi({
     for (let attempt = 0; ; attempt++) {
       let res = await send({ ...body, model: which });
       // Some providers/models don't support JSON mode; the prompt asks for JSON anyway.
-      if (res.status === 400) {
+      if (res.status === 400 && json) {
         const { response_format: _ignored, ...withoutJsonMode } = body;
         void _ignored;
         res = await send({ ...withoutJsonMode, model: which });
