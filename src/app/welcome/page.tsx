@@ -5,6 +5,8 @@ import editorScreenshot from "@/components/landing/editor.webp";
 import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { CatCard } from "@/components/landing/cat-card";
+import { FeatureVideo } from "@/components/landing/feature-video";
+import { Window } from "@/components/landing/membership-features";
 import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
@@ -74,6 +76,21 @@ const TOGETHER = [
   {
     title: "Flashcards from your notes",
     text: "Select part of a drawing and choose Flashcard: your work becomes the answer. Each card comes back just before you'd forget it, sooner if you didn't know it.",
+  },
+];
+
+const ASK_STEPS = [
+  {
+    title: "Loop around it",
+    text: "Draw a loop with the lasso round the line you're stuck on, and choose Ask AI.",
+  },
+  {
+    title: "Ask what you need",
+    text: "Explain this, check my work, or just a hint. Follow up in your own words.",
+  },
+  {
+    title: "Keep the answer",
+    text: "Put it on the canvas as a note. The chat stays with the drawing for next time.",
   },
 ];
 
@@ -300,6 +317,48 @@ export default function WelcomePage() {
                 </Reveal>
               ))}
             </ol>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ AI chat */}
+        <section aria-labelledby="ask-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
+          <div className={INNER}>
+            <div className="grid gap-12 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center lg:gap-16">
+              <Reveal>
+                <SectionHeading id="ask-title">Stuck? Loop it and ask</SectionHeading>
+                <p className="mt-4 text-lg leading-relaxed text-grey-500">
+                  An AI tutor sits beside your drawing and sees exactly what you circled.
+                </p>
+                <ol className="mt-8 space-y-6">
+                  {ASK_STEPS.map((step, i) => (
+                    <li key={step.title} className="flex gap-4">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-grey-900 text-sm font-bold text-white">
+                        {i + 1}
+                      </span>
+                      <div>
+                        <h3 className="font-bold">{step.title}</h3>
+                        <p className="mt-1 text-[15px] leading-relaxed text-grey-500">{step.text}</p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+                <p className="mt-8 text-[15px] text-grey-500">
+                  Part of the{" "}
+                  <Link href="/pricing" className="font-semibold text-grey-900 underline underline-offset-4 hover:text-green">
+                    membership
+                  </Link>
+                  .
+                </p>
+              </Reveal>
+              <Reveal>
+                <Window>
+                  <FeatureVideo
+                    name="ai-chat"
+                    label="The lasso goes round three lines of algebra and Ask AI opens a chat with a picture of them. Check my work: while the AI thinks, a line scans the picture; then it answers that line 2 slips and x is 4, and the answer goes onto the canvas as a sticky note."
+                  />
+                </Window>
+              </Reveal>
+            </div>
           </div>
         </section>
 

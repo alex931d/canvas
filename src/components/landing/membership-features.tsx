@@ -28,6 +28,13 @@ const FEATURES: {
     cat: { cat: "judging", says: "Step 2? Really?" },
   },
   {
+    name: "ai-chat",
+    title: "Ask the AI about your work",
+    text: "Stuck? Loop around it and choose Ask AI. A chat opens beside your drawing: ask it to explain, check your steps or give you a hint, then put the answer on the canvas. The conversation stays with the drawing.",
+    video: "The lasso goes round three lines of algebra and Ask AI opens a chat with a picture of them. Check my work: while the AI thinks, a line scans the picture; then it answers that line 2 slips and x is 4, and the answer goes onto the canvas as a sticky note.",
+    cat: { cat: "teacher", says: "Ooh, a hint!", reaction: "stars" },
+  },
+  {
     name: "geometry",
     title: "Geometry and trig",
     text: "Solve any triangle from three parts, the ambiguous case included, and get exact trig values with the reference angle. Draw the triangle or the unit circle right onto your page.",
@@ -78,7 +85,7 @@ const FEATURES: {
 ];
 
 /** A browser window around a recording, like the app in a tab. */
-function Window({ children }: { children: React.ReactNode }) {
+export function Window({ children }: { children: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-float ring-1 ring-grey-900/10">
       <div aria-hidden className="flex items-center gap-3 border-b border-grey-900/10 bg-beige-100 px-4 py-2.5">

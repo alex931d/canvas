@@ -59,7 +59,20 @@ let scripted = { answers: {}, extra: null };
 // (for that model, or any) are 503 "high demand", like an overloaded provider.
 let busy = { times: 0, model: null };
 
+// POST /__test/chat {"reply": "...", "delay": 2400}: what the AI chat answers,
+// for recording the feature videos. "{}" goes back to the test answer.
+let chatScript = { reply: null, delay: 1200 };
+
 createServer((req, res) => {
+  if (req.method === "POST" && req.url === "/__test/chat") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      chatScript = { reply: null, delay: 1200, ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+    return;
+  }
   if (req.method === "POST" && req.url === "/__test/worksheet") {
     let raw = "";
     req.on("data", (c) => (raw += c));
@@ -121,13 +134,14 @@ createServer((req, res) => {
           JSON.stringify({ turns: json.messages.length - 2, question, picture, jsonMode: !!json.response_format, history: json.messages.slice(1, -1) }),
         );
         const reply =
+          chatScript.reply ??
           `You asked: ${question}\n\n` +
           (picture ? "I can see your working. **Line 2** is where it slips: subtract 3 from both sides, so $2x = 8$.\n\n" : "") +
           "$$x = \\frac{8}{2} = 4$$\n\n- Check it: $2(4) + 3 = 11$\n- Then *always* plug your answer back in.";
         setTimeout(() => {
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: reply } }] }));
-        }, 1200);
+        }, chatScript.delay);
         return;
       }
     } catch {

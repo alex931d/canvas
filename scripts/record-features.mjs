@@ -475,6 +475,58 @@ const VIDEOS = {
    * Claude drawing on an open drawing through the API, the way the plugin and
    * MCP server do: each add_to_drawing call appears live as it lands.
    */
+  /** Loop around some working, Ask AI, Check my work, and put the answer on the canvas. */
+  "ai-chat": async (browser) => {
+    const { page } = await newMember(browser, "Maya Lopez");
+    await newDrawing(page, "Algebra homework");
+    await fetch(`${AI}/__test/chat`, {
+      method: "POST",
+      body: JSON.stringify({
+        delay: 2600,
+        reply:
+          "Nearly there! **Line 2** is where it slips: taking 3 from both sides of $2x + 3 = 11$ leaves 8, not 14.\n\n$$2x = 11 - 3 = 8$$\n\nSo $x = 4$. Check it: $2(4) + 3 = 11$ ✓",
+      }),
+    });
+    const b = await board(page);
+    await equation(page, b.x + 300, b.y + 190, "2x + 3 = 11");
+    await equation(page, b.x + 300, b.y + 280, "2x = 14");
+    await equation(page, b.x + 300, b.y + 370, "x = 7");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(b.x + 560, b.y + 560);
+    await sleep(500);
+    await record(page, "ai-chat", async () => {
+      await sleep(500);
+      await page.keyboard.press("s"); // the lasso
+      await sleep(300);
+      const loop = [
+        [b.x + 210, b.y + 130],
+        [b.x + 600, b.y + 125],
+        [b.x + 660, b.y + 270],
+        [b.x + 600, b.y + 440],
+        [b.x + 210, b.y + 445],
+        [b.x + 160, b.y + 280],
+        [b.x + 212, b.y + 134],
+      ];
+      await moveTo(page, ...loop[0]);
+      await page.mouse.down();
+      for (const p of loop.slice(1)) await page.mouse.move(p[0], p[1], { steps: 12 });
+      await page.mouse.up();
+      await sleep(600);
+      await clickEl(page, "[data-testid=ask-ai]");
+      await page.waitForSelector("[data-testid=ai-chat-attachment]", { timeout: 10_000 });
+      await sleep(1000);
+      await clickEl(page, await page.$("xpath/.//*[@data-testid='ai-chat-attachment']//button[normalize-space()='Check my work']"));
+      await page.waitForSelector("[data-testid=ai-chat-answer]", { timeout: 20_000 });
+      await sleep(2600);
+      await clickEl(page, "[data-testid=ai-chat-add]");
+      await sleep(1400);
+      // Click off it, so its menu doesn't hide the working.
+      await clickAt(page, b.x + 60, b.y + 80);
+      await sleep(2200);
+    });
+    await fetch(`${AI}/__test/chat`, { method: "POST", body: "{}" });
+    await page.browserContext().close();
+  },
   claude: async (browser) => {
     const { createHash, randomBytes } = await import("node:crypto");
     const { page, user } = await newMember(browser, "Maya Chen");
