@@ -120,7 +120,7 @@ export function SiteFooter() {
         </span>
         <nav
           aria-label="About Studiables"
-          className="-mx-2 flex gap-1 sm:-mx-3"
+          className="-mx-2 flex flex-wrap gap-1 sm:-mx-3"
         >
           <Link
             href="/tools"
@@ -130,6 +130,15 @@ export function SiteFooter() {
             )}
           >
             Free tools
+          </Link>
+          <Link
+            href="/claude"
+            className={cn(
+              navLink,
+              "font-normal text-grey-500 hover:text-grey-900",
+            )}
+          >
+            Claude
           </Link>
           <Link
             href="/pricing"

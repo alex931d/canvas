@@ -101,5 +101,6 @@ export const MEMBERSHIP_INCLUDES = [
   "Chemistry tools and flashcards",
   "Drawing live with others, and team workspaces",
   "Study buddies that keep your streak",
+  "Claude drawing on your canvas, through the Claude Code plugin or Claude Desktop",
   "Cancel any time",
 ] as const;

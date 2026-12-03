@@ -470,6 +470,46 @@ const VIDEOS = {
     await a.browserContext().close();
     await b.browserContext().close();
   },
+
+  /**
+   * Claude drawing on an open drawing through the API, the way the plugin and
+   * MCP server do: each add_to_drawing call appears live as it lands.
+   */
+  claude: async (browser) => {
+    const { createHash, randomBytes } = await import("node:crypto");
+    const { page, user } = await newMember(browser, "Maya Chen");
+    const id = await newDrawing(page, "Quadratics");
+    const token = `stb_${randomBytes(24).toString("base64url")}`;
+    sql(
+      `insert into api_tokens (user_id, name, token_hash, prefix) values ('${user.id}', 'Claude Code', '${createHash("sha256").update(token).digest("hex")}', '${token.slice(0, 10)}')`,
+    );
+    const add = async (items, place) => {
+      const res = await fetch(`${BASE}/api/v1/drawings/${id}/items`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ items, place }),
+      });
+      if (res.status !== 201) throw new Error(`claude: ${res.status} ${await res.text()}`);
+    };
+    const r = await board(page);
+    await page.mouse.move(r.x + r.w - 120, r.y + r.h - 90);
+    await record(page, "claude", async () => {
+      await sleep(900);
+      await add([{ type: "text", text: "Solving x² − 5x + 6 = 0", size: 52 }], { x: -380, y: 0 });
+      await sleep(1100);
+      await add([{ type: "math", latex: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}" }], { x: -380, y: 110 });
+      await sleep(1000);
+      await add([{ type: "math", latex: "x = \\frac{5 \\pm \\sqrt{25 - 24}}{2} = \\frac{5 \\pm 1}{2}" }], { x: -380, y: 230 });
+      await sleep(1000);
+      await add([{ type: "math", latex: "x = 2 \\quad \\text{or} \\quad x = 3" }], { x: -380, y: 350 });
+      await sleep(1000);
+      await add([{ type: "graph", functions: ["x^2 - 5x + 6"], xRange: [-1, 6], yRange: [-1, 6], w: 420, h: 320 }], { x: 300, y: 100 });
+      await sleep(1000);
+      await add([{ type: "note", text: "The roots are where the curve crosses the x-axis: 2 and 3.", w: 300 }], { x: -380, y: 440 });
+      await sleep(3000);
+    });
+    await page.browserContext().close();
+  },
 };
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox", "--hide-scrollbars"] });
