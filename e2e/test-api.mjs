@@ -75,7 +75,13 @@ check("making a token shows it once", /^stb_[A-Za-z0-9_-]{32}$/.test(token), tok
 const setups = await page.evaluate(() => ({
   code: document.querySelector("[data-testid=api-token-assistant-code]").textContent,
   desktop: document.querySelector("[data-testid=api-token-assistant-desktop]").textContent,
+  plugin: document.querySelector("[data-testid=api-token-assistant-plugin]")?.textContent ?? "",
 }));
+check(
+  "and the assistant plugin's install lines",
+  setups.plugin === "/plugin marketplace add alex931d/canvas\n/plugin install studiables@studiables",
+  JSON.stringify(setups.plugin),
+);
 let desktop = null;
 try {
   desktop = JSON.parse(setups.desktop);

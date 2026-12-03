@@ -138,6 +138,11 @@ export function ApiTokensSection({ initial, origin }: { initial: ApiTokenSummary
             text={assistantDesktop(fresh.token, origin)}
             testId="api-token-assistant-desktop"
           />
+          <CopyBlock
+            label="Or the assistant plugin: run these in coding assistants, then paste the token when it asks"
+            text={"/plugin marketplace add alex931d/canvas\n/plugin install studiables@studiables"}
+            testId="api-token-assistant-plugin"
+          />
           <Button variant="secondary" className="justify-self-start" onClick={() => setFresh(null)}>
             Done, I&apos;ve copied it
           </Button>
