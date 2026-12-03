@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards and drawing together.`,
+  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards, drawing together, and AI assistant drawing on your canvas.`,
 };
 
 type Viewer =
@@ -222,7 +222,7 @@ const QUESTIONS = [
   },
   {
     q: "What does the membership add?",
-    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks and AI worksheets share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; team workspaces; and study buddies that keep your streak.",
+    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks and AI worksheets share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; team workspaces; study buddies that keep your streak; and AI assistant drawing on your canvas through the assistant plugin or desktop assistants.",
   },
   {
     q: "What happens to my drawings when I join?",
@@ -239,6 +239,10 @@ const QUESTIONS = [
   {
     q: "What if a payment doesn't go through?",
     a: "Stripe tries the payment again, and you keep the membership while it does. Update your card in billing to keep going.",
+  },
+  {
+    q: "How do I connect AI assistant?",
+    a: "Make an API token in Settings › API and AI assistant, then add the Studiables plugin in coding assistants, or the Studiables server in desktop assistants. Settings shows the exact lines with your token filled in, and the Use AI assistant with Studiables page (studiables.com/assistant) walks through it.",
   },
   {
     q: "Can classmates open my drawings?",
