@@ -1,6 +1,7 @@
 import { CatCard } from "@/components/landing/cat-card";
 import { FeatureVideo } from "@/components/landing/feature-video";
-import { INNER, OUTER } from "@/components/landing/site-chrome";
+import Link from "next/link";
+import { INNER, linkFocus, OUTER } from "@/components/landing/site-chrome";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,8 @@ const FEATURES: {
   title: string;
   text: string;
   video: string;
+  /** A page that explains more, linked under the text. */
+  more?: { href: string; label: string };
   cat?: { cat: "judging" | "nerd" | "smell" | "teacher" | "chemist"; says: string; reaction?: "hearts" | "stars" };
 }[] = [
   {
@@ -64,6 +67,14 @@ const FEATURES: {
     text: "Share a link and draw on the same page at once, with everyone's pointer and pen strokes as they happen. Classmates join with their own membership.",
     video: "Two people on one drawing: one writes the question, the other's pointer and working appear live, and the first circles the answer.",
   },
+  {
+    name: "claude",
+    title: "Claude draws on your canvas",
+    text: "Connect Claude with the Studiables plugin for Claude Code, or in Claude Desktop, and ask it to explain a topic. It puts typeset equations, chemistry, graphs, notes and diagrams straight onto your drawing, and you watch them appear.",
+    video: "Claude solves x² − 5x + 6 = 0 on an open drawing: a heading, the quadratic formula and two lines of working, a graph of the parabola and a note appear one after another.",
+    more: { href: "/claude", label: "How to set it up" },
+    cat: { cat: "nerd", says: "Claude did my notes!", reaction: "hearts" },
+  },
 ];
 
 /** A browser window around a recording, like the app in a tab. */
@@ -108,6 +119,17 @@ export function MembershipFeatures() {
                     {f.title}
                   </h3>
                   <p className="mt-3 text-lg leading-relaxed text-grey-500">{f.text}</p>
+                  {f.more ? (
+                    <Link
+                      href={f.more.href}
+                      className={cn(
+                        linkFocus,
+                        "mt-3 inline-block font-semibold text-green underline underline-offset-4 hover:text-grey-900",
+                      )}
+                    >
+                      {f.more.label}
+                    </Link>
+                  ) : null}
                 </div>
                 {f.cat ? <CatCard {...f.cat} className="lg:mr-40" /> : null}
               </Reveal>

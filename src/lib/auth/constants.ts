@@ -24,7 +24,7 @@ export function secureCookies() {
 }
 
 /** Pages anyone can open without a session cookie… */
-export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/terms", "/forgot-password", "/local", "/tools", "/guides", "/sitemap.xml", "/robots.txt"];
+export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/terms", "/forgot-password", "/local", "/tools", "/guides", "/claude", "/sitemap.xml", "/robots.txt"];
 /**
  * …and everything under these (password reset links, Google sign-in and its
  * return, drawings kept in this browser: the free plan needs no account, and

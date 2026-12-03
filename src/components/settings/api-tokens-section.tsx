@@ -105,7 +105,10 @@ export function ApiTokensSection({ initial, origin }: { initial: ApiTokenSummary
         <a href={MCP_PAGE} className="font-bold text-grey-900 underline underline-offset-2" target="_blank" rel="noreferrer">
           Studiables MCP server
         </a>{" "}
-        to Claude Desktop or Claude Code. A token can change any drawing you can edit, so keep it private.
+        to Claude Desktop or Claude Code. A token can change any drawing you can edit, so keep it private.{" "}
+        <Link href="/claude" className="font-semibold text-green underline underline-offset-4 hover:text-grey-900">
+          How to set it up
+        </Link>
       </p>
 
       <form onSubmit={make} className="grid max-w-[36rem] gap-2">

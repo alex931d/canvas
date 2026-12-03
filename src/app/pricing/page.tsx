@@ -32,7 +32,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards and drawing together.`,
+  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards, drawing together, and Claude drawing on your canvas.`,
 };
 
 type Viewer =
@@ -222,7 +222,7 @@ const QUESTIONS = [
   },
   {
     q: "What does the membership add?",
-    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks and AI worksheets share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; and team workspaces.",
+    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks and AI worksheets share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; team workspaces; and Claude drawing on your canvas through the Claude Code plugin or Claude Desktop.",
   },
   {
     q: "What happens to my drawings when I join?",
@@ -239,6 +239,10 @@ const QUESTIONS = [
   {
     q: "What if a payment doesn't go through?",
     a: "Stripe tries the payment again, and you keep the membership while it does. Update your card in billing to keep going.",
+  },
+  {
+    q: "How do I connect Claude?",
+    a: "Make an API token in Settings › API and Claude, then add the Studiables plugin in Claude Code, or the Studiables server in Claude Desktop. Settings shows the exact lines with your token filled in, and the Use Claude with Studiables page (studiables.com/claude) walks through it.",
   },
   {
     q: "Can classmates open my drawings?",

@@ -312,8 +312,8 @@ check("no sideways scrolling, and the hero fits its board, at 360–1920 px", wi
     cats: [...document.querySelectorAll("[data-feature] [data-cat]")].map((c) => `${c.closest("[data-feature]").dataset.feature}:${c.dataset.cat}`),
   }));
   check(
-    "the pricing page tours the membership: seven features, each titled, with a muted, looping video",
-    tour.features.join() === "math-check,geometry,proof,worksheet,chemistry,flashcards,together" &&
+    "the pricing page tours the membership: eight features, each titled, with a muted, looping video",
+    tour.features.join() === "math-check,geometry,proof,worksheet,chemistry,flashcards,together,claude" &&
       tour.titled &&
       tour.videos.map((v) => v.name).join() === tour.features.join() &&
       tour.videos.every((v) => v.label && v.quiet),
@@ -338,8 +338,8 @@ check("no sideways scrolling, and the hero fits its board, at 360–1920 px", wi
   const nowPlaying = await pp.evaluate(() => [...document.querySelectorAll("video")].filter((v) => !v.paused).map((v) => v.dataset.featureVideo));
   check("a video plays once it's on screen, and only that one", plays && nowPlaying.join() === "chemistry", nowPlaying.join());
   check(
-    "cats on postcards by five of the features",
-    tour.cats.join() === "math-check:judging,geometry:teacher,proof:nerd,chemistry:chemist,flashcards:smell",
+    "cats on postcards by six of the features",
+    tour.cats.join() === "math-check:judging,geometry:teacher,proof:nerd,chemistry:chemist,flashcards:smell,claude:nerd",
     tour.cats.join(),
   );
   await pp.$eval("[data-feature=geometry] [data-cat]", (c) => c.scrollIntoView({ block: "center" }));
