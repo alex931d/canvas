@@ -143,6 +143,12 @@ export type TestState = {
   /** When it started and, for a timed test, when time runs out (ISO). */
   startedAt: string;
   deadline: string | null;
+  /**
+   * Seconds left on a timed test when the server answered. The countdown
+   * runs from this on the device's own clock, so a device whose clock is
+   * off from the server's still shows the right time.
+   */
+  secondsLeft: number | null;
   /** Seconds it took, once done. */
   seconds: number | null;
   /** It ended because time ran out. */

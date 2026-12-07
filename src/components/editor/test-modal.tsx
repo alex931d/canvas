@@ -242,6 +242,12 @@ export function TestModal({
   const [countsTowards, setCountsTowards] = useState("");
   /** Seconds left on a timed test (ticks while it runs). */
   const [now, setNow] = useState(() => Date.now());
+  const [localDeadline, setLocalDeadline] = useState<number | null>(null);
+  /** A new state from the server, and with it how long is left (never trusting this device's clock to match the server's). */
+  const take = (s: TestState) => {
+    setState(s);
+    setLocalDeadline(s.secondsLeft !== null ? Date.now() + s.secondsLeft * 1000 : null);
+  };
   const timeUpSent = useRef(false);
   const cards = source.kind === "frame" ? source.cards : [];
   const topicTitle = source.kind === "frame" ? source.frameTitle : source.stepTitle;
@@ -264,7 +270,8 @@ export function TestModal({
   }, [open, source.kind]);
 
   // A timed test's clock.
-  const deadline = state?.deadline ? Date.parse(state.deadline) : null;
+  // When time runs out, on this device's clock: from the seconds left the server last said.
+  const deadline = localDeadline;
   const running = phase === "testing" && !!deadline && !state?.done;
   useEffect(() => {
     if (!running) return;
@@ -336,7 +343,7 @@ export function TestModal({
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? `Couldn't start the test (${res.status}).`);
       const s = json.state as TestState;
-      setState(s);
+      take(s);
       setMissed([]);
       setNow(Date.now());
       setPhase("testing");
@@ -375,7 +382,7 @@ export function TestModal({
       const feedback = json.feedback as TestFeedback;
       const next = json.state as TestState;
       const question = state.question;
-      setState(next);
+      take(next);
       if (feedback.verdict === "hint") {
         say({ who: "ai", kind: "hint", text: feedback.text, feedback });
         return;

@@ -232,6 +232,7 @@ await page.keyboard.press("Escape");
 
 // ------------------------------------------------------------ following progress: to-do cards
 await page.goto(`${BASE}/`, { waitUntil: "load" });
+await page.waitForSelector("main form button[type=submit]", { timeout: 15_000 });
 await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
 const drawingId = page.url().split("/drawings/")[1];
