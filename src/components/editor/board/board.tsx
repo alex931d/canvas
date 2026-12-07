@@ -18,6 +18,7 @@ import {
   elementBox,
   hitTest,
   hitTestAll,
+  insideFrame,
   insidePolygon,
   padRect,
   polygonBounds,
@@ -46,6 +47,7 @@ import type { RenderEnv } from "@/lib/canvas/render";
 import {
   TEXT_LINE_HEIGHT,
   type CanvasElement,
+  type FlashcardElement,
   type FrameElement,
   type GraphElement,
   type KanbanElement,
@@ -61,6 +63,7 @@ import type { FigurePart } from "@/lib/math/figures";
 import type { MemberFeature } from "@/lib/billing/plan";
 import type { DrawEffect } from "@/lib/preferences";
 import { EquationEditor, type EquationValue } from "../equation-editor";
+import { FlashcardEditor } from "../flashcard-editor";
 import { GraphEditor } from "../graph-editor";
 import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanban-editor";
 import { MathCard, type MathState } from "../math-card";
@@ -69,12 +72,14 @@ import { ZoomControls } from "../zoom-controls";
 import { Camera, CameraMemory, type Size } from "./camera";
 import { BoardClipboard, cloneElements } from "./clipboard";
 import { DraftSession } from "./drafts";
+import { CARDS_MIME, flashcardParts, readDraggedCards, type CardText } from "./flashcards";
 import { frameBox, hitForSelect, nextSlide, withFrameContents } from "./frames";
 import { corners } from "./overlays";
 import { AvatarImages } from "./avatars";
 import { BoardPainter, type PaintFrame } from "./painter";
 import {
   equationEditorSpot,
+  flashcardEditorSpot,
   graphEditorSpot,
   kanbanEditorSpot,
   mathCardSpot,
@@ -102,6 +107,9 @@ import { clamp, isEditableTarget, KEEP_ASPECT, newId, round1, UNERASABLE } from 
 
 // ------------------------------------------------------------------ board
 
+/** How long a flashcard takes to turn over. */
+const FLIP_MS = 420;
+
 export function Board({
   drawingId,
   elements,
@@ -128,6 +136,10 @@ export function Board({
   onTracePicture,
   onOpenFrame,
   onPresentFrame,
+  onSummariseFrame,
+  onTestFrame,
+  studyLocked = false,
+  onSaveFlashcard,
   onDraft,
   peerDrafts,
   ref,
@@ -169,6 +181,14 @@ export function Board({
   onOpenFrame?: (id: string) => void;
   /** Present the slides, starting from this frame. */
   onPresentFrame?: (id: string) => void;
+  /** Summarise what's in a frame (the study panel). */
+  onSummariseFrame?: (id: string) => void;
+  /** Be tested by the AI on what's in a frame. */
+  onTestFrame?: (id: string) => void;
+  /** Summaries and tests are part of the membership and this person isn't a member. */
+  studyLocked?: boolean;
+  /** Keep a flashcard on the canvas in the study deck too. */
+  onSaveFlashcard?: (card: FlashcardElement) => void;
   /** The stroke or shape being drawn here (changed in place as it grows), or null when it ends: shared live. */
   onDraft?: (draft: CanvasElement | null) => void;
   /** What other people are drawing right now, to draw as it grows. */
@@ -189,6 +209,8 @@ export function Board({
   const [graphEdit, setGraphEdit] = useState<GraphElement | null>(null);
   const [graphPreview, setGraphPreview] = useState<GraphElement | null>(null);
   const [kanbanEdit, setKanbanEdit] = useState<(KanbanEdit & { newCardId: string }) | null>(null);
+  /** The flashcard whose editor is open. */
+  const [cardEdit, setCardEdit] = useState<string | null>(null);
 
   // Mutable state read by the render loop and pointer handlers.
   const camRef = useRef(cam);
@@ -230,6 +252,8 @@ export function Board({
   /** Removed in a way that already showed it going (the eraser, emptying a text). */
   const quietRemovesRef = useRef(new Set<string>());
   const openedRef = useRef(false);
+  /** Flashcards turning over: when each flip started (performance.now()). */
+  const flipsRef = useRef(new Map<string, number>());
   const reduceMotion = useReducedMotion();
   const effect: DrawEffect = reduceMotion ? "off" : drawEffect;
   const cardEffects = !reduceMotion && boardEffects;
@@ -264,6 +288,16 @@ export function Board({
       return kanbanFxRef.current;
     },
     frameLabel: (el) => el.title,
+    flashcardFlip: (id) => {
+      const start = flipsRef.current.get(id);
+      if (start === undefined) return null;
+      const t = (performance.now() - start) / FLIP_MS;
+      if (t >= 1) {
+        flipsRef.current.delete(id);
+        return null;
+      }
+      return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    },
     // Selected frames and the one under the pointer: drawn stronger.
     get activeFrameIds() {
       const ids = new Set(propsRef.current.selected);
@@ -426,6 +460,24 @@ export function Board({
       if (added.length) fx.enterMany(added, view, camRef.current.z);
       if (removed.length) fx.leaveMany(removed, view);
     }
+    // A flashcard turned over, here or by someone else: it flips as you watch.
+    if (!reduceMotion) {
+      let flipped = false;
+      for (const el of elements) {
+        const before = prev.get(el.id);
+        if (el.type === "flashcard" && before?.type === "flashcard" && before.side !== el.side) {
+          flipsRef.current.set(el.id, performance.now());
+          flipped = true;
+        }
+      }
+      if (flipped) {
+        const tick = () => {
+          schedulePaint();
+          if (flipsRef.current.size) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+    }
     const kanban = kanbanFxRef.current;
     if (kanban) {
       for (const el of elements) {
@@ -433,7 +485,7 @@ export function Board({
         if (el.type === "kanban" && before?.type === "kanban" && before !== el) kanban.change(before, el);
       }
     }
-  }, [elements, ready, viewRect]);
+  }, [elements, ready, viewRect, reduceMotion, schedulePaint]);
 
   // Ease other people's cursors toward their latest position.
   useEffect(() => {
@@ -950,7 +1002,59 @@ export function Board({
     return frame.id;
   };
 
+  // -------------------------------------------------------------- flashcards
+
+  /** Turn a card over (it flips on screen through the change above). */
+  const flipCard = (card: FlashcardElement) => {
+    if (readOnly) return;
+    dispatch({ type: "update", elements: [{ ...card, side: card.side === "front" ? "back" : "front" }] });
+  };
+
+  /**
+   * Cards onto the board as one change: where they were dropped (`at`, in
+   * world units, the first card centred there), or like a figure in the
+   * middle of the view. With `edit`, the first card's editor opens.
+   */
+  const insertFlashcards = (cards: readonly CardText[], opts: { at?: Point; coveredRight?: number; edit?: boolean } = {}): string[] => {
+    if (readOnly || cards.length === 0) return [];
+    const parts = flashcardParts(cards, camRef.current.z);
+    let ids: string[];
+    if (opts.at) {
+      const first = parts[0] as Omit<FlashcardElement, "id">;
+      const dx = round1(opts.at.x - first.w / 2);
+      const dy = round1(opts.at.y - first.h / 2);
+      const els = parts.map((p) => translateElement({ ...p, id: newId() } as CanvasElement, dx, dy));
+      dispatch({ type: "add", elements: els });
+      setSelected(els.map((e) => e.id));
+      setLassoRegion(null);
+      setTool("select");
+      ids = els.map((e) => e.id);
+    } else ids = insertFigure(parts, opts.coveredRight ?? 0);
+    if (opts.edit && ids[0]) {
+      ownAddsRef.current.add(ids[0]);
+      setCardEdit(ids[0]);
+    }
+    return ids;
+  };
+
+  /** A picture of a frame and the words in it, for summaries and tests. */
+  const captureFrame = (id: string): ChatCapture | null => {
+    const frame = elementsRef.current.find((el) => el.id === id);
+    if (!frame || frame.type !== "frame") return null;
+    const inside = insideFrame(elementsRef.current, frame);
+    const picture = chatImage(
+      elementsRef.current.filter((el) => el.id !== frame.id),
+      propsRef.current.background,
+      elementBox(frame),
+      undefined,
+      pictureEnv(),
+    );
+    return { ...picture, text: textOf(inside) };
+  };
+
   useImperativeHandle(ref, () => ({
+    insertFlashcards,
+    captureFrame,
     goToFrame,
     frameSelection,
     insertFiles: (files) => void insertFiles(files),
@@ -1437,6 +1541,7 @@ export function Board({
     const p = screenToWorld(sx, sy);
     const hit = tool === "select" ? hitAt(p) : hitTestAll(elementsRef.current, p, hitTolerance());
     if (hit?.type === "frame") onOpenFrame?.(hit.id);
+    else if (hit?.type === "flashcard") flipCard(hit);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -1512,6 +1617,7 @@ export function Board({
       case "escape":
         if (graphEdit) finishGraphEdit(false);
         setKanbanEdit(null);
+        setCardEdit(null);
         setEquation(null);
         setSelected([]);
         setLassoRegion(null);
@@ -1632,10 +1738,12 @@ export function Board({
 
   // A board editor is open (unless its board was deleted meanwhile).
   const kanbanEditOpen = !!kanbanEdit && elements.some((e) => e.id === kanbanEdit.boardId);
+  const editedCard = cardEdit ? elements.find((e): e is FlashcardElement => e.id === cardEdit && e.type === "flashcard") : undefined;
+  const cardEditing = !!editedCard && !readOnly;
 
   // Outside of a drag there are no overrides, so props are the source of truth.
   const selBox =
-    !interacting && !editing && !equation && !graphEdit && !kanbanEditOpen
+    !interacting && !editing && !equation && !graphEdit && !kanbanEditOpen && !cardEditing
       ? lassoRegion && lassoRegion.length > 2
         ? polygonBounds(lassoRegion)
         : unionRects(elements.filter((e) => selected.includes(e.id)).map(elementBounds))
@@ -1654,6 +1762,7 @@ export function Board({
     return spot ? { board, style: spot } : null;
   })();
   const editingStyle = editing ? textEditorStyle(editing, style, cam) : null;
+  const cardPos = cardEditing && editedCard && sized ? flashcardEditorSpot(editedCard, cam, viewport) : null;
 
   return (
     <div
@@ -1665,13 +1774,23 @@ export function Board({
         backgroundImage: "radial-gradient(circle, #d8d1ca 1.1px, transparent 1.3px)",
       }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes("Files")) {
+        if (e.dataTransfer.types.includes(CARDS_MIME) && !readOnly) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        } else if (e.dataTransfer.types.includes("Files")) {
           e.preventDefault();
           e.dataTransfer.dropEffect = "copy";
         }
       }}
       onDrop={(e) => {
         if (readOnly) return;
+        const cards = readDraggedCards(e.dataTransfer);
+        if (cards) {
+          e.preventDefault();
+          const { sx, sy } = eventPoint(e);
+          insertFlashcards(cards, { at: screenToWorld(sx, sy) });
+          return;
+        }
         const files = [...e.dataTransfer.files];
         if (files.length === 0) return;
         e.preventDefault();
@@ -1746,12 +1865,18 @@ export function Board({
           askLocked={askAiLocked}
           onPresent={onPresentFrame}
           onRenameFrame={onOpenFrame}
+          onSummarise={onSummariseFrame}
+          onTest={onTestFrame}
+          studyLocked={studyLocked}
+          onFlip={flipCard}
+          onSaveCard={onSaveFlashcard}
           onAddColumn={(board) => dispatch({ type: "update", elements: [addColumn(board, newId())] })}
           onRenameBoard={(board) => openKanban({ mode: "title", boardId: board.id })}
           onEdit={(el) => {
             if (el.type === "text") startEditing({ x: el.x, y: el.y }, el);
             else if (el.type === "math") openEquation({ x: el.x, y: el.y }, el);
             else if (el.type === "graph") openGraph(el);
+            else if (el.type === "flashcard") setCardEdit(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}
@@ -1777,6 +1902,21 @@ export function Board({
           onPreview={setGraphPreview}
           onDone={(el) => finishGraphEdit(true, el)}
           onCancel={() => finishGraphEdit(false)}
+        />
+      ) : null}
+
+      {editedCard && cardPos ? (
+        <FlashcardEditor
+          key={editedCard.id}
+          element={editedCard}
+          style={cardPos}
+          onDone={(next) => {
+            if (next.front !== editedCard.front || next.back !== editedCard.back || next.color !== editedCard.color) {
+              dispatch({ type: "update", elements: [next] });
+            }
+            setCardEdit(null);
+          }}
+          onCancel={() => setCardEdit(null)}
         />
       ) : null}
 

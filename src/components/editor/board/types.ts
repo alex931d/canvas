@@ -35,6 +35,17 @@ export type TracedPicture = {
 };
 
 export type BoardHandle = {
+  /**
+   * Flashcards onto the board as one change: at `at` (world units), or in
+   * the middle of the view left of `coveredRight` pixels. `edit` opens the
+   * first card's editor. Returns the new ids.
+   */
+  insertFlashcards: (
+    cards: readonly { front: string; back: string }[],
+    opts?: { at?: Point; coveredRight?: number; edit?: boolean },
+  ) => string[];
+  /** A picture of a frame and the words in it (summaries and tests), or null if there's no such frame. */
+  captureFrame: (id: string) => ChatCapture | null;
   /** Put images, GIFs and videos on the board. */
   insertFiles: (files: File[]) => void;
   /** Put traced strokes in the middle of the view, in the pen colour, selected. Returns how many. */

@@ -599,6 +599,95 @@
     background-position: -200% 0;
   }
 }
+/* ------------------------------------------------------------------ AI test
+ * A caret while the tutor "types", the current question's mark in the
+ * progress bar breathing, a streak that pops in, options dealt in a row.
+ */
+.test-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--color-green);
+  animation: test-blink 0.9s steps(2) infinite;
+}
+@keyframes test-blink {
+  to {
+    opacity: 0;
+  }
+}
+.test-now {
+  animation: test-breathe 1.6s ease-in-out infinite;
+}
+@keyframes test-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+.test-streak {
+  animation: test-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes test-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.test-choice {
+  animation: ai-rise 0.3s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .test-caret,
+  .test-now,
+  .test-streak,
+  .test-choice {
+    animation: none;
+  }
+}
+
+/* ------------------------------------------------------------- study cards
+ * Flashcards in the study panel: they deal in one after another, and turn
+ * over to show the answer.
+ */
+.study-card {
+  animation: ai-rise 0.35s ease-out both;
+}
+.study-card[draggable="true"] {
+  cursor: grab;
+}
+.study-card-inner {
+  display: grid;
+  perspective: 800px;
+}
+.study-card-face {
+  grid-area: 1 / 1;
+  min-height: 6.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(32 31 36 / 0.12);
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 2px 0 rgb(32 31 36 / 0.06);
+  backface-visibility: hidden;
+  transition: transform 0.45s cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.study-card-back {
+  transform: rotateY(180deg);
+}
+.study-card-inner.is-flipped .study-card-face:not(.study-card-back) {
+  transform: rotateY(-180deg);
+}
+.study-card-inner.is-flipped .study-card-back {
+  transform: rotateY(0deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .study-card {
+    animation: none;
+  }
+  .study-card-face {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ai-dots span,
   .ai-thinking-label,
