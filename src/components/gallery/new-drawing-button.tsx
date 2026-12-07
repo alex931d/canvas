@@ -16,10 +16,11 @@ function Submit({ label }: { label: React.ReactNode }) {
 }
 
 /** Without a label: "New Drawing", just "New" on the narrowest phones (read out in full). In a workspace with `workspaceId`. */
-export function NewDrawingButton({ label, workspaceId }: { label?: string; workspaceId?: string }) {
+export function NewDrawingButton({ label, workspaceId, courseId }: { label?: string; workspaceId?: string; courseId?: string | null }) {
   return (
     <form action={createDrawing}>
       {workspaceId ? <input type="hidden" name="workspace" value={workspaceId} /> : null}
+      {courseId ? <input type="hidden" name="course" value={courseId} /> : null}
       <Submit
         label={
           label ?? (

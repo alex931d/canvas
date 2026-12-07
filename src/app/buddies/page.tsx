@@ -1,8 +1,8 @@
-import { GalleryVerticalEnd, LayoutGrid, PawPrint, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { StaffSidebarLink } from "@/components/admin/staff-sidebar-link";
-import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { MainNavLinks } from "@/components/main-nav";
 import { BuddyCollection } from "@/components/buddy/collection";
 import { Skeleton } from "@/components/kit";
 import { HeaderUserSlot } from "@/components/header-user-slot";
@@ -37,10 +37,7 @@ export default function BuddiesPage() {
           </Suspense>
         }
       >
-        <SidebarLink href="/" icon={<LayoutGrid />} label="Drawings" />
-        <SidebarLink href="/workspaces" icon={<UsersRound />} label="Workspaces" />
-        <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" />
-        <SidebarLink href="/buddies" icon={<PawPrint />} label="Buddies" active />
+        <MainNavLinks active="buddies" />
         <Suspense fallback={null}>
           <StaffSidebarLink />
         </Suspense>

@@ -2,13 +2,14 @@ import Link from "next/link";
 import { BrandName } from "@/components/brand";
 import { SeasonalHeaderDecor } from "@/components/seasonal/site-decor";
 import { Button } from "@/components/kit";
+import { ThemePicker } from "@/components/theme-picker";
 import { cn } from "@/lib/utils";
 
 /** The public pages' frame (landing, pricing and terms): header, footer and shared spacing. */
 
 /** The dotted paper of the canvas, for "board" panels. */
 export const DOT_GRID = {
-  backgroundImage: "radial-gradient(circle, #d8d1ca 1.1px, transparent 1.3px)",
+  backgroundImage: "radial-gradient(circle, var(--dot, #d8d1ca) 1.1px, transparent 1.3px)",
   backgroundSize: "24px 24px",
 };
 
@@ -86,6 +87,13 @@ export function SiteHeader({
           <SeasonalHeaderDecor />
         </span>
         <nav aria-label="Site" className="flex items-center gap-1 sm:gap-3">
+          <ThemePicker size="sm" className="mr-1 max-sm:hidden" />
+          <Link
+            href="/tools"
+            className={cn(navLink, "hidden lg:block")}
+          >
+            Free tools
+          </Link>
           <Link
             href="/pricing"
             aria-current={current === "pricing" ? "page" : undefined}
@@ -114,9 +122,10 @@ export function SiteFooter() {
           "flex flex-wrap items-center justify-between gap-x-8 gap-y-4 pt-10 pb-20 text-sm text-grey-500",
         )}
       >
-        <span className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Wordmark className="text-xl text-grey-900" />
-          <span>An infinite canvas for notes and math.</span>
+          <span className="font-mono text-xs tracking-wide">An infinite canvas for notes, math and goals.</span>
+          <ThemePicker size="sm" className="sm:hidden" />
         </span>
         <nav
           aria-label="About Studiables"

@@ -16,6 +16,8 @@ export default function EquationBalancerPage() {
     <ReferenceShell
       trail={[{ href: "/tools", label: "Tools" }]}
       title="Chemical equation balancer"
+      cover="ocean"
+      icon="⚖️"
       intro="Type an unbalanced equation to get the smallest whole-number coefficients, with the atom count on each side so you can see it balances. Works for ionic and redox equations too."
     >
       <EquationBalancer />

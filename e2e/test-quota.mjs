@@ -237,6 +237,8 @@ check("returns to IndexedDB once space is available", /Saved here/.test(back), b
 const leftover = await page.evaluate((key) => localStorage.getItem(key), `canvas-backup:${me.id}:${current}`);
 check("backup slot cleared after recovery", leftover === null);
 await page.keyboard.press("Escape");
+// Let the storage panel finish fading out: a stroke started over it would land on it.
+await page.waitForFunction(() => !document.querySelector("[data-testid=storage-panel]"), { timeout: 5000 }).catch(() => {});
 
 // Inserting an image switches to Select; go back to the pen.
 await page.keyboard.press("p");

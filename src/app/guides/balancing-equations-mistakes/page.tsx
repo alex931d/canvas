@@ -67,6 +67,8 @@ export default function BalancingMistakesPage() {
     <ReferenceShell
       trail={[{ href: "/tools", label: "Tools and guides" }]}
       title="7 mistakes when balancing chemical equations"
+      cover="lavender"
+      icon="🧪"
       intro="If an equation won't balance, or your answer doesn't match the book, it's usually one of these. Each shows the mistake, the right version, and why."
     >
       <MistakeList items={MISTAKES} />

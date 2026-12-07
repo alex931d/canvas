@@ -1,9 +1,10 @@
-import { GalleryVerticalEnd, LayoutGrid, PawPrint, UsersRound } from "lucide-react";
+
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { StaffSidebarLink } from "@/components/admin/staff-sidebar-link";
-import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { MainNavLinks } from "@/components/main-nav";
 import { StudyBuddies } from "@/components/buddy/study-buddies";
 import { CardList } from "@/components/study/card-list";
 import { StudySession } from "@/components/study/study-session";
@@ -44,10 +45,7 @@ export default function StudyPage({ searchParams }: PageProps<"/study">) {
           </Suspense>
         }
       >
-        <SidebarLink href="/" icon={<LayoutGrid />} label="Drawings" />
-        <SidebarLink href="/workspaces" icon={<UsersRound />} label="Workspaces" />
-        <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" active />
-        <SidebarLink href="/buddies" icon={<PawPrint />} label="Buddies" />
+        <MainNavLinks active={"study"} />
         <Suspense fallback={null}>
           <StaffSidebarLink />
         </Suspense>

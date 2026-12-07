@@ -39,6 +39,8 @@ export default function MolarMassPage() {
     <ReferenceShell
       trail={[{ href: "/tools", label: "Tools" }]}
       title="Molar mass calculator"
+      cover="rain"
+      icon="⚗️"
       intro="Type a chemical formula to get its molar mass in g/mol, with the working shown, each element's share, and a grams-to-moles converter."
     >
       <MolarMassCalculator />

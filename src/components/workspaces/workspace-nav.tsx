@@ -1,7 +1,8 @@
-import { GalleryVerticalEnd, LayoutGrid, PawPrint, UsersRound } from "lucide-react";
+
 import { Suspense } from "react";
 import { StaffSidebarLink } from "@/components/admin/staff-sidebar-link";
-import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { MainNavLinks } from "@/components/main-nav";
 import { HeaderUserMenu, SidebarUserMenu } from "@/components/user-menu";
 import { requireUser } from "@/lib/auth/session";
 
@@ -26,10 +27,7 @@ export function WorkspacesSidebar() {
         </Suspense>
       }
     >
-      <SidebarLink href="/" icon={<LayoutGrid />} label="Drawings" />
-      <SidebarLink href="/workspaces" icon={<UsersRound />} label="Workspaces" active />
-      <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" />
-      <SidebarLink href="/buddies" icon={<PawPrint />} label="Buddies" />
+      <MainNavLinks active={"workspaces"} />
       <Suspense fallback={null}>
         <StaffSidebarLink />
       </Suspense>

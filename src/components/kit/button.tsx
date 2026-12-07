@@ -13,7 +13,7 @@ export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "ligh
 export type ButtonSize = "sm" | "md" | "lg" | "xl" | "icon-sm" | "icon-md" | "icon-lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-grey-900 text-white hover:bg-[#38363d]",
+  primary: "bg-grey-900 text-white hover:bg-grey-900/85",
   secondary: "bg-white text-grey-900 shadow-[inset_0_0_0_1px_rgb(152_144_139_/_0.45)] hover:bg-beige-100",
   ghost: "text-grey-900 hover:bg-beige-100 aria-expanded:bg-beige-100",
   danger: "bg-red text-white hover:bg-[#b13e2f]",

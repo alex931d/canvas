@@ -1,14 +1,19 @@
-import { GalleryVerticalEnd, LayoutGrid, PawPrint, UsersRound } from "lucide-react";
 import { Suspense } from "react";
 import { StaffSidebarLink } from "@/components/admin/staff-sidebar-link";
-import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { MainNavLinks } from "@/components/main-nav";
 import { NewDrawingButton } from "@/components/gallery/new-drawing-button";
-import { Overview, OverviewSkeleton } from "@/components/gallery/overview";
-import { HeaderUserSlot } from "@/components/header-user-slot";
+import { FreeOverview } from "@/components/gallery/overview";
+import { Skeleton } from "@/components/kit";
+import { Dashboard } from "@/components/space/dashboard";
+import { CoverBanner, PageTitle } from "@/components/space/page-header";
+import { ThemePicker } from "@/components/theme-picker";
 import { HeaderUserMenu, SidebarUserMenu } from "@/components/user-menu";
 import { StudyBuddies } from "@/components/buddy/study-buddies";
 import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
+import { DEFAULT_QUOTE, coverUrl } from "@/lib/space/shared";
+import { firstName } from "@/lib/space/data";
 
 /** Reads the session, so each use sits in its own Suspense boundary. */
 async function SidebarUser() {
@@ -23,12 +28,68 @@ async function SidebarUser() {
   );
 }
 
-async function HeaderUser() {
+/**
+ * Home: the study space for members (src/components/space/dashboard.tsx),
+ * and for everyone else the drawings in this browser under the same cover.
+ */
+async function HomeContent({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requireUser();
-  return <HeaderUserMenu user={user} className="md:hidden" />;
+  const membership = await getMembership(user.id);
+  const course = (await searchParams).course;
+  if (membership.isMember)
+    return <Dashboard course={typeof course === "string" ? course : null} />;
+  return (
+    <div className="pb-28 md:pb-12">
+      <CoverBanner src={coverUrl("dusk")}>
+        <div className="absolute top-3 right-3 sm:top-4 sm:right-4">
+          <ThemePicker className="bg-white/80 backdrop-blur" size="sm" />
+        </div>
+      </CoverBanner>
+      <div className="mx-auto w-full max-w-[1200px] px-4 md:px-10">
+        <header>
+        <PageTitle
+          icon="📚"
+          title={`${firstName(user.name)}'s study space`}
+          titleTestId="space-title"
+          quote={DEFAULT_QUOTE}
+          actions={
+            <>
+              <NewDrawingButton />
+              <HeaderUserMenu user={user} className="md:hidden" />
+            </>
+          }
+        />
+        </header>
+        <div className="mt-10">
+          <FreeOverview ended={membership.subscription !== null} />
+        </div>
+      </div>
+    </div>
+  );
 }
 
-export default function Home() {
+function HomeSkeleton() {
+  return (
+    <div>
+      <Skeleton className="h-[160px] rounded-none sm:h-[210px] lg:h-[240px]" />
+      <div className="mx-auto w-full max-w-[1200px] px-4 md:px-10">
+        <Skeleton className="-mt-11 size-[84px] rounded-2xl bg-card sm:-mt-12 sm:size-24" />
+        <Skeleton className="mt-4 h-10 w-80 max-w-full" />
+        <Skeleton className="mt-8 h-16" />
+        <div className="mt-10 grid gap-10 lg:grid-cols-[272px_1fr]">
+          <Skeleton className="h-72 rounded-2xl bg-card" />
+          <Skeleton className="h-96 rounded-2xl bg-card" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function Home({ searchParams }: PageProps<"/">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <AppSidebar
@@ -38,31 +99,16 @@ export default function Home() {
           </Suspense>
         }
       >
-        <SidebarLink href="/" icon={<LayoutGrid />} label="Drawings" active />
-        <SidebarLink href="/workspaces" icon={<UsersRound />} label="Workspaces" />
-        <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" />
-        <SidebarLink href="/buddies" icon={<PawPrint />} label="Buddies" />
+        <MainNavLinks active="home" />
         <Suspense fallback={null}>
           <StaffSidebarLink />
         </Suspense>
       </AppSidebar>
 
-      <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-10 md:py-8">
-        <div className="mx-auto w-full max-w-[1140px]">
-          <header className="mb-8 flex items-center justify-between gap-4">
-            <h1 className="text-[32px] leading-tight font-bold">Drawings</h1>
-            <div className="flex items-center gap-3">
-              {/* Members' new drawings go in their account; everyone else's in this browser (createDrawing). */}
-              <NewDrawingButton />
-              <Suspense fallback={<HeaderUserSlot />}>
-                <HeaderUser />
-              </Suspense>
-            </div>
-          </header>
-          <Suspense fallback={<OverviewSkeleton />}>
-            <Overview />
-          </Suspense>
-        </div>
+      <main className="min-w-0 flex-1">
+        <Suspense fallback={<HomeSkeleton />}>
+          <HomeContent searchParams={searchParams} />
+        </Suspense>
       </main>
     </div>
   );

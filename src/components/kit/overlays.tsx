@@ -56,7 +56,7 @@ export function Tip({
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className="kit-pop kit-instant-out z-[60] flex max-w-72 items-center gap-1.5 rounded-lg bg-grey-900 px-2.5 py-1.5 text-xs leading-snug font-bold text-white"
+          className="ink-island kit-pop kit-instant-out z-[60] flex max-w-72 items-center gap-1.5 rounded-lg bg-grey-900 px-2.5 py-1.5 text-xs leading-snug font-bold text-white"
         >
           {content}
           {shortcut ? (
@@ -175,7 +175,7 @@ const DIALOG_WIDTHS = {
 };
 
 function Overlay() {
-  return <DialogPrimitive.Overlay className="kit-fade fixed inset-0 z-50 bg-grey-900/45 backdrop-blur-[2px]" />;
+  return <DialogPrimitive.Overlay className="kit-fade fixed inset-0 z-50 bg-[rgb(12_12_14/0.5)] backdrop-blur-[2px]" />;
 }
 
 function CloseButton({ className }: { className?: string }) {
@@ -278,7 +278,7 @@ export function ConfirmDialog({
   return (
     <AlertPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <AlertPrimitive.Portal>
-        <AlertPrimitive.Overlay className="kit-fade fixed inset-0 z-50 bg-grey-900/45 backdrop-blur-[2px]" />
+        <AlertPrimitive.Overlay className="kit-fade fixed inset-0 z-50 bg-[rgb(12_12_14/0.5)] backdrop-blur-[2px]" />
         <AlertPrimitive.Content
           data-ui="confirm"
           className="kit-pop fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-2xl bg-white p-6 shadow-float outline-none sm:max-w-[420px] sm:p-7"

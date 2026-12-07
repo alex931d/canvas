@@ -33,6 +33,8 @@ export default function ToolsPage() {
   return (
     <ReferenceShell
       title="Free chemistry and math tools"
+      cover="forest"
+      icon="🧪"
       intro="Calculators and guides that work right away in your browser. No account, no download, nothing to pay."
     >
       <RefSection id="tools" title="Chemistry tools" wide>
