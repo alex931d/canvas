@@ -19,8 +19,8 @@ import { AiError, askAi, parseJsonReply } from "./chat";
  */
 
 export type Material = {
-  /** A picture of the frame (data URL). */
-  image: string;
+  /** A picture of the frame (data URL); none for a test on a goal's step. */
+  image?: string | null;
   /** Typed text and equation sources inside the frame. */
   text: string;
   /** Flashcards the student already has for this topic. */
@@ -36,10 +36,8 @@ function materialContent(m: Material, ask: string) {
   ]
     .filter(Boolean)
     .join("\n\n");
-  return [
-    { type: "text" as const, text: `${ask}${extra ? `\n\n${extra}` : ""}` },
-    { type: "image_url" as const, image_url: { url: m.image } },
-  ];
+  const text = { type: "text" as const, text: `${ask}${extra ? `\n\n${extra}` : ""}` };
+  return m.image ? [text, { type: "image_url" as const, image_url: { url: m.image } }] : [text];
 }
 
 // ------------------------------------------------------------ summaries
@@ -105,9 +103,12 @@ const KINDS = {
 };
 
 export async function planTest(material: Material, s: TestSettings) {
-  const system = `You are a friendly, encouraging tutor inside Studiables giving a student a short test on a topic from their own notes. You get a picture of the notes they framed on their canvas. Read all of it first.
+  const source = material.image
+    ? "You get a picture of the notes they framed on their canvas. Read all of it first."
+    : "You get the topic they're learning, as a step in a goal they set. Test what a student at that step should know.";
+  const system = `You are a friendly, encouraging tutor inside Studiables giving a student a short test on a topic from their own notes. ${source}
 
-Write exactly ${s.questions} questions on what the notes cover. ${DIFFICULTY[s.difficulty]} ${KINDS[s.kinds]}
+Write exactly ${s.questions} questions on ${material.image ? "what the notes cover" : "that topic"}.${s.minutes ? ` It's a timed test: ${s.minutes} minutes in all, so keep each question answerable in about ${Math.max(1, Math.round((s.minutes * 60) / s.questions / 60))} minute(s).` : ""} ${DIFFICULTY[s.difficulty]} ${KINDS[s.kinds]}
 For multiple choice, make the wrong options believable (common mistakes), and give the right option's exact text as the answer.
 For written questions, give a short model answer.
 For every question add a one- or two-sentence explanation of why the answer is right, and a hint that helps without giving it away.

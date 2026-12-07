@@ -50,6 +50,8 @@ export default async function ElementPage({ params }: PageProps<"/tools/periodic
         { href: "/tools/periodic-table", label: "Periodic table" },
       ]}
       title={`${el.name} (${el.symbol})`}
+      cover="night"
+      icon="⚛️"
       intro={
         <>
           {el.name} is element {el.z}, a{/^[aeiou]/i.test(CATEGORY_LABELS[el.category]) ? "n" : ""}{" "}

@@ -1297,7 +1297,7 @@ export function CanvasEditor({
             }
           >
             <Button
-              className={cn(BAR_BUTTON, "bg-green hover:bg-[#1f6965]")}
+              className={cn(BAR_BUTTON, "bg-green hover:bg-green/85")}
               onClick={startMathCheck}
               disabled={!ready}
               aria-label="Check math"
@@ -1447,11 +1447,14 @@ export function CanvasEditor({
           onOpenChange={(open) => {
             if (!open) setTest(null);
           }}
-          drawingId={id}
-          frameId={test.frameId}
-          frameTitle={slides.find((f) => f.id === test.frameId)?.title ?? "this topic"}
-          capture={() => boardRef.current?.captureFrame(test.frameId) ?? null}
-          cards={test.cards}
+          source={{
+            kind: "frame",
+            drawingId: id,
+            frameId: test.frameId,
+            frameTitle: slides.find((f) => f.id === test.frameId)?.title ?? "this topic",
+            capture: () => boardRef.current?.captureFrame(test.frameId) ?? null,
+            cards: test.cards,
+          }}
           canAddToCanvas={!readOnly}
           onPlaceCards={placeCards}
           onResponse={noteAiCallsLeft}

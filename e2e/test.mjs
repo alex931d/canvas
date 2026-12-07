@@ -136,7 +136,7 @@ async function makePng(text, w = 420, h = 160) {
 
 // ------------------------------------------------------------ gallery
 await page.goto(BASE, { waitUntil: "networkidle0" });
-check("gallery renders", (await page.$eval("h1", (h) => h.textContent)) === "Drawings");
+check("gallery renders", !!(await page.$("[data-testid=dashboard]")));
 
 // The editor keeps a live connection open, so wait for "load", not an idle network.
 await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);

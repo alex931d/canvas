@@ -195,7 +195,7 @@ await page.goto(`${BASE}/membership`, { waitUntil: "networkidle0" });
 
 // ------------------------------------------------------------ drawing as a member
 await clickAndWait(page, "xpath/.//a[normalize-space()='Open your drawings']");
-check("members get the gallery", (await h1()) === "Drawings");
+check("members get the gallery", !!(await page.waitForSelector("[data-testid=dashboard]", { timeout: 15_000 }).catch(() => null)));
 // The editor keeps a live connection open: wait for "load", not an idle network.
 await clickAndWait(page, "main form button[type=submit]", "load");
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
@@ -243,7 +243,7 @@ check(
   sql(`select cancel_at is not null from subscriptions where user_id = '${me.id}'`) === "t",
 );
 await page.goto(BASE, { waitUntil: "networkidle0" });
-check("and the drawings stay open meanwhile", (await h1()) === "Drawings");
+check("and the drawings stay open meanwhile", !!(await page.$("[data-testid=dashboard]")));
 await clickAndWait(billing, button("Manage billing"));
 await clickAndWait(billing, "#renew");
 await clickAndWait(billing, "#return");
@@ -303,7 +303,7 @@ check(
   /Payment due/.test(await text(billing)) && /didn.t go through/.test(await text(billing)),
 );
 await page.goto(BASE, { waitUntil: "networkidle0" });
-check("while Stripe retries, they keep access", (await h1()) === "Drawings");
+check("while Stripe retries, they keep access", !!(await page.$("[data-testid=dashboard]")));
 await setStatus({ status: "unpaid" });
 await page.goto(BASE, { waitUntil: "networkidle0" });
 check("once Stripe gives up, the membership stops", await onFreePlan(page, /membership has ended/), path());
@@ -355,7 +355,7 @@ check(
   granted,
 );
 await pc.goto(BASE, { waitUntil: "networkidle0" });
-check("complimentary members get the gallery", (await h1(pc)) === "Drawings");
+check("complimentary members get the gallery", !!(await pc.waitForSelector("[data-testid=dashboard]", { timeout: 15_000 }).catch(() => null)));
 await pc.goto(`${BASE}/membership`, { waitUntil: "networkidle0" });
 check(
   "and see it on their membership page, with no billing to manage",

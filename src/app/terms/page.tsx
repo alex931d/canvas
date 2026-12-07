@@ -5,6 +5,8 @@ import { HeaderAccount } from "@/components/landing/header-account";
 import { INNER, linkFocus, OUTER, SiteFooter, SiteHeader } from "@/components/landing/site-chrome";
 import { MEMBERSHIP } from "@/lib/billing/plan";
 import { contactEmail } from "@/lib/site/contact";
+import { CoverBanner } from "@/components/space/page-header";
+import { coverUrl } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 
 /**
@@ -86,10 +88,11 @@ export default function TermsPage() {
       />
 
       <main className={cn(OUTER, "flex-1")}>
-        <div className="mx-auto max-w-[1392px] rounded-xl bg-white py-10 sm:py-14 xl:py-20">
-          <div className={cn(INNER, "grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-20")}>
+        <div className="mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white pb-10 sm:pb-14 xl:pb-20">
+          <CoverBanner src={coverUrl("rain")} className="h-[110px] sm:h-[150px]" />
+          <div className={cn(INNER, "grid gap-10 pt-10 lg:grid-cols-[15rem_minmax(0,1fr)] xl:gap-20")}>
             <header className="lg:col-span-2">
-              <h1 className="text-[40px] leading-[1.05] font-extrabold tracking-[-0.035em] sm:text-[56px]">
+              <h1 className="font-mono text-[34px] leading-[1.1] font-semibold tracking-tight sm:text-[48px]">
                 Terms of service
               </h1>
               <p className="mt-4 text-grey-500">

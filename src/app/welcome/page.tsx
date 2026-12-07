@@ -10,6 +10,8 @@ import { Window } from "@/components/landing/membership-features";
 import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
+import { CoverBanner } from "@/components/space/page-header";
+import { coverUrl } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 import { SeasonalScene } from "@/components/seasonal/scenes";
 import { SeasonalBoardDecor, SeasonalEffects } from "@/components/seasonal/site-decor";
@@ -94,6 +96,24 @@ const ASK_STEPS = [
   },
 ];
 
+const SPACE_POINTS = [
+  {
+    title: "Goals with an AI tutor",
+    text: "Say what you want to learn, or show it your homework or a flashcard deck. The tutor splits it into steps; a test on each step marks it mastered.",
+    bg: "bg-pastel-lavender",
+  },
+  {
+    title: "Timed tests",
+    text: "Give a test a time limit and practise against the clock. The countdown sits at the top; your time is in the results.",
+    bg: "bg-pastel-peach",
+  },
+  {
+    title: "Courses, a clock and a Pomodoro",
+    text: "File notes and goals under each subject, see how far through the week you are, and focus in 25-minute blocks.",
+    bg: "bg-pastel-mint",
+  },
+];
+
 const CHECK_STEPS = [
   {
     title: "Press Check math",
@@ -121,7 +141,7 @@ const SAVE_STEPS = [
 
 function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-balance sm:text-[40px]">
+    <h2 id={id} className="font-mono text-[28px] leading-[1.15] font-semibold tracking-tight text-balance sm:text-[36px]">
       {children}
     </h2>
   );
@@ -202,18 +222,22 @@ export default function WelcomePage() {
         {/* ------------------------------------------------------------ hero: a piece of canvas */}
         <section aria-labelledby="hero-title" className="px-3 sm:px-6">
           <div className="relative mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white" style={DOT_GRID}>
+            <CoverBanner src={coverUrl("dusk")} className="h-[110px] sm:h-[150px] xl:h-[170px]" />
             <SeasonalBoardDecor />
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pt-10 pb-14 sm:px-12 sm:pt-14 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pt-20 xl:pb-24">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pb-14 sm:px-12 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pb-24">
               <div>
+                <div aria-hidden className="relative z-10 -mt-10 mb-8 grid size-20 place-items-center rounded-2xl bg-white text-[44px] leading-none shadow-float sm:size-24 sm:text-[52px]">
+                  ✏️
+                </div>
                 <h1
                   id="hero-title"
-                  className="text-[46px] leading-none font-extrabold tracking-[-0.035em] sm:text-[64px] xl:text-[72px]"
+                  className="font-mono text-[42px] leading-[1.02] font-semibold tracking-tight sm:text-[58px] xl:text-[64px]"
                 >
                   <span className="block">Sketch it,</span>
                   <span className="block">paste it,</span>
                   <span className="block">check it</span>
                 </h1>
-                <p className="mt-7 max-w-[30rem] text-lg leading-relaxed text-grey-500 sm:text-xl sm:leading-relaxed">
+                <p className="mt-7 max-w-[30rem] border-l-[3px] border-grey-900 pl-4 text-lg leading-relaxed text-grey-500 sm:text-xl sm:leading-relaxed">
                   An infinite canvas for notes, math and chemistry. Write by hand or paste a screenshot, loop around your
                   working, and AI checks each step.
                 </p>
@@ -363,6 +387,39 @@ export default function WelcomePage() {
         </section>
 
         {/* ------------------------------------------------------------ together + study */}
+        {/* ------------------------------------------------------------ the study space */}
+        <section aria-labelledby="space-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
+          <div className={INNER}>
+            <Reveal className="grid gap-10 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-center lg:gap-16">
+              <div>
+                <SectionHeading id="space-title">A study space that&apos;s yours</SectionHeading>
+                <p className="mt-4 text-lg leading-relaxed text-grey-500">
+                  Your courses, your goals and this week, on one page under a cover you pick. Light or dark, as you like it.
+                </p>
+                <ul className="mt-8 grid gap-3">
+                  {SPACE_POINTS.map((p) => (
+                    <li key={p.title} className={cn("rounded-xl px-5 py-4", p.bg)}>
+                      <p className="font-mono text-sm font-semibold">{p.title}</p>
+                      <p className="mt-1 text-[15px] leading-relaxed text-grey-900/75">{p.text}</p>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-6 text-sm text-grey-500">
+                  <Link href="/pricing" className={cn(linkFocus, "font-bold text-green underline-offset-4 hover:underline")}>
+                    Part of the membership
+                  </Link>
+                </p>
+              </div>
+              <Window>
+                {/* eslint-disable-next-line @next/next/no-img-element -- static screenshots, one per theme */}
+                <img src="/features/space-light.webp" alt="The study space: a cover picture, this week's strip, a clock, courses, the goal tracker and recent tests." width={1440} height={1100} className="block h-auto w-full dark:hidden" loading="lazy" />
+                {/* eslint-disable-next-line @next/next/no-img-element -- static screenshots, one per theme */}
+                <img src="/features/space-dark.webp" alt="The study space in the dark theme." width={1440} height={1100} className="hidden h-auto w-full dark:block" loading="lazy" />
+              </Window>
+            </Reveal>
+          </div>
+        </section>
+
         <section aria-labelledby="together-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
           <div className={INNER}>
             <div className="grid gap-12 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-center lg:gap-16">

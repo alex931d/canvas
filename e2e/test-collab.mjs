@@ -288,7 +288,7 @@ check("a browser too far behind is told to reload the drawing", /event: reset/.t
 
 // gallery
 await b.goto(BASE, { waitUntil: "networkidle0" });
-check("shared drawings are listed for the people they're shared with", /Shared with you[\s\S]*Chem revision/.test(await b.$eval("main", (m) => m.innerText)));
+check("shared drawings are listed for the people they're shared with", /shared with you[\s\S]*Chem revision/i.test(await b.$eval("main", (m) => m.innerText)));
 await a.goto(BASE, { waitUntil: "networkidle0" });
 check("and marked as shared for the owner", /2 people/.test(await a.$eval("main", (m) => m.innerText)));
 await a.goto(`${BASE}/drawings/${id}`, { waitUntil: "load" });

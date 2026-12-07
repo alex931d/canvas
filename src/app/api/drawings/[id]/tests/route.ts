@@ -7,6 +7,7 @@ import { limiters } from "@/lib/auth/rate-limit";
 import { withAiAllowance } from "@/lib/billing/ai-quota";
 import { testSettingsSchema } from "@/lib/study/ai-study";
 import { firstIssue, materialSchema, studyAccess } from "@/lib/study/route-access";
+import { ownedStep, stepInfoOf } from "@/lib/study/goal-steps";
 import { stateOf, type Progress } from "@/lib/study/tests";
 
 /**
@@ -25,6 +26,8 @@ const postSchema = materialSchema.extend({
     .array(z.object({ front: z.string().max(1000), back: z.string().max(1000) }))
     .max(30)
     .optional(),
+  /** A goal step this test counts towards. */
+  goalStepId: z.uuid().optional(),
 });
 
 export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[id]/tests">) {
@@ -42,7 +45,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[i
   }
   const parsed = postSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: firstIssue(parsed.error) }, { status: 400 });
-  const { frameId, image, text, settings, cards } = parsed.data;
+  const { frameId, image, text, settings, cards, goalStepId } = parsed.data;
+  const step = goalStepId ? await ownedStep(goalStepId, user.id) : null;
+  if (goalStepId && !step) return Response.json({ error: "That goal step isn't yours." }, { status: 404 });
 
   return withAiAllowance(user.id, async () => {
     let plan;
@@ -56,8 +61,18 @@ export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[i
     const progress: Progress = { intro: plan.intro, index: 0, followUp: null, hinted: false, results: [], wrapUp: null };
     const [row] = await db
       .insert(aiTests)
-      .values({ drawingId: id, userId: user.id, frameId, title: plan.title, settings, questions: plan.questions, progress })
+      .values({
+        drawingId: id,
+        userId: user.id,
+        frameId,
+        goalStepId: step?.id ?? null,
+        timeLimit: settings.minutes ? settings.minutes * 60 : null,
+        title: plan.title,
+        settings,
+        questions: plan.questions,
+        progress,
+      })
       .returning();
-    return Response.json({ state: stateOf(row) }, { status: 201 });
+    return Response.json({ state: stateOf(row, undefined, undefined, stepInfoOf(step)) }, { status: 201 });
   });
 }

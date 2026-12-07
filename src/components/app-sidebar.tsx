@@ -80,7 +80,7 @@ export function AppSidebar({
     <aside
       data-season={season ?? undefined}
       className={cn(
-        "group/sidebar fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col rounded-t-lg bg-grey-900 text-grey-300",
+        "ink-island group/sidebar fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col rounded-t-lg bg-grey-900 text-grey-300",
         "md:sticky md:top-0 md:h-dvh md:w-[260px] md:rounded-t-none md:rounded-r-2xl md:transition-[width] md:duration-200 rail:w-[88px]",
       )}
     >

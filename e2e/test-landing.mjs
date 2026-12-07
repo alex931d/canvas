@@ -53,7 +53,7 @@ const outline = await page.evaluate(() => ({
   login: [...document.querySelectorAll("a[href='/login']")].map((a) => a.textContent.trim()),
   text: document.body.innerText,
 }));
-check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 6, outline.h2.join(" | "));
+check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 7, outline.h2.join(" | "));
 check("header, main and footer landmarks", outline.landmarks);
 check(
   "drawing for free and the $5 membership are on the page, self-hosting isn't",
@@ -80,8 +80,11 @@ check(
   outline.pricing.join(" | "),
 );
 
-// keyboard: wordmark, Pricing, Log in, Open Studiables, with a visible focus ring
-for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+// keyboard: wordmark, the theme picker, Free tools, Pricing, Log in, Open Studiables, with a visible focus ring
+for (let i = 0; i < 10; i++) {
+  await page.keyboard.press("Tab");
+  if ((await page.evaluate(() => document.activeElement?.textContent?.trim())) === "Open Studiables") break;
+}
 await sleep(300); // the button's ring fades in (transition-all)
 const focused = await page.evaluate(() => ({
   text: document.activeElement?.textContent?.trim(),
@@ -428,7 +431,7 @@ const ctxB = await browser.createBrowserContext();
 const pb = await newPage(ctxB, { width: 1280, height: 800 });
 const user = await signUp(pb, { name: "Landing Test" });
 await pb.goto(BASE, { waitUntil: "networkidle0" });
-check("signed-in people get their drawings at /", (await pb.$eval("h1", (h) => h.textContent)) === "Drawings");
+check("signed-in people get their drawings at /", !!(await pb.$("[data-testid=dashboard]")));
 await pb.goto(`${BASE}/welcome`, { waitUntil: "networkidle0" });
 check("and can still open the landing page at /welcome", /Sketch it/.test(await pb.$eval("h1", (h) => h.textContent)));
 sql(`delete from sessions where user_id = '${user.id}'`);

@@ -4,6 +4,7 @@ import {
   BookOpenText,
   Check,
   ChevronDown,
+  Flag,
   Copy,
   Frame as FrameIcon,
   GalleryVerticalEnd,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   StickyNote,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Label, SidePanel, Slider, ToggleGroup, ToggleGroupItem, toast } from "@/components/kit";
 import type { FrameElement } from "@/lib/canvas/schema";
@@ -162,7 +164,7 @@ function CardTile({
         onClick={() => setFlipped((f) => !f)}
         aria-label={flipped ? `Answer: ${card.back}. Show the question` : `Question: ${card.front}. Show the answer`}
       >
-        <span className="study-card-face bg-[#dcefe9]">
+        <span className="study-card-face bg-pastel-mint">
           <span className="mb-1 block text-[11px] font-bold text-grey-500">Q</span>
           <span className="block text-sm">
             <ChatMarkdown text={card.front} />
@@ -242,6 +244,8 @@ export function StudyPanel({
   const [deckError, setDeckError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [makingGoal, setMakingGoal] = useState(false);
+  const router = useRouter();
   const runToken = useRef(0);
 
   // The settings this person used last time (in this browser), once.
@@ -353,6 +357,31 @@ export function StudyPanel({
       toast.error(err instanceof Error ? err.message : "Couldn't save the cards.", { id: "study-save" });
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** A goal planned by the tutor from what's in the frame (homework, notes), then its page. */
+  const makeGoal = async () => {
+    if (!frameId || !frame) return;
+    const picture = capture(frameId);
+    if (!picture) return void toast.error("That frame isn't on the canvas any more.");
+    setMakingGoal(true);
+    try {
+      const res = await fetch("/api/goals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: result?.title ?? frame.title,
+          source: { kind: "homework", image: picture.dataUrl, text: picture.text, drawingId },
+        }),
+      });
+      onResponse(res);
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? "Couldn't plan a goal from this.");
+      router.push(`/goals/${json.id}`);
+    } catch (err) {
+      setMakingGoal(false);
+      toast.error(err instanceof Error ? err.message : "Couldn't plan a goal from this.");
     }
   };
 
@@ -648,12 +677,24 @@ export function StudyPanel({
             ) : null}
 
             {!busy && loadedFor === frameId ? (
-              <section className="mt-auto grid gap-2 rounded-xl bg-grey-900 p-4 text-white">
+              <section className="ink-island mt-auto grid gap-2 rounded-xl bg-grey-900 p-4 text-white">
                 <p className="font-bold">Ready to see what stuck?</p>
                 <p className="text-sm text-white/70">The AI asks you questions on this topic, one at a time, and helps when you get stuck.</p>
-                <Button variant="light" className="justify-self-start" onClick={() => onTest(frame.id, cards)} data-testid="study-test">
-                  <GraduationCap /> Test me
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="light" onClick={() => onTest(frame.id, cards)} data-testid="study-test">
+                    <GraduationCap /> Test me
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="text-white hover:bg-white/10"
+                    disabled={makingGoal}
+                    onClick={() => void makeGoal()}
+                    title="The AI tutor reads this frame (homework, say) and plans a goal from it"
+                    data-testid="study-goal"
+                  >
+                    <Flag /> {makingGoal ? "Planning…" : "Make it a goal"}
+                  </Button>
+                </div>
               </section>
             ) : null}
           </>

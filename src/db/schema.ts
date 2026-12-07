@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { Role } from "@/lib/auth/roles";
 import {
+  type AnyPgColumn,
   bigint,
   bigserial,
   boolean,
@@ -11,6 +12,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
@@ -424,6 +426,8 @@ export const drawings = pgTable(
      * gives its drawings back to their owners.
      */
     workspaceId: uuid("workspace_id").references(() => workspaces.id, { onDelete: "set null" }),
+    /** The owner's course it's filed under on the dashboard, if any. */
+    courseId: uuid("course_id").references((): AnyPgColumn => courses.id, { onDelete: "set null" }),
     title: text("title").notNull().default("Untitled"),
     /**
      * Vector scene (see src/lib/canvas/schema.ts). Older rows may hold the
@@ -486,6 +490,95 @@ export const aiChatMessages = pgTable(
 ).enableRLS();
 
 /**
+ * Each person's study space, the dashboard's top: its cover picture, title,
+ * a line under it and an emoji. Missing until they change something.
+ */
+export const studySpaces = pgTable("study_spaces", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** A built-in cover's name (public/covers), or "upload" for their own picture (below). */
+  cover: text("cover").notNull().default("dusk"),
+  /** Their own cover picture (WebP or JPEG, at most about 1 MB), served at /api/space/cover. */
+  coverImage: bytea("cover_image"),
+  coverMime: text("cover_mime"),
+  title: text("title"),
+  quote: text("quote"),
+  icon: text("icon"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/** A course (subject) on the dashboard: drawings, goals and tests are filed under it. */
+export const courses = pgTable(
+  "courses",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** An emoji. */
+    icon: text("icon").notNull().default("📘"),
+    /** A pastel's name (lavender, pink, rose, peach, butter, sky, mint). */
+    color: text("color").notNull().default("sky"),
+    cover: text("cover").notNull().default("forest"),
+    position: integer("position").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("courses_user_idx").on(t.userId, t.position)],
+).enableRLS();
+
+/**
+ * Something a student wants to learn ("pre-calculus by March"), split by
+ * the AI tutor into steps. Tests on a step mark it learnt.
+ */
+export const goals = pgTable(
+  "goals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: uuid("course_id").references(() => courses.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    /** Why, or what for, in their words. */
+    why: text("why"),
+    /** When they'd like to get there (a date, yyyy-mm-dd). */
+    targetDate: text("target_date"),
+    /** What the plan came from: "text", "homework", "flashcards". */
+    source: text("source").notNull().default("text"),
+    /** The drawing it came from, for a goal made from homework. */
+    drawingId: uuid("drawing_id").references(() => drawings.id, { onDelete: "set null" }),
+    /** The tutor's latest note: how it's going and what to do next (Markdown). */
+    tutorNote: text("tutor_note"),
+    status: text("status").$type<"active" | "done" | "archived">().notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("goals_user_idx").on(t.userId, t.status, t.createdAt)],
+).enableRLS();
+
+export const goalSteps = pgTable(
+  "goal_steps",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    goalId: uuid("goal_id")
+      .notNull()
+      .references(() => goals.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    /** What to learn in this step, for the student and for tests on it. */
+    detail: text("detail").notNull().default(""),
+    status: text("status").$type<"todo" | "learning" | "mastered">().notNull().default("todo"),
+    /** The best test score on it, 0–1. */
+    bestScore: real("best_score"),
+    tests: integer("tests").notNull().default(0),
+    masteredAt: timestamp("mastered_at", { withTimezone: true }),
+  },
+  (t) => [index("goal_steps_goal_idx").on(t.goalId, t.position)],
+).enableRLS();
+
+/**
  * The AI's summary of a frame's topic, with flashcards (the study panel).
  * The latest per person and frame is shown when the frame is opened again.
  */
@@ -516,13 +609,16 @@ export const aiTests = pgTable(
   "ai_tests",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    drawingId: uuid("drawing_id")
-      .notNull()
-      .references(() => drawings.id, { onDelete: "cascade" }),
+    /** The drawing a frame test is about; null for a test on a goal's step. */
+    drawingId: uuid("drawing_id").references(() => drawings.id, { onDelete: "cascade" }),
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    frameId: text("frame_id").notNull(),
+    frameId: text("frame_id"),
+    /** The goal step it counts towards: a good score masters it. */
+    goalStepId: uuid("goal_step_id").references((): AnyPgColumn => goalSteps.id, { onDelete: "set null" }),
+    /** Seconds allowed, for a timed test; null when untimed. */
+    timeLimit: integer("time_limit"),
     title: text("title").notNull(),
     settings: jsonb("settings").$type<unknown>().notNull(),
     /** The planned questions, answers included (src/lib/study/ai-study.ts). */

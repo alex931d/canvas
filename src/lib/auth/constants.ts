@@ -30,7 +30,7 @@ export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/term
  * return, drawings kept in this browser: the free plan needs no account, and
  * the pricing page's feature videos in public/features).
  */
-export const PUBLIC_PREFIXES = ["/reset-password/", "/login/google", "/local/", "/features/", "/tools/", "/guides/"];
+export const PUBLIC_PREFIXES = ["/reset-password/", "/login/google", "/local/", "/features/", "/covers/", "/tools/", "/guides/"];
 
 export function isPublicPath(path: string) {
   return PUBLIC_PATHS.includes(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));

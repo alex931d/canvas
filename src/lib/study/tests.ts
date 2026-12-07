@@ -32,6 +32,8 @@ export const progressSchema = z.object({
     }),
   ),
   wrapUp: z.object({ message: z.string(), review: z.array(z.string()) }).nullable(),
+  /** It ended because time ran out. */
+  timedOut: z.boolean().optional(),
 });
 export type Progress = z.infer<typeof progressSchema>;
 
@@ -55,9 +57,18 @@ export function publicQuestion(questions: PlannedQuestion[], p: Progress): TestQ
   return { number: p.index + 1, kind: q.kind, prompt: q.prompt, choices: q.kind === "choice" ? (q.choices ?? []) : null, followUp: false };
 }
 
-export function stateOf(row: TestRow, questions = questionsOf(row), p = progressOf(row)): TestState {
+/** Some leeway past a timed test's end, for the last answer on its way. */
+export const GRACE_MS = 5000;
+
+/** When a timed test's time runs out, or null. */
+export const deadlineOf = (row: TestRow) => (row.timeLimit ? new Date(row.createdAt.getTime() + row.timeLimit * 1000) : null);
+
+export type StepInfo = TestState["goalStep"];
+
+export function stateOf(row: TestRow, questions = questionsOf(row), p = progressOf(row), goalStep: StepInfo = null): TestState {
   const done = p.index >= questions.length;
   const q = questions[p.index];
+  const deadline = deadlineOf(row);
   return {
     id: row.id,
     title: row.title,
@@ -70,6 +81,12 @@ export function stateOf(row: TestRow, questions = questionsOf(row), p = progress
     hintsLeft: !done && !!q?.hint && !p.hinted && !p.followUp,
     done,
     wrapUp: done ? p.wrapUp : null,
+    timeLimit: row.timeLimit ?? null,
+    startedAt: row.createdAt.toISOString(),
+    deadline: deadline?.toISOString() ?? null,
+    seconds: row.finishedAt ? Math.round((row.finishedAt.getTime() - row.createdAt.getTime()) / 1000) : null,
+    timedOut: !!p.timedOut,
+    goalStep,
   };
 }
 

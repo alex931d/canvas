@@ -1,11 +1,13 @@
-import { GalleryVerticalEnd, LayoutGrid, UsersRound } from "lucide-react";
+
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { StaffSidebarLink } from "@/components/admin/staff-sidebar-link";
-import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
+import { AppSidebar } from "@/components/app-sidebar";
+import { MainNavLinks } from "@/components/main-nav";
 import { Skeleton } from "@/components/kit";
 import { Reveal } from "@/components/motion/reveal";
 import { ApiTokensForMembers, ApiTokensSection } from "@/components/settings/api-tokens-section";
+import { AppearanceSection } from "@/components/settings/appearance-section";
 import { BrowserEffectsSection, EffectsSection } from "@/components/settings/effects-section";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SigningInSection } from "@/components/settings/signing-in-section";
@@ -42,9 +44,7 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
           </Suspense>
         }
       >
-        <SidebarLink href="/" icon={<LayoutGrid />} label="Drawings" />
-        <SidebarLink href="/workspaces" icon={<UsersRound />} label="Workspaces" />
-        <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" />
+        <MainNavLinks active={null} />
         <Suspense fallback={null}>
           <StaffSidebarLink />
         </Suspense>
@@ -116,6 +116,14 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
           }}
         />
       </Reveal>
+      <Reveal as="section" aria-labelledby="appearance-title" className="@container rounded-xl bg-card p-5 md:p-8">
+        <h2 id="appearance-title" className="mb-2 text-xl font-bold">
+          Appearance
+        </h2>
+        <p className="mb-6 text-sm text-muted-foreground">Light or dark. Kept in this browser; your drawings keep their own paper.</p>
+        <AppearanceSection />
+      </Reveal>
+
       <Reveal as="section" aria-labelledby="effects-title" className="@container rounded-xl bg-card p-5 md:p-8">
         <h2 id="effects-title" className="mb-6 text-xl font-bold">
           Effects

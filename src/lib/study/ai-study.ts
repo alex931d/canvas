@@ -73,10 +73,15 @@ export const testSettingsSchema = z.object({
   difficulty: z.enum(["easy", "mixed", "hard"]),
   /** Multiple choice, written answers, or some of each. */
   kinds: z.enum(["mixed", "choice", "open"]),
+  /** A time limit in minutes; 0 for no limit. */
+  minutes: z.number().int().min(0).max(60).default(0),
 });
 export type TestSettings = z.infer<typeof testSettingsSchema>;
 
-export const DEFAULT_TEST_SETTINGS: TestSettings = { questions: 6, difficulty: "mixed", kinds: "mixed" };
+export const DEFAULT_TEST_SETTINGS: TestSettings = { questions: 6, difficulty: "mixed", kinds: "mixed", minutes: 0 };
+
+/** Time limits offered for a test, in minutes (0: none). */
+export const TEST_MINUTES = [0, 5, 10, 15, 20, 30, 45] as const;
 
 /** A question as the AI planned it, answer included: kept on the server. */
 export const plannedQuestionSchema = z.object({
@@ -133,6 +138,17 @@ export type TestState = {
   hintsLeft: boolean;
   done: boolean;
   wrapUp: TestWrapUp | null;
+  /** Seconds allowed, for a timed test. */
+  timeLimit: number | null;
+  /** When it started and, for a timed test, when time runs out (ISO). */
+  startedAt: string;
+  deadline: string | null;
+  /** Seconds it took, once done. */
+  seconds: number | null;
+  /** It ended because time ran out. */
+  timedOut: boolean;
+  /** The goal step it counts towards, and what the test did to it. */
+  goalStep: { id: string; title: string; goalId: string; status: "todo" | "learning" | "mastered" } | null;
 };
 
 /** The plan a model replied with, keeping the usable questions; null if there are none. */

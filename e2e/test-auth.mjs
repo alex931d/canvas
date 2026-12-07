@@ -72,7 +72,7 @@ check(
 );
 grantMembership(a.id);
 await page.goto(BASE, { waitUntil: "networkidle0" });
-check("members get the gallery", (await page.$eval("h1", (h) => h.textContent)) === "Drawings");
+check("members get the gallery", !!(await page.$("[data-testid=dashboard]")));
 check("user row created", !!a.id, a.email);
 const hash = sql(`select password_hash from users where id = '${a.id}'`);
 check("password stored as an Argon2id hash", hash.startsWith("$argon2id$v=19$m=19456,t=2,p=1$") && !hash.includes(PASSWORD));

@@ -20,6 +20,8 @@ import { getCurrentSession, type SessionUser } from "@/lib/auth/session";
 import { getMembership, type Membership } from "@/lib/billing/membership";
 import { CENTS_A_DAY, FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
+import { CoverBanner } from "@/components/space/page-header";
+import { coverUrl } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 
 /**
@@ -264,20 +266,22 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
 
       <main className="flex-1">
         <section aria-labelledby="pricing-title" className={OUTER}>
-          <div
-            className="relative mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white px-5 py-10 sm:px-12 sm:py-14 xl:px-16 xl:py-20"
-            style={DOT_GRID}
-          >
+          <div className="relative mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white" style={DOT_GRID}>
+            <CoverBanner src={coverUrl("ocean")} className="h-[120px] sm:h-[170px]" />
+            <div className="px-5 pb-10 sm:px-12 sm:pb-14 xl:px-16 xl:pb-20">
             <SeasonalBoardDecor />
+            <div aria-hidden className="relative z-10 -mt-10 mb-6 grid size-20 place-items-center rounded-2xl bg-white text-[44px] leading-none shadow-float">
+              🎟️
+            </div>
             <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end xl:gap-16">
               <div>
                 <h1
                   id="pricing-title"
-                  className="text-[42px] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance sm:text-[60px]"
+                  className="font-mono text-[34px] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[50px]"
                 >
                   Draw for free. Join for the rest.
                 </h1>
-                <p className="mt-6 max-w-[36rem] text-lg leading-relaxed text-grey-500">
+                <p className="mt-6 max-w-[36rem] border-l-[3px] border-grey-900 pl-4 text-lg leading-relaxed text-grey-500">
                   Every drawing tool is free and needs no account: your drawings save in your browser. The membership
                   keeps them in your account and adds math checks, chemistry, flashcards and drawing together.
                 </p>
@@ -364,6 +368,7 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
                   </Suspense>
                 </div>
               </div>
+            </div>
             </div>
           </div>
         </section>
