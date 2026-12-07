@@ -206,6 +206,26 @@ export const frameElementSchema = z.object({
   order: z.number().finite(),
 });
 
+/**
+ * A flashcard lying on the canvas: a question on the front and the answer on
+ * the back. Double-clicking flips it (for everyone looking, like a card on a
+ * table). Text may hold Markdown and LaTeX between $…$, shown as plain text.
+ */
+export const flashcardElementSchema = z.object({
+  id,
+  type: z.literal("flashcard"),
+  x: coord,
+  y: coord,
+  w: z.number().min(40).max(1e5),
+  h: z.number().min(30).max(1e5),
+  front: z.string().max(1000),
+  back: z.string().max(1000),
+  /** Which side is facing up. */
+  side: z.enum(["front", "back"]),
+  /** The card's colour. */
+  color,
+});
+
 /** How a drawing's frames are presented (drawings.presentation; set in the Slides panel). */
 export const presentationSchema = z.object({
   /** fade: one slide fades into the next; swipe: slides slide in from the side; journey: the camera flies across the canvas. */
@@ -238,6 +258,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   graphElementSchema,
   kanbanElementSchema,
   frameElementSchema,
+  flashcardElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -277,6 +298,7 @@ export type KanbanCard = z.infer<typeof kanbanCardSchema>;
 export type KanbanColumn = z.infer<typeof kanbanColumnSchema>;
 export type KanbanElement = z.infer<typeof kanbanElementSchema>;
 export type FrameElement = z.infer<typeof frameElementSchema>;
+export type FlashcardElement = z.infer<typeof flashcardElementSchema>;
 export type ShapeElement = RectElement | EllipseElement;
 export type DrawingData = z.infer<typeof drawingDataSchema>;
 

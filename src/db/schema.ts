@@ -488,6 +488,58 @@ export const aiChatMessages = pgTable(
   (t) => [index("ai_chat_messages_drawing_user_idx").on(t.drawingId, t.userId, t.createdAt)],
 ).enableRLS();
 
+/**
+ * The AI's summary of a frame's topic, with flashcards (the study panel).
+ * The latest per person and frame is shown when the frame is opened again.
+ */
+export const aiSummaries = pgTable(
+  "ai_summaries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The frame on the canvas it summarises. */
+    frameId: text("frame_id").notNull(),
+    settings: jsonb("settings").$type<unknown>().notNull(),
+    result: jsonb("result").$type<unknown>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_summaries_drawing_user_frame_idx").on(t.drawingId, t.userId, t.frameId, t.createdAt)],
+).enableRLS();
+
+/**
+ * A test the AI gives on a frame's topic. The questions and their answers
+ * stay here; the student is sent one question at a time.
+ */
+export const aiTests = pgTable(
+  "ai_tests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    frameId: text("frame_id").notNull(),
+    title: text("title").notNull(),
+    settings: jsonb("settings").$type<unknown>().notNull(),
+    /** The planned questions, answers included (src/lib/study/ai-study.ts). */
+    questions: jsonb("questions").$type<unknown>().notNull(),
+    /** Where the test is: the current question, results so far, the wrap-up. */
+    progress: jsonb("progress").$type<unknown>().notNull(),
+    /** AI calls made while answering, besides the plan (capped per test). */
+    aiTurns: integer("ai_turns").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("ai_tests_user_created_idx").on(t.userId, t.createdAt)],
+).enableRLS();
+
 export type MemberRole = "editor" | "viewer";
 
 /**

@@ -1,16 +1,30 @@
 "use client";
 
-import { Columns3, Copy, GalleryVerticalEnd, Lock, MessageCircleQuestion, Pencil, Play, Sparkles, Trash2 } from "lucide-react";
+import {
+  BookOpenText,
+  Columns3,
+  Copy,
+  GalleryVerticalEnd,
+  GraduationCap,
+  Lock,
+  MessageCircleQuestion,
+  Pencil,
+  Play,
+  Repeat2,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/kit";
 import type { AssetCache } from "@/lib/canvas/images";
-import type { CanvasElement, KanbanElement } from "@/lib/canvas/schema";
+import type { CanvasElement, FlashcardElement, KanbanElement } from "@/lib/canvas/schema";
 import { MediaControls } from "../media-controls";
 
 /**
  * The bar above (or below) what's selected: Check math and Flashcard for
- * anything, then what fits the one thing selected (present a frame, add a
- * column to a to-do board, edit a text, equation or graph, play a GIF or
- * video), then duplicate and delete. View-only: no changes offered.
+ * anything, then what fits the one thing selected (summarise, test or
+ * present a frame, flip or edit a flashcard, add a column to a to-do board,
+ * edit a text, equation or graph, play a GIF or video), then duplicate and
+ * delete. View-only: no changes offered.
  */
 export function SelectionToolbar({
   position,
@@ -25,6 +39,11 @@ export function SelectionToolbar({
   askLocked = false,
   onPresent,
   onRenameFrame,
+  onSummarise,
+  onTest,
+  studyLocked = false,
+  onFlip,
+  onSaveCard,
   onAddColumn,
   onRenameBoard,
   onEdit,
@@ -46,6 +65,15 @@ export function SelectionToolbar({
   askLocked?: boolean;
   onPresent?: (frameId: string) => void;
   onRenameFrame?: (frameId: string) => void;
+  /** Summarise the frame's topic, in the study panel. */
+  onSummarise?: (frameId: string) => void;
+  /** Be tested by the AI on the frame's topic. */
+  onTest?: (frameId: string) => void;
+  /** Summaries and tests are part of the membership, which this person doesn't have. */
+  studyLocked?: boolean;
+  onFlip?: (card: FlashcardElement) => void;
+  /** Keep a card from the canvas in the study deck. */
+  onSaveCard?: (card: FlashcardElement) => void;
   onAddColumn: (board: KanbanElement) => void;
   onRenameBoard: (board: KanbanElement) => void;
   onEdit: (el: CanvasElement) => void;
@@ -54,7 +82,16 @@ export function SelectionToolbar({
 }) {
   const el = single;
   const editLabel =
-    el?.type === "text" ? "Edit text" : el?.type === "math" ? "Edit equation" : el?.type === "graph" ? "Edit graph" : null;
+    el?.type === "text"
+      ? "Edit text"
+      : el?.type === "math"
+        ? "Edit equation"
+        : el?.type === "graph"
+          ? "Edit graph"
+          : el?.type === "flashcard"
+            ? "Edit card"
+            : null;
+  const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (
     <div
       role="toolbar"
@@ -80,7 +117,7 @@ export function SelectionToolbar({
           {askLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
         </Button>
       ) : null}
-      {onFlashcard ? (
+      {onFlashcard && el?.type !== "frame" && el?.type !== "flashcard" ? (
         <Button size="sm" variant="ghost" onClick={onFlashcard} title="Make a flashcard from this">
           <GalleryVerticalEnd /> Flashcard
         </Button>
@@ -88,6 +125,32 @@ export function SelectionToolbar({
 
       {el?.type === "frame" ? (
         <>
+          {onSummarise ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onSummarise(el.id)}
+              title="Summarise this topic and make flashcards"
+              data-testid="summarise-frame"
+              data-locked={studyLocked || undefined}
+            >
+              <BookOpenText /> Summarise
+              {lockIcon}
+            </Button>
+          ) : null}
+          {onTest ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onTest(el.id)}
+              title="The AI tests you on this topic"
+              data-testid="test-frame"
+              data-locked={studyLocked || undefined}
+            >
+              <GraduationCap /> Test me
+              {lockIcon}
+            </Button>
+          ) : null}
           {onPresent ? (
             <Button size="sm" variant="ghost" onClick={() => onPresent(el.id)} title="Present from this slide">
               <Play /> Present
@@ -96,6 +159,21 @@ export function SelectionToolbar({
           {onRenameFrame && !readOnly ? (
             <Button size="icon-sm" variant="ghost" aria-label="Rename slide" title="Rename slide" onClick={() => onRenameFrame(el.id)}>
               <Pencil />
+            </Button>
+          ) : null}
+        </>
+      ) : null}
+
+      {el?.type === "flashcard" ? (
+        <>
+          {onFlip && !readOnly ? (
+            <Button size="sm" variant="ghost" onClick={() => onFlip(el)} title="Turn the card over (or double-click it)" data-testid="flip-card">
+              <Repeat2 /> Flip
+            </Button>
+          ) : null}
+          {onSaveCard ? (
+            <Button size="sm" variant="ghost" onClick={() => onSaveCard(el)} title="Keep this card in your study deck" data-testid="save-card">
+              <GalleryVerticalEnd /> Save to deck
             </Button>
           ) : null}
         </>

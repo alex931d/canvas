@@ -450,6 +450,8 @@ export function describeElement(el: CanvasElement) {
       return { ...base, type: "todo", title: el.title, columns: el.columns.map((c) => ({ title: c.title, cards: c.cards.map((k) => k.text) })) };
     case "frame":
       return { ...base, type: "slide", title: el.title, order: el.order };
+    case "flashcard":
+      return { ...base, front: el.front, back: el.back, side: el.side };
     case "line":
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":

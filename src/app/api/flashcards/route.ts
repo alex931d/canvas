@@ -1,4 +1,4 @@
-import { count, eq } from "drizzle-orm";
+import { and, count, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { drawings, flashcards } from "@/db/schema";
@@ -13,6 +13,28 @@ import { getRole } from "@/lib/collab/access";
  * came from (its title becomes the deck name). Viewers of a shared drawing
  * can make cards from it too: the cards are theirs.
  */
+
+/**
+ * GET ?drawingId=<id>: your cards made from that drawing, words only (cards
+ * whose question or answer is a picture are left out), newest first: the
+ * study panel offers them to put on the canvas.
+ */
+export async function GET(request: Request) {
+  const { user } = await getCurrentSession();
+  if (!user) return Response.json({ error: "Sign in to see your flashcards." }, { status: 401 });
+  const notMember = await membershipRequiredResponse(user.id, "Flashcards");
+  if (notMember) return notMember;
+  const drawingId = new URL(request.url).searchParams.get("drawingId");
+  if (!z.uuid().safeParse(drawingId).success) return Response.json({ error: "Say which drawing." }, { status: 400 });
+  const rows = await db
+    .select({ id: flashcards.id, front: flashcards.front, back: flashcards.back, imageSide: flashcards.imageSide })
+    .from(flashcards)
+    .where(and(eq(flashcards.userId, user.id), eq(flashcards.drawingId, drawingId!)))
+    .orderBy(desc(flashcards.createdAt))
+    .limit(200);
+  const cards = rows.filter((r) => r.front.trim() && r.back.trim() && !r.imageSide).map(({ id, front, back }) => ({ id, front, back }));
+  return Response.json({ cards });
+}
 
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 const MAX_CARDS = 5000;
