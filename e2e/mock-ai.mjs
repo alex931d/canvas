@@ -63,7 +63,63 @@ let busy = { times: 0, model: null };
 // for recording the feature videos. "{}" goes back to the test answer.
 let chatScript = { reply: null, delay: 1200 };
 
+// POST /__test/study {"delay": 2000}: how long summaries and tests take to answer, for the videos.
+let studyScript = { delay: 700 };
+
+function studyAnswer(system, user) {
+  if (/help students study inside Studiables/.test(system)) {
+    const n = Number(/Make exactly (\d+) flashcards/.exec(system)?.[1] ?? 0);
+    const cards = [
+      { front: "What is the first step to solve $2x + 3 = 11$?", back: "Subtract 3 from both sides: $2x = 8$" },
+      { front: "What does it mean to *isolate* $x$?", back: "Get $x$ on its own on one side of the equals sign" },
+      { front: "How do you undo multiplying by 2?", back: "Divide both sides by 2" },
+      { front: "Solve $2x + 3 = 11$", back: "$x = 4$" },
+      { front: "How do you check a solution?", back: "Put it back in: $2(4) + 3 = 11$ ✓" },
+      { front: "Inverse of adding 3?", back: "Subtracting 3" },
+    ];
+    return {
+      title: "Solving linear equations",
+      summary: /Don't write a summary/.test(system)
+        ? ""
+        : "- **Goal:** get $x$ on its own.\n- **Undo** each operation in reverse order: first the $+3$, then the $\\times 2$.\n- Whatever you do to one side, do to the other: $2x + 3 = 11 \\Rightarrow 2x = 8 \\Rightarrow x = 4$.\n- **Check** by substituting back.",
+      keyTerms: /Don't write a summary/.test(system) ? [] : [{ term: "Inverse operation", meaning: "The operation that undoes another, like subtracting to undo adding." }],
+      cards: Array.from({ length: n }, (_, i) => cards[i % cards.length]),
+    };
+  }
+  if (/giving a student a short test/.test(system)) {
+    const n = Number(/Write exactly (\d+) questions/.exec(system)?.[1] ?? 3);
+    const choice = { kind: "choice", prompt: "If $2x + 3 = 11$, what is $x$?", choices: ["7", "4", "8", "5.5"], answer: "4", explain: "Subtract 3 to get $2x = 8$, then divide by 2.", hint: "Undo the $+3$ first." };
+    const open = { kind: "open", prompt: "Why do you subtract 3 first when solving $2x + 3 = 11$?", answer: "To undo the +3 and get 2x on its own.", explain: "You undo operations in reverse order.", hint: "Which operation was done to $x$ last?" };
+    const kind = /Every question is multiple choice/.test(system) ? "choice" : /no multiple choice/.test(system) ? "open" : "mixed";
+    return {
+      title: "Linear equations check",
+      intro: "Let's see how well you know linear equations. Take your time!",
+      questions: Array.from({ length: n }, (_, i) => (kind === "choice" ? choice : kind === "open" ? open : i % 2 === 0 ? choice : open)),
+    };
+  }
+  if (/marking one answer in a short test/.test(system)) {
+    const answer = /The student's answer: ([\s\S]*)$/.exec(user)?.[1]?.toLowerCase() ?? "";
+    const isFollowUp = /This was their answer to your follow-up/.test(system);
+    if (/undo|alone|on its own/.test(answer)) return { verdict: "correct", feedback: "Yes! You undo the $+3$ so $2x$ is left on its own.", followUp: null };
+    if (/half/.test(answer) && !isFollowUp) return { verdict: "partly", feedback: "Close. You've got part of it.", followUp: "What does subtracting 3 do to the left side?" };
+    return { verdict: "wrong", feedback: "Not quite. Think about which operation was done to $x$ last.", followUp: null };
+  }
+  if (/just finished a short test/.test(system)) {
+    return { message: "Nice work! You know how to **undo** operations. Look again at why the order matters.", review: ["Inverse operations", "Checking a solution"] };
+  }
+  return null;
+}
+
 createServer((req, res) => {
+  if (req.method === "POST" && req.url === "/__test/study") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      studyScript = { delay: 700, ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+    return;
+  }
   if (req.method === "POST" && req.url === "/__test/chat") {
     let raw = "";
     req.on("data", (c) => (raw += c));
@@ -146,6 +202,26 @@ createServer((req, res) => {
       }
     } catch {
       /* not the chat */
+    }
+    // Summaries, tests and their marking (src/lib/ai/study.ts), told apart by their system prompts.
+    try {
+      const json = JSON.parse(body);
+      const system = String(json.messages?.[0]?.content ?? "");
+      const last = json.messages[json.messages.length - 1];
+      const parts = Array.isArray(last.content) ? last.content : [{ type: "text", text: last.content }];
+      const user = parts.find((p) => p.type === "text")?.text ?? "";
+      const picture = parts.some((p) => p.type === "image_url");
+      const study = studyAnswer(system, user);
+      if (study) {
+        writeFileSync("/tmp/mock-ai-study.json", JSON.stringify({ system: system.slice(0, 4000), user, picture }));
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: JSON.stringify(study) } }] }));
+        }, studyScript.delay);
+        return;
+      }
+    } catch {
+      /* not a study request */
     }
     let answer = verdict;
     try {

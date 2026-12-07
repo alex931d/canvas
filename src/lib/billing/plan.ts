@@ -34,6 +34,7 @@ export type Plan = "free" | "member";
 export type MemberFeature =
   | "math-check"
   | "ai-chat"
+  | "study-ai"
   | "math-tools"
   | "worksheets"
   | "chemistry"
@@ -54,6 +55,10 @@ export const MEMBER_FEATURES: Record<MemberFeature, { title: string; text: strin
   "ai-chat": {
     title: "The AI chat is part of the membership",
     text: "Loop around your work and ask about it: the AI explains, checks your steps or gives you a hint, and keeps the conversation with the drawing.",
+  },
+  "study-ai": {
+    title: "AI summaries and tests are part of the membership",
+    text: "Frame a topic and the AI summarises it the way you like and makes flashcards to put on the canvas. Then it tests you, one question at a time, and tells you what to look at again.",
   },
   "math-tools": {
     title: "The geometry, trig and proof tools are part of the membership",
@@ -101,7 +106,7 @@ export const FREE_INCLUDES = [
 /** What the membership adds on top of the free plan. */
 export const MEMBERSHIP_INCLUDES = [
   "Drawings kept in your account, on every device",
-  `Step-by-step math checks, proof checks, AI worksheets and an AI chat beside every drawing: ${DEFAULT_AI_MONTHLY_CALLS} AI uses a month`,
+  `Step-by-step math checks, proof checks, AI worksheets, summaries, tests and an AI chat beside every drawing: ${DEFAULT_AI_MONTHLY_CALLS} AI uses a month`,
   "Geometry, trig and proof tools, and worksheets with answer keys",
   "Chemistry tools and flashcards",
   "Drawing live with others, and team workspaces",

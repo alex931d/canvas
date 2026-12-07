@@ -3,6 +3,7 @@ import rough from "roughjs";
 import type { Options as RoughOptions } from "roughjs/bin/core";
 import { drawMathLayout, mathEntry, texSource } from "@/lib/math/layout";
 import { contentBounds, elementBounds, measureText, normalizeRect, padRect, rectsIntersect, type Point, type Rect } from "./geometry";
+import { drawFlashcard } from "./flashcard-render";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
 import {
@@ -55,6 +56,8 @@ export type RenderEnv = {
   frameLabel?: ((el: FrameElement) => string) | null;
   /** A frame being pointed at or selected: its outline is drawn stronger. */
   activeFrameIds?: ReadonlySet<string> | null;
+  /** How far a flashcard is through flipping (0–1), or null when it isn't flipping. */
+  flashcardFlip?: ((id: string) => number | null) | null;
 };
 
 /**
@@ -301,6 +304,9 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
       break;
     case "kanban":
       drawKanban(ctx, el, env.draggingCardId ?? null, env.kanbanFx ?? null);
+      break;
+    case "flashcard":
+      drawFlashcard(ctx, el, env.flashcardFlip?.(el.id) ?? null);
       break;
     case "frame":
       if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
