@@ -15,6 +15,8 @@ export default function PeriodicTablePage() {
     <ReferenceShell
       trail={[{ href: "/tools", label: "Tools" }]}
       title="Periodic table"
+      cover="night"
+      icon="🔬"
       intro="All 118 elements with their atomic masses. Select an element for its molar mass, group, period and category."
     >
       <PeriodicTableGrid />

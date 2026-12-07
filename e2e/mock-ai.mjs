@@ -104,6 +104,23 @@ function studyAnswer(system, user) {
     if (/half/.test(answer) && !isFollowUp) return { verdict: "partly", feedback: "Close. You've got part of it.", followUp: "What does subtracting 3 do to the left side?" };
     return { verdict: "wrong", feedback: "Not quite. Think about which operation was done to $x$ last.", followUp: null };
   }
+  if (/A student set a learning goal/.test(system)) {
+    const fromHomework = /photo of their homework/.test(system);
+    const fromCards = /flashcard deck/.test(system);
+    return {
+      title: fromHomework ? "Solving linear equations" : fromCards ? "Know my algebra cards" : "Learn pre-calculus",
+      steps: [
+        { title: "Functions and notation", detail: "What $f(x)$ means, domain and range." },
+        { title: "Transformations of graphs", detail: "Shifts and stretches: $f(x) + a$, $f(x - a)$, $af(x)$." },
+        { title: "Polynomials", detail: "Factor and find the roots of polynomials." },
+        { title: "Exponentials and logarithms", detail: "Laws of logs and solving $a^x = b$." },
+      ],
+      note: "Start with **functions**: everything else builds on them.",
+    };
+  }
+  if (/checking in on a student's learning goal/.test(system)) {
+    return { note: "You've mastered **functions** — nice! Work on *transformations* next: take a short test on it today.", next: 2 };
+  }
   if (/just finished a short test/.test(system)) {
     return { message: "Nice work! You know how to **undo** operations. Look again at why the order matters.", review: ["Inverse operations", "Checking a solution"] };
   }

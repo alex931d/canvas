@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "@fontsource-variable/public-sans/wght.css";
 import "@fontsource/caveat/500.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 import { SIDEBAR_KEY } from "@/components/app-sidebar-key";
 import { TipProvider, Toaster } from "@/components/kit";
 import { MotionProvider } from "@/components/motion/provider";
+import { THEME_SCRIPT } from "@/lib/theme-script";
 
 export const metadata: Metadata = {
   title: { default: "Studiables", template: "%s · Studiables" },
@@ -23,6 +27,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             __html: `try{if(localStorage.getItem("${SIDEBAR_KEY}")==="1")document.documentElement.dataset.sidebar="collapsed"}catch(e){}`,
           }}
         />
+        {/* Light or dark (src/lib/theme.ts), also before anything is drawn. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="flex min-h-full flex-col">
         <MotionProvider>

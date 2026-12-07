@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
-import { drawings, workspaceMembers } from "@/db/schema";
+import { courses, drawings, workspaceMembers } from "@/db/schema";
 import { getCurrentSession, requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { emptyDrawing, presentationSchema, titleSchema } from "@/lib/canvas/schema";
@@ -60,9 +60,16 @@ export async function createDrawing(form?: FormData) {
     if (!member || !canEditInWorkspace(member.role)) redirect(parsed.success ? `/workspaces/${parsed.data}` : "/workspaces");
     workspaceId = parsed.data!;
   }
+  // Filed under one of your courses, when made from a course on the dashboard.
+  let courseId: string | null = null;
+  const course = form?.get("course");
+  if (!workspaceId && typeof course === "string" && idSchema.safeParse(course).success) {
+    const [c] = await db.select({ id: courses.id }).from(courses).where(and(eq(courses.id, course), eq(courses.userId, user.id)));
+    courseId = c?.id ?? null;
+  }
   const [row] = await db
     .insert(drawings)
-    .values({ title: "Untitled", data: emptyDrawing(), userId: user.id, workspaceId })
+    .values({ title: "Untitled", data: emptyDrawing(), userId: user.id, workspaceId, courseId })
     .returning({ id: drawings.id });
 
   redirect(`/drawings/${row.id}`);

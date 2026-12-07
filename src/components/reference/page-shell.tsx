@@ -9,6 +9,8 @@ import {
   SiteFooter,
   SiteHeader,
 } from "@/components/landing/site-chrome";
+import { CoverBanner } from "@/components/space/page-header";
+import { coverUrl, type CoverName } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 
 /**
@@ -22,11 +24,16 @@ export function ReferenceShell({
   title,
   intro,
   children,
+  cover = "forest",
+  icon = "📘",
 }: {
   trail?: { href: string; label: string }[];
   title: string;
   intro: React.ReactNode;
   children: React.ReactNode;
+  /** The pixel-art cover across the top of the page, and the emoji under it. */
+  cover?: CoverName;
+  icon?: string;
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
@@ -38,8 +45,15 @@ export function ReferenceShell({
         }
       />
       <main className={cn(OUTER, "flex-1")}>
-        <div className="mx-auto max-w-[1392px] rounded-xl bg-white py-10 sm:py-14 xl:py-16">
+        <div className="mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white pb-10 sm:pb-14 xl:pb-16">
+          <CoverBanner src={coverUrl(cover)} className="h-[120px] sm:h-[160px] lg:h-[180px]" />
           <div className={cn(INNER, "max-w-[960px]")}>
+            <div
+              aria-hidden
+              className="relative z-10 -mt-10 mb-6 grid size-20 place-items-center rounded-2xl bg-white text-[44px] leading-none shadow-float"
+            >
+              {icon}
+            </div>
             {trail && trail.length > 0 ? (
               <nav
                 aria-label="Breadcrumb"
@@ -63,10 +77,10 @@ export function ReferenceShell({
                 </ol>
               </nav>
             ) : null}
-            <h1 className="text-[36px] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance sm:text-[52px]">
+            <h1 className="font-mono text-[32px] leading-[1.1] font-semibold tracking-tight text-balance sm:text-[44px]">
               {title}
             </h1>
-            <div className="mt-4 max-w-[62ch] text-lg leading-relaxed text-pretty text-grey-900/80">
+            <div className="mt-5 max-w-[62ch] border-l-[3px] border-grey-900 pl-4 text-lg leading-relaxed text-pretty text-grey-900/80">
               {intro}
             </div>
             <div className="mt-10">{children}</div>
@@ -95,7 +109,7 @@ export function RefSection({
     <section aria-labelledby={`${id}-title`} className="mt-14 first:mt-0">
       <h2
         id={`${id}-title`}
-        className="text-2xl leading-snug font-bold tracking-[-0.02em] sm:text-[28px]"
+        className="font-mono text-xl leading-snug font-semibold tracking-tight sm:text-2xl"
       >
         {title}
       </h2>

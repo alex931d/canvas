@@ -107,6 +107,7 @@ export const FREE_INCLUDES = [
 export const MEMBERSHIP_INCLUDES = [
   "Drawings kept in your account, on every device",
   `Step-by-step math checks, proof checks, AI worksheets, summaries, tests and an AI chat beside every drawing: ${DEFAULT_AI_MONTHLY_CALLS} AI uses a month`,
+  "A study space with courses, goals planned by an AI tutor, and timed tests",
   "Geometry, trig and proof tools, and worksheets with answer keys",
   "Chemistry tools and flashcards",
   "Drawing live with others, and team workspaces",

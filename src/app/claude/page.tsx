@@ -71,6 +71,8 @@ export default function ClaudeSetupPage() {
   return (
     <ReferenceShell
       title="Use Claude with Studiables"
+      cover="night"
+      icon="🤖"
       intro="Connect Claude to your Studiables account and ask it to explain something: it puts typeset equations, chemistry, graphs, notes and diagrams straight onto your drawing. If the drawing is open, you watch them appear."
     >
       <RefSection id="need" title="What you need">

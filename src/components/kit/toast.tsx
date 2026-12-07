@@ -99,7 +99,7 @@ function ToastCard({ item }: { item: Item }) {
       onPointerLeave={() => (held.current = false)}
       onFocus={() => (held.current = true)}
       onBlur={() => (held.current = false)}
-      className="kit-toast pointer-events-auto flex w-full items-start gap-3 rounded-xl bg-grey-900 py-3 pr-2 pl-4 text-sm text-white shadow-float"
+      className="ink-island kit-toast pointer-events-auto flex w-full items-start gap-3 rounded-xl bg-grey-900 py-3 pr-2 pl-4 text-sm text-white shadow-float"
     >
       {ICONS[item.kind] ? <span className="mt-px">{ICONS[item.kind]}</span> : null}
       <div className="min-w-0 flex-1 py-px leading-snug">

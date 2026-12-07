@@ -74,7 +74,7 @@ async function openMenuItem(p, trigger, item) {
 // ------------------------------------------------------------ making one
 const { page: a, user: maya } = await person("Maya Chen");
 check("the sidebar links to Workspaces", (await a.$("aside a[href='/workspaces']")) !== null);
-check("the gallery introduces them", /Team workspaces/.test(await text(a)));
+check("the gallery introduces them", /team workspaces/i.test(await text(a)));
 await a.goto(`${BASE}/workspaces`, { waitUntil: "networkidle0" });
 check("/workspaces starts empty", /No workspaces yet/.test(await text(a)));
 await clickButton(a, "Create workspace");
@@ -223,8 +223,8 @@ const d2 = a.url().split("/drawings/")[1];
 await synced(a);
 await a.goto(`${BASE}/`, { waitUntil: "networkidle0" });
 check("a new drawing from the gallery is your own", sql(`select coalesce(workspace_id::text, 'none') from drawings where id='${d2}'`) === "none");
-check("drawings in a workspace say so", (await text(a, "section[aria-label='All drawings']")).includes("Biology 101"));
-const untitledMenu = await a.$$("section[aria-label='All drawings'] button[aria-label^='More actions']");
+check("drawings in a workspace say so", (await text(a, "[data-testid=notes]")).includes("Biology 101"));
+const untitledMenu = await a.$$("[data-testid=notes] button[aria-label^='More actions']");
 // The newest first: d2.
 await untitledMenu[0].click();
 const [moveItem] = await a.$$(`xpath/.//div[@role='menuitem'][contains(normalize-space(), "Move to Biology 101")]`);

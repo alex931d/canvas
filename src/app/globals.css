@@ -53,6 +53,79 @@
   --warning: #be6c49; /* orange */
 }
 
+/*
+ * Dark: the neutrals turn over. Pages and cards go near-black, ink goes
+ * near-white, so the kit's "white card, grey-900 ink" reads the same way
+ * round. Places drawn as dark islands in light mode (the menu, tooltips)
+ * mark themselves .ink-island and keep their own dark look.
+ */
+.dark {
+  color-scheme: dark;
+  --dot: #3a3936;
+  --skeleton-shine: #353533;
+  --background: #191919;
+  --foreground: #ebeae7;
+  --card: #202020;
+  --card-foreground: #ebeae7;
+  --popover: #262626;
+  --popover-foreground: #ebeae7;
+  --primary: #ebeae7;
+  --primary-foreground: #191919;
+  --secondary: #262626;
+  --secondary-foreground: #ebeae7;
+  --muted: #2a2a2a;
+  --muted-foreground: #9b9a97;
+  --accent: #2a2a2a;
+  --accent-foreground: #ebeae7;
+  --border: #2e2e2e;
+  --input: #4a4945;
+  --ring: #4fb3ad;
+
+  --color-white: #202020;
+  --color-black: #ffffff;
+  --color-beige-100: #191919;
+  --color-beige-500: #6f6a66;
+  --color-grey-900: #ebeae7;
+  --color-grey-500: #9b9a97;
+  --color-grey-300: #55544f;
+  --color-grey-100: #2c2c2b;
+  --color-green: #4fb3ad;
+  --color-red: #e0705f;
+  --color-gold: #d8c27a;
+  --color-purple: #a593d6;
+  --color-blue: #6aa6d4;
+  --color-orange: #d98e6c;
+
+  --color-pastel-lavender: #2b2738;
+  --color-pastel-pink: #352630;
+  --color-pastel-rose: #38292a;
+  --color-pastel-peach: #382d24;
+  --color-pastel-butter: #34301f;
+  --color-pastel-sky: #222f38;
+  --color-pastel-mint: #1f312b;
+
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+}
+/* Dark islands keep the light theme's dark look, a shade deeper in dark mode. */
+.ink-island {
+  --island: #201f24;
+}
+.dark .ink-island {
+  --island: #121212;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-grey-900: #121212;
+  --color-grey-500: #8d8c89;
+  --color-grey-300: #b3b3b3;
+  --color-grey-100: #2a2a2a;
+  --color-beige-100: #f8f4f0;
+}
+/* Switching theme changes colours at once, not over each element's transition. */
+.theme-switching,
+.theme-switching * {
+  transition: none !important;
+}
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -99,7 +172,17 @@
   --color-blue: #3f82b2;
   --color-orange: #be6c49;
 
+  /* Soft blocks of colour for the study space (src/components/space). */
+  --color-pastel-lavender: #ebe6f5;
+  --color-pastel-pink: #f5e3ee;
+  --color-pastel-rose: #f9e4e3;
+  --color-pastel-peach: #f9eadd;
+  --color-pastel-butter: #fbf2d9;
+  --color-pastel-sky: #dfeaf2;
+  --color-pastel-mint: #ddefe6;
+
   --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --font-hand: "Caveat", "Comic Sans MS", cursive;
 
   /* Panels floating over the canvas. */
@@ -113,6 +196,9 @@
 
   html {
     color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
@@ -869,6 +955,11 @@
 }
 .kit-shimmer {
   background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.55) 50%, transparent 100%);
+}
+.dark .kit-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.06) 50%, transparent 100%);
+}
+.kit-shimmer {
   background-size: 200% 100%;
   background-repeat: no-repeat;
   animation: kit-shimmer 1.6s ease-in-out infinite;
@@ -1110,7 +1201,7 @@
   }
 }
 .ai-skeleton {
-  background: linear-gradient(90deg, var(--color-beige-100) 25%, #efe6dc 50%, var(--color-beige-100) 75%);
+  background: linear-gradient(90deg, var(--color-grey-100) 25%, var(--skeleton-shine, #efe6dc) 50%, var(--color-grey-100) 75%);
   background-size: 200% 100%;
   animation: ai-shimmer 1.3s linear infinite;
 }
@@ -1144,6 +1235,9 @@
   50% {
     opacity: 0.45;
   }
+}
+.test-hurry {
+  animation: test-breathe 1s ease-in-out infinite;
 }
 .test-streak {
   animation: test-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
@@ -1218,5 +1312,38 @@
   }
   .ai-scan {
     background: color-mix(in oklab, var(--color-green) 12%, transparent);
+  }
+}
+
+/* ------------------------------------------------------------- study space
+ * Pixel-art covers stay crisp when scaled up.
+ */
+.pixelated {
+  image-rendering: pixelated;
+}
+
+/* Goals: progress bars fill in, steps come in one after another, the
+   planning placeholder's rows appear as the tutor "writes" them. */
+.goal-fill {
+  animation: goal-fill 0.9s cubic-bezier(0.3, 0.7, 0.3, 1) both;
+  transform-origin: left;
+}
+@keyframes goal-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.goal-step {
+  animation: ai-rise 0.35s ease-out both;
+}
+.goal-plan-step {
+  animation: ai-rise 0.4s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .goal-fill,
+  .goal-step,
+  .goal-plan-step,
+  .test-hurry {
+    animation: none;
   }
 }

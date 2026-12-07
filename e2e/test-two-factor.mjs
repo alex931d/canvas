@@ -135,8 +135,8 @@ await a.waitForSelector("[data-testid=totp-qr] svg");
 const manualKey = await a.$eval("[data-testid=totp-key]", (n) => n.textContent.trim());
 check("setup shows a QR code and a key to type in", /^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/.test(manualKey), manualKey.slice(0, 9) + "…");
 check(
-  "the QR code is an otpauth link for canvas",
-  /^otpauth:\/\/totp\/canvas:/.test(await a.$eval("a[href^='otpauth:']", (l) => l.getAttribute("href"))),
+  "the QR code is an otpauth link for Studiables",
+  /^otpauth:\/\/totp\/Studiables:/.test(await a.$eval("a[href^='otpauth:']", (l) => l.getAttribute("href"))),
 );
 check(
   "a setup isn't asked for at login until it's confirmed",
@@ -337,7 +337,7 @@ check(
 );
 check("it's in the account's history", /turned off their two-factor sign-in/.test(await text(staff)));
 const staffEmail = await waitForEmail(rita.email, /Two-factor sign-in is off/).catch(() => null);
-check("and they're emailed about it", !!staffEmail && /canvas team/.test(staffEmail.text));
+check("and they're emailed about it", !!staffEmail && /Studiables team/.test(staffEmail.text));
 
 check("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
