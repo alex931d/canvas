@@ -36,7 +36,6 @@ export function SidebarSeason({ theme, motion }: { theme: Theme; motion: boolean
           </span>
         ) : null}
       </span>
-      {moving && theme === "christmas" ? <Particles kind="snow" density={1.4} max={45} className="h-full w-full opacity-80" /> : null}
       {moving && theme === "easter" ? <Particles kind="petals" density={0.4} max={14} className="h-full w-full" /> : null}
       {moving && theme === "halloween" ? <Bats count={2} className="[&_svg_path]:fill-grey-300/80" /> : null}
     </div>

@@ -40,7 +40,8 @@ export function Bats({ count = 3, className }: { count?: number; className?: str
 }
 
 /**
- * The page-wide part: falling snow, flying bats or drifting petals over the
+ * The page-wide part (no snow at Christmas: the lights and scenery are
+ * enough): flying bats or drifting petals over the
  * whole page (never in the way of a click), and a button to hide or bring
  * back the decorations in this browser.
  */
@@ -53,7 +54,6 @@ export function SeasonalEffects() {
     <>
       {!hidden && !reduced ? (
         <div aria-hidden data-season-effects={theme} className="pointer-events-none fixed inset-0 z-30">
-          {theme === "christmas" ? <Particles kind="snow" density={1} className="h-full w-full" /> : null}
           {theme === "easter" ? <Particles kind="petals" density={0.35} max={60} className="h-full w-full" /> : null}
           {theme === "halloween" ? <Bats /> : null}
         </div>

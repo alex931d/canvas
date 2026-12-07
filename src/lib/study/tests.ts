@@ -84,6 +84,7 @@ export function stateOf(row: TestRow, questions = questionsOf(row), p = progress
     timeLimit: row.timeLimit ?? null,
     startedAt: row.createdAt.toISOString(),
     deadline: deadline?.toISOString() ?? null,
+    secondsLeft: deadline && !done ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / 1000)) : null,
     seconds: row.finishedAt ? Math.round((row.finishedAt.getTime() - row.createdAt.getTime()) / 1000) : null,
     timedOut: !!p.timedOut,
     goalStep,
