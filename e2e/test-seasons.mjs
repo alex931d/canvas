@@ -119,7 +119,7 @@ try {
       ? d.decor.length === 2 && d.decor.every((t) => t === want) && d.effects === want && !!d.toggle
       : d.decor.length === 0 && d.effects === null && d.toggle === null;
     check(`automatic on ${date.slice(0, 10)}: ${want ?? "no theme"}`, ok, JSON.stringify(d));
-    if (want === "christmas") check("Christmas snows on the landing page", d.snow > 20, `${d.snow} flakes`);
+    if (want === "christmas") check("Christmas has no snow on the landing page", d.snow === 0, `${d.snow} flakes`);
     if (want === "halloween") check("Halloween has bats flying", d.bats === 3);
     if (want === "easter") check("Easter has spring petals", d.petals > 5, `${d.petals} petals`);
     check(`the landing page's scenery: ${want ? SCENES[want] : "none"}`, d.scene === want, String(d.scene));
@@ -266,7 +266,7 @@ try {
   const forced = await decor(july);
   check(
     "a chosen theme shows whatever the date, on the prerendered landing page",
-    forced.effects === "christmas" && forced.decor.length === 2 && forced.snow > 0,
+    forced.effects === "christmas" && forced.decor.length === 2 && forced.snow === 0,
     JSON.stringify(forced),
   );
   const candyCanes = await july.$$eval("[data-season-decor] svg", (svgs) => svgs.length);
@@ -313,8 +313,8 @@ try {
     };
   });
   check(
-    "the menu gets snow, candy canes, a string of lights and a candy-striped tab",
-    menu.season === "christmas" && menu.art >= 1 && menu.snow > 0 && menu.lights >= 6 && /repeating-linear-gradient/.test(menu.edge),
+    "the menu gets candy canes, a string of lights and a candy-striped tab, and no snow",
+    menu.season === "christmas" && menu.art >= 1 && menu.snow === 0 && menu.lights >= 6 && /repeating-linear-gradient/.test(menu.edge),
     JSON.stringify({ ...menu, edge: menu.edge.slice(0, 40) }),
   );
 

@@ -162,10 +162,15 @@ await page.$eval("[data-testid=test-setup] input[type=range]", (input) => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 });
 await page.$$eval("[data-testid=test-setup] [role=radio]", (rs) => rs.find((r) => r.textContent.trim() === "Multiple choice").click());
+// This device's clock is two minutes behind the server's: the countdown must still start at 5:00.
+await page.evaluate(() => {
+  const real = Date.now.bind(Date);
+  Date.now = () => real() - 120_000;
+});
 await page.click("[data-testid=test-start]");
 await page.waitForSelector("[data-testid=test-question]", { timeout: 15_000 });
 check("a test on a step needs no picture: it's planned from the step", !lastStudy().picture && /This step: Functions and notation/.test(lastStudy().user) && /timed test: 5 minutes/.test(lastStudy().system));
-check("a timed test shows its countdown", /^\s*[45]:\d\d/.test(await text(page, "[data-testid=test-timer]")), await text(page, "[data-testid=test-timer]"));
+check("a timed test counts down from its limit, even when the device's clock is off", /^\s*(5:00|4:[45]\d)/.test(await text(page, "[data-testid=test-timer]")), await text(page, "[data-testid=test-timer]"));
 for (let i = 0; i < 3; i++) {
   await page.waitForSelector("[data-testid=test-choice]:not([disabled])", { timeout: 10_000 });
   await page.keyboard.press("2");
