@@ -10,6 +10,7 @@ import { can, type Role } from "@/lib/auth/roles";
 import { THEME_INFO } from "@/lib/seasons";
 import { clearLocalDataOnSignOut } from "@/lib/local-store/sign-out";
 import { useBrowserAvatar } from "@/lib/profile/browser-profile";
+import { ThemeMenuItems } from "@/components/theme-picker";
 import { cn } from "@/lib/utils";
 
 export type MenuUser = { id: string; name: string; email: string; role?: Role; avatarUrl?: string | null };
@@ -49,6 +50,9 @@ function AccountMenuContent({
         <span className="block truncate font-bold">{user.name}</span>
         <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
       </MenuLabel>
+      <MenuSeparator />
+      <MenuLabel className="pb-0 text-xs text-muted-foreground">Theme</MenuLabel>
+      <ThemeMenuItems />
       <MenuSeparator />
       {season.theme ? (
         <MenuItem onSelect={() => setDecorationsHidden(!season.hidden)}>

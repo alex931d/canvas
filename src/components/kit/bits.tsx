@@ -49,7 +49,7 @@ export function Kbd({
 /** A beige placeholder, a shade darker than the page so it shows on beige and on white, that shimmers while something loads (still, with reduced motion). */
 export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-ui="skeleton" aria-hidden className={cn("kit-shimmer rounded-lg bg-[#ebe4dc]", className)} {...props} />
+    <div data-ui="skeleton" aria-hidden className={cn("kit-shimmer rounded-lg bg-[#ebe4dc] dark:bg-grey-100", className)} {...props} />
   );
 }
 

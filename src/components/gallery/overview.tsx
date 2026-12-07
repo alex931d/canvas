@@ -205,7 +205,7 @@ export async function Overview() {
  * (src/lib/billing/lapsed.ts): this says when, and lists the drawings so
  * they can move them into this browser first.
  */
-async function FreeOverview({ ended }: { ended: boolean }) {
+export async function FreeOverview({ ended }: { ended: boolean }) {
   const user = await requireUser();
   const held = await heldBy(user.id);
   const deleteOn = held.drawings || held.flashcards || held.picture ? await deletionDate(user.id) : null;

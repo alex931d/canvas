@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, GalleryVerticalEnd, LayoutGrid, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -16,6 +16,7 @@ import {
 } from "@/components/admin/user-editor";
 import { UserSheet } from "@/components/admin/user-sheet";
 import { AppSidebar, SidebarLink } from "@/components/app-sidebar";
+import { MainNavLinks } from "@/components/main-nav";
 import { LocalDate, LocalTime } from "@/components/local-time";
 import { Avatar, Badge, SidePanelTitle, Skeleton } from "@/components/kit";
 import { HeaderUserMenu, SidebarUserMenu } from "@/components/user-menu";
@@ -89,9 +90,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
       <AppSidebar footer={<SidebarUserMenu user={actor} />}>
-        <SidebarLink href="/" icon={<LayoutGrid />} label="Drawings" />
-        <SidebarLink href="/workspaces" icon={<UsersRound />} label="Workspaces" />
-        <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" />
+        <MainNavLinks active={null} />
         <SidebarLink href="/admin" icon={<ShieldCheck />} label="Admin" active />
       </AppSidebar>
 

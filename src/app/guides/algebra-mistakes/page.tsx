@@ -87,6 +87,8 @@ export default function AlgebraMistakesPage() {
     <ReferenceShell
       trail={[{ href: "/tools", label: "Tools and guides" }]}
       title="10 common algebra mistakes"
+      cover="dusk"
+      icon="✍️"
       intro="Most lost marks in algebra come from the same handful of slips. Here's what each looks like, the correct step, and a quick reason so it sticks."
     >
       <MistakeList items={MISTAKES} />

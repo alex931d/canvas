@@ -3,6 +3,8 @@
 import {
   ArrowUp,
   Check,
+  Clock,
+  Flag,
   GraduationCap,
   Lightbulb,
   LayoutGrid,
@@ -13,9 +15,11 @@ import {
 } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, ConfirmDialog, Slider, ToggleGroup, ToggleGroupItem } from "@/components/kit";
+import Link from "next/link";
+import { Button, ConfirmDialog, Select, Slider, ToggleGroup, ToggleGroupItem } from "@/components/kit";
 import {
   DEFAULT_TEST_SETTINGS,
+  TEST_MINUTES,
   testSettingsSchema,
   type StudyCardText,
   type TestFeedback,
@@ -34,7 +38,36 @@ import { ChatMarkdown } from "./chat-markdown";
  * the student's own words; a hint when they're stuck; a follow-up when an
  * answer is half right; the score and what to look at again at the end
  * (src/app/api/drawings/[id]/tests and src/app/api/tests/[id]).
+ *
+ * A test is on a frame of a drawing (from the canvas, and it may count
+ * towards a goal step) or on a goal's step itself (from the goal tracker).
+ * It can have a time limit: a countdown in the bar, and when it reaches 0
+ * the questions left count as skipped.
  */
+
+export type TestSource =
+  | {
+      kind: "frame";
+      drawingId: string;
+      frameId: string;
+      frameTitle: string;
+      /** A picture of the frame and the words in it, taken when the test starts. */
+      capture: () => { dataUrl: string; text: string } | null;
+      /** The topic's flashcards from its summary, to test on too. */
+      cards: StudyCardText[];
+    }
+  | { kind: "step"; stepId: string; stepTitle: string; goalId: string };
+
+type GoalOption = { id: string; title: string; steps: { id: string; title: string; status: string }[] };
+
+/** "4:05", or "1:02:03". */
+function clock(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
 
 type Line =
   | { id: number; who: "ai"; kind: "intro" | "question" | "feedback" | "hint" | "streak"; text: string; question?: TestQuestion; feedback?: TestFeedback }
@@ -176,24 +209,14 @@ function ScoreRing({ score, total, reduce }: { score: number; total: number; red
 export function TestModal({
   open,
   onOpenChange,
-  drawingId,
-  frameId,
-  frameTitle,
-  capture,
-  cards,
+  source,
   canAddToCanvas,
   onPlaceCards,
   onResponse,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  drawingId: string;
-  frameId: string | null;
-  frameTitle: string;
-  /** A picture of the frame and the words in it, taken when the test starts. */
-  capture: () => { dataUrl: string; text: string } | null;
-  /** The topic's flashcards from its summary, to test on too. */
-  cards: StudyCardText[];
+  source: TestSource;
   canAddToCanvas: boolean;
   onPlaceCards: (cards: StudyCardText[]) => void;
   onResponse: (res: Response) => void;
@@ -214,10 +237,41 @@ export function TestModal({
   const [confirmClose, setConfirmClose] = useState(false);
   /** What was missed, with the right answers, for flashcards at the end. */
   const [missed, setMissed] = useState<StudyCardText[]>([]);
+  /** Goals a frame test can count towards, and the step picked. */
+  const [goalOptions, setGoalOptions] = useState<GoalOption[] | null>(null);
+  const [countsTowards, setCountsTowards] = useState("");
+  /** Seconds left on a timed test (ticks while it runs). */
+  const [now, setNow] = useState(() => Date.now());
+  const timeUpSent = useRef(false);
+  const cards = source.kind === "frame" ? source.cards : [];
+  const topicTitle = source.kind === "frame" ? source.frameTitle : source.stepTitle;
   const nextId = useRef(1);
   const streak = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Goals a frame test could count towards.
+  useEffect(() => {
+    if (!open || source.kind !== "frame") return;
+    let alive = true;
+    void fetch("/api/goals")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => alive && setGoalOptions((j?.goals as GoalOption[]) ?? []))
+      .catch(() => alive && setGoalOptions([]));
+    return () => {
+      alive = false;
+    };
+  }, [open, source.kind]);
+
+  // A timed test's clock.
+  const deadline = state?.deadline ? Date.parse(state.deadline) : null;
+  const running = phase === "testing" && !!deadline && !state?.done;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [running]);
+  const secondsLeft = deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
 
   // Keep the newest line in view.
   useLayoutEffect(() => {
@@ -244,9 +298,8 @@ export function TestModal({
   };
 
   const start = async () => {
-    if (!frameId) return;
-    const shot = capture();
-    if (!shot) {
+    const shot = source.kind === "frame" ? source.capture() : null;
+    if (source.kind === "frame" && !shot) {
       setError({ text: "That frame isn't on the canvas any more.", retry: () => onOpenChange(false) });
       return;
     }
@@ -255,25 +308,47 @@ export function TestModal({
     } catch {
       /* fine */
     }
-    setPicture(shot.dataUrl);
+    setPicture(shot?.dataUrl ?? null);
     setPhase("starting");
     setError(null);
+    timeUpSent.current = false;
     try {
-      const res = await fetch(`/api/drawings/${drawingId}/tests`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ frameId, image: shot.dataUrl, text: shot.text, settings, cards: cards.slice(0, 30) }),
-      });
+      const res =
+        source.kind === "frame"
+          ? await fetch(`/api/drawings/${source.drawingId}/tests`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                frameId: source.frameId,
+                image: shot!.dataUrl,
+                text: shot!.text,
+                settings,
+                cards: cards.slice(0, 30),
+                ...(countsTowards ? { goalStepId: countsTowards } : {}),
+              }),
+            })
+          : await fetch("/api/tests", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ goalStepId: source.stepId, settings }),
+            });
       onResponse(res);
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error ?? `Couldn't start the test (${res.status}).`);
       const s = json.state as TestState;
       setState(s);
       setMissed([]);
+      setNow(Date.now());
       setPhase("testing");
       streak.current = 0;
       setLines([]);
-      say({ who: "ai", kind: "intro", text: s.intro || `Let's see how well you know ${s.title}. ${s.total} questions: take your time.` });
+      say({
+        who: "ai",
+        kind: "intro",
+        text:
+          (s.intro || `Let's see how well you know ${s.title}. ${s.total} questions: take your time.`) +
+          (s.timeLimit ? ` You have ${Math.round(s.timeLimit / 60)} minutes: the clock is at the top.` : ""),
+      });
       askNext(s);
     } catch (err) {
       setPhase("setup");
@@ -281,8 +356,11 @@ export function TestModal({
     }
   };
 
-  const send = async (body: { action: "answer"; answer?: string; choice?: number } | { action: "hint" } | { action: "skip" }, shown: string | null) => {
-    if (!state || waiting) return;
+  const send = async (
+    body: { action: "answer"; answer?: string; choice?: number } | { action: "hint" } | { action: "skip" } | { action: "time-up" },
+    shown: string | null,
+  ) => {
+    if (!state || (waiting && body.action !== "time-up")) return;
     if (shown) mine(shown);
     setWaiting(true);
     setError(null);
@@ -326,6 +404,14 @@ export function TestModal({
       setWaiting(false);
     }
   };
+
+  // Time's up: the server counts the rest as skipped.
+  useEffect(() => {
+    if (secondsLeft === 0 && running && !timeUpSent.current) {
+      timeUpSent.current = true;
+      void send({ action: "time-up" }, null);
+    }
+  });
 
   const answerChoice = (i: number) => {
     const q = state?.question;
@@ -382,7 +468,7 @@ export function TestModal({
             <GraduationCap className="size-5 shrink-0 text-green" aria-hidden />
             <div className="min-w-0 flex-1">
               <DialogPrimitive.Title className="truncate text-base leading-tight font-bold sm:text-lg">
-                {state?.title ?? `Test: ${frameTitle}`}
+                {state?.title ?? `Test: ${topicTitle}`}
               </DialogPrimitive.Title>
               {state ? (
                 <ol className="mt-1.5 flex flex-wrap items-center gap-1.5" aria-label="Progress" data-testid="test-progress">
@@ -404,6 +490,19 @@ export function TestModal({
                 </ol>
               ) : null}
             </div>
+            {state && phase === "testing" && secondsLeft !== null ? (
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-sm font-semibold tabular-nums",
+                  secondsLeft <= 60 ? "test-hurry bg-red text-white" : "bg-white text-grey-900 ring-1 ring-black/10",
+                )}
+                role="timer"
+                aria-label={`Time left: ${clock(secondsLeft)}`}
+                data-testid="test-timer"
+              >
+                <Clock className="size-3.5" aria-hidden /> {clock(secondsLeft)}
+              </span>
+            ) : null}
             {state && phase === "testing" ? (
               <span className="hidden text-sm font-bold tabular-nums sm:block" data-testid="test-count">
                 {Math.min(state.answered + 1, state.total)} / {state.total}
@@ -422,7 +521,7 @@ export function TestModal({
                   <div className="grid gap-1">
                     <p className="text-2xl leading-tight font-bold">Ready when you are.</p>
                     <p className="text-grey-500">
-                      I&apos;ll ask about <span className="font-bold text-grey-900">{frameTitle}</span>, one question at a time. Stuck? Ask me for a hint.
+                      I&apos;ll ask about <span className="font-bold text-grey-900">{topicTitle}</span>, one question at a time. Stuck? Ask me for a hint.
                     </p>
                   </div>
                 </div>
@@ -447,6 +546,47 @@ export function TestModal({
                       <ToggleGroupItem value="open">In my words</ToggleGroupItem>
                     </ToggleGroup>
                   </div>
+                  <div className="grid gap-1.5">
+                    <span className="text-xs font-bold text-grey-500">Time limit</span>
+                    <ToggleGroup
+                      value={String(settings.minutes)}
+                      onValueChange={(v) => setSettings((s) => ({ ...s, minutes: Number(v) }))}
+                      className="w-full flex-wrap [&>*]:flex-1"
+                      size="md"
+                      data-testid="test-minutes"
+                    >
+                      {TEST_MINUTES.map((m) => (
+                        <ToggleGroupItem key={m} value={String(m)}>
+                          {m ? `${m} min` : "None"}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                  {source.kind === "frame" && goalOptions && goalOptions.length ? (
+                    <div className="grid gap-1.5">
+                      <label htmlFor="test-goal" className="text-xs font-bold text-grey-500">
+                        Counts towards a goal
+                      </label>
+                      <Select id="test-goal" fieldSize="sm" value={countsTowards} onChange={(e) => setCountsTowards(e.target.value)} data-testid="test-goal">
+                        <option value="">No goal</option>
+                        {goalOptions.map((g) => (
+                          <optgroup key={g.id} label={g.title}>
+                            {g.steps.map((st) => (
+                              <option key={st.id} value={st.id}>
+                                {st.title}
+                                {st.status === "mastered" ? " ✓" : ""}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                      </Select>
+                    </div>
+                  ) : null}
+                  {source.kind === "step" ? (
+                    <p className="flex items-center gap-2 text-sm text-grey-500">
+                      <Flag className="size-4 shrink-0 text-green" aria-hidden /> Score 80% or more to master this step.
+                    </p>
+                  ) : null}
                 </div>
                 {error ? (
                   <p role="alert" className="rounded-xl border-l-4 border-red bg-white px-4 py-3 text-sm" data-testid="test-error">
@@ -536,6 +676,23 @@ export function TestModal({
                   {phase === "done" && state ? (
                     <section className="ai-answer mt-4 grid justify-items-center gap-5 rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-black/5 sm:p-8" data-testid="test-done">
                       <ScoreRing score={state.score} total={state.total} reduce={reduce} />
+                      {state.seconds !== null ? (
+                        <p className="-mt-2 flex items-center gap-1.5 font-mono text-sm text-grey-500" data-testid="test-time-taken">
+                          <Clock className="size-3.5" aria-hidden />
+                          {state.timedOut ? `Time ran out (${clock(state.timeLimit ?? 0)})` : `Took ${clock(state.seconds)}${state.timeLimit ? ` of ${clock(state.timeLimit)}` : ""}`}
+                        </p>
+                      ) : null}
+                      {state.goalStep ? (
+                        <p
+                          className={cn(
+                            "rounded-full px-4 py-1.5 text-sm font-bold",
+                            state.goalStep.status === "mastered" ? "bg-green text-white" : "bg-gold/25 text-grey-900",
+                          )}
+                          data-testid="test-goal-step"
+                        >
+                          {state.goalStep.status === "mastered" ? `Step mastered: ${state.goalStep.title} ✓` : `${state.goalStep.title}: score 80% to master it`}
+                        </p>
+                      ) : null}
                       {state.wrapUp ? (
                         <div className="grid max-w-md gap-3">
                           <div className="text-[15px]">
@@ -569,6 +726,13 @@ export function TestModal({
                         <Button variant="secondary" onClick={() => setPhase("setup")} data-testid="test-again">
                           <RotateCcw /> Another test
                         </Button>
+                        {state.goalStep && source.kind === "frame" ? (
+                          <Button asChild variant="secondary">
+                            <Link href={`/goals/${state.goalStep.goalId}`}>
+                              <Flag /> See the goal
+                            </Link>
+                          </Button>
+                        ) : null}
                         <Button onClick={() => onOpenChange(false)}>
                           <Check /> Done
                         </Button>
