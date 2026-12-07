@@ -64,6 +64,22 @@ export function graphEditorSpot(g: GraphElement, cam: Camera, view: Size): Spot 
   return { left: Math.max(12, left), top: clamp(s.y, 12, Math.max(12, view.h - 460)) };
 }
 
+/** A flashcard's editor: to the right of the card, else its left, else below it. */
+export function flashcardEditorSpot(card: Rect, cam: Camera, view: Size): Spot {
+  const width = Math.min(340, view.w - 24);
+  const height = 300;
+  const s = cam.toScreen(card);
+  const cw = card.w * cam.z;
+  let left = s.x + cw + 16;
+  let top = s.y;
+  if (left + width > view.w - 12) left = s.x - width - 16;
+  if (left < 12) {
+    left = clamp(s.x + cw / 2 - width / 2, 12, Math.max(12, view.w - width - 12));
+    top = s.y + card.h * cam.z + 12;
+  }
+  return { left, top: clamp(top, 12, Math.max(12, view.h - height - 12)) };
+}
+
 /** A to-do board's editor, over what's being edited (its title, a column, a card or the add button). */
 export function kanbanEditorSpot(board: KanbanElement, edit: KanbanEdit, cam: Camera, view: Size): Spot | null {
   const l = kanbanLayout(board);

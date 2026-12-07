@@ -148,6 +148,13 @@
       "when": 1796276448192,
       "tag": "0020_ai_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796661681965,
+      "tag": "0021_ai_study",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,9 @@ import {
   Trash2,
   Undo2,
   MessageCircleQuestion,
+  BookOpenText,
+  GraduationCap,
+  GalleryHorizontalEnd,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -61,6 +64,7 @@ import {
   isAssetElement,
   type CanvasElement,
   type DrawingData,
+  type FlashcardElement,
   type FrameElement,
   type Presentation,
 } from "@/lib/canvas/schema";
@@ -77,9 +81,13 @@ import { DEFAULT_PREFERENCES, type Preferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { Board, type BoardHandle, type ChatCapture, type FlashcardCapture } from "./board";
 import { answerNote } from "./chat-note";
+import type { StudyCardText, SummaryResult } from "@/lib/study/ai-study";
 
 /** The AI chat, loaded the first time it opens (it brings KaTeX). */
 const AiChatPanel = dynamic(() => import("./ai-chat-panel").then((m) => m.AiChatPanel), { ssr: false });
+/** Summaries and tests, loaded the first time they're used (they bring KaTeX). */
+const StudyPanel = dynamic(() => import("./study-panel").then((m) => m.StudyPanel), { ssr: false });
+const TestModal = dynamic(() => import("./test-modal").then((m) => m.TestModal), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
 import { MathPanel, type MathTab } from "./math-tools/math-panel";
@@ -254,12 +262,20 @@ export function CanvasEditor({
   const [chatUsed, setChatUsed] = useState(false);
   /** A picture of part of the canvas, waiting to go with the next question. */
   const [chatAttachment, setChatAttachment] = useState<ChatCapture | null>(null);
+  /** The study panel (summaries and flashcards of a framed topic) and the frame it's about. */
+  const [studyOpen, setStudyOpenState] = useState(false);
+  const [studyUsed, setStudyUsed] = useState(false);
+  const [studyFrameId, setStudyFrameId] = useState<string | null>(null);
+  /** The AI test window: keyed afresh for each test. */
+  const [test, setTest] = useState<{ key: number; frameId: string; cards: StudyCardText[] } | null>(null);
+  const testKey = useRef(0);
   const setChemOpen = (open: boolean) => {
     setChemOpenState(open);
     if (open) {
       setSlidesOpenState(false);
       setMathOpenState(false);
       setChatOpenState(false);
+      setStudyOpenState(false);
     }
   };
   const setMathOpen = (open: boolean) => {
@@ -268,6 +284,7 @@ export function CanvasEditor({
       setSlidesOpenState(false);
       setChemOpenState(false);
       setChatOpenState(false);
+      setStudyOpenState(false);
     }
   };
   const setSlidesOpen = (open: boolean) => {
@@ -276,6 +293,7 @@ export function CanvasEditor({
       setChemOpenState(false);
       setMathOpenState(false);
       setChatOpenState(false);
+      setStudyOpenState(false);
     } else setSlideFocus(null);
   };
   /** The AI chat needs a membership and a drawing kept in the account. */
@@ -288,6 +306,67 @@ export function CanvasEditor({
       setChemOpenState(false);
       setMathOpenState(false);
       setSlidesOpenState(false);
+      setStudyOpenState(false);
+    }
+  };
+  /** Summaries and tests need a membership and a drawing kept in the account. */
+  const studyLocked = locked("study-ai") || browser;
+  const setStudyOpen = (open: boolean) => {
+    if (open && studyLocked) return void setUpgrade("study-ai");
+    setStudyOpenState(open);
+    if (open) {
+      setStudyUsed(true);
+      setChemOpenState(false);
+      setMathOpenState(false);
+      setSlidesOpenState(false);
+      setChatOpenState(false);
+    }
+  };
+  /** Study a framed topic: the frame selected now, or the one picked in the panel. */
+  const openStudy = (frameId: string | null) => {
+    if (studyLocked) return void setUpgrade("study-ai");
+    const chosen = frameId ?? (selectionRef.current.length === 1 ? selectionRef.current[0] : null);
+    if (chosen && elements.some((e) => e.id === chosen && e.type === "frame")) setStudyFrameId(chosen);
+    setStudyOpen(true);
+  };
+  const openTest = (frameId: string, cards: StudyCardText[] = []) => {
+    if (studyLocked) return void setUpgrade("study-ai");
+    setTest({ key: ++testKey.current, frameId, cards });
+  };
+  /** How much of the board's right side a side panel covers (none on phones, where it covers everything). */
+  const coveredBy = (selector: string) => {
+    const panel = document.querySelector(selector);
+    const boardBox = document.querySelector("[data-testid=board]")?.getBoundingClientRect();
+    const narrow = window.matchMedia("(max-width: 639px)").matches;
+    return panel && boardBox && !narrow ? Math.max(0, boardBox.right - panel.getBoundingClientRect().left) : 0;
+  };
+  const placeCards = (cards: StudyCardText[]) => {
+    // On a phone the panel covers the board: close it to show the cards landing.
+    if (window.matchMedia("(max-width: 639px)").matches) setStudyOpenState(false);
+    const ids = boardRef.current?.insertFlashcards(cards, { coveredRight: coveredBy("[data-testid=study-panel]") }) ?? [];
+    if (ids.length) toast.success(ids.length === 1 ? "Card on the canvas." : `${ids.length} cards on the canvas.`, { id: "study-place", duration: 2000 });
+  };
+  const addSummaryToCanvas = (title: string, summary: string, keyTerms: SummaryResult["keyTerms"]) => {
+    const terms = keyTerms.length ? `\n\n${keyTerms.map((t) => `**${t.term}**: ${t.meaning}`).join("\n")}` : "";
+    const ids = boardRef.current?.insertFigure(answerNote(`**${title}**\n\n${summary}${terms}`), coveredBy("[data-testid=study-panel]")) ?? [];
+    if (ids.length) toast.success("Added to the canvas.", { id: "study-summary", duration: 2000 });
+  };
+  /** A card from the canvas into the study deck (spaced repetition on the Study page). */
+  const saveCardToDeck = async (card: FlashcardElement) => {
+    if (!allow("flashcards")) return;
+    if (!card.front.trim() || !card.back.trim()) return void toast.error("Write a question and an answer on the card first.");
+    const form = new FormData();
+    form.set("front", card.front);
+    form.set("back", card.back);
+    if (!browser) form.set("drawingId", id);
+    else form.set("deck", savedTitle);
+    try {
+      const res = await fetch("/api/flashcards", { method: "POST", body: form });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? "Couldn't save the card.");
+      toast.success(`Saved to your “${json.deck}” deck.`, { id: "save-card" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't save the card.", { id: "save-card" });
     }
   };
   /** "Ask AI" on a selection: open the chat with a picture of it. */
@@ -780,6 +859,38 @@ export function CanvasEditor({
       Icon: MessageCircleQuestion,
       run: () => setChatOpen(true),
     },
+    {
+      id: "summarise",
+      label: "Summarise a topic",
+      hint: studyLocked ? MEMBERS_HINT : "Frame a topic: the AI summarises it and makes flashcards",
+      words: "summary notes study flashcards revise review ai",
+      Icon: BookOpenText,
+      run: () => openStudy(null),
+    },
+    {
+      id: "test-me",
+      label: "Test me",
+      hint: studyLocked ? MEMBERS_HINT : "The AI tests you on a framed topic, one question at a time",
+      words: "quiz exam test questions revise practice ai",
+      Icon: GraduationCap,
+      run: () => {
+        const sel = selectionRef.current.length === 1 ? elements.find((e) => e.id === selectionRef.current[0] && e.type === "frame") : null;
+        if (sel) openTest(sel.id);
+        else openStudy(null);
+      },
+    },
+    ...(readOnly
+      ? []
+      : [
+          {
+            id: "flashcard-card",
+            label: "Flashcard on the canvas",
+            hint: "A card with a question on the front and the answer on the back",
+            words: "card flip question answer study",
+            Icon: GalleryHorizontalEnd,
+            run: () => void boardRef.current?.insertFlashcards([{ front: "", back: "" }], { edit: true }),
+          },
+        ]),
     { id: "slides", label: "Slides", hint: "Frames as slides: order, style, present", words: "presentation frames", Icon: PresentationIcon, run: () => setSlidesOpen(true) },
     ...(slides.length
       ? [{ id: "present", label: "Present", hint: "Show the slides full screen", words: "slideshow presentation", Icon: Play, run: () => present(null) }]
@@ -1146,6 +1257,22 @@ export function CanvasEditor({
             </MenuContent>
           </Menu>
 
+          <Tip content={studyLocked ? "Summaries and tests are part of the membership" : "Summarise a framed topic, make flashcards, be tested"}>
+            <Button
+              variant="light"
+              className={cn(BAR_BUTTON, "max-sm:hidden")}
+              onClick={() => (studyOpen ? setStudyOpen(false) : openStudy(null))}
+              disabled={!ready}
+              aria-label="Study"
+              aria-pressed={studyOpen}
+              data-testid="study-button"
+              data-locked={studyLocked || undefined}
+            >
+              <BookOpenText /> <span className="max-xl:hidden">Study</span>
+              {studyLocked ? <Lock className="size-3.5 opacity-80 max-xl:hidden" aria-label="Members" /> : null}
+            </Button>
+          </Tip>
+
           <Tip content={chatLocked ? "The AI chat is part of the membership" : "Ask the AI about your work"}>
             <Button
               variant="light"
@@ -1227,6 +1354,10 @@ export function CanvasEditor({
               setSlideFocus(frameId);
             }}
             onPresentFrame={present}
+            onSummariseFrame={(frameId) => openStudy(frameId)}
+            onTestFrame={(frameId) => openTest(frameId)}
+            studyLocked={studyLocked}
+            onSaveFlashcard={(card) => void saveCardToDeck(card)}
             onDraft={onDraft}
             peerDrafts={peerDrafts}
           />
@@ -1284,6 +1415,45 @@ export function CanvasEditor({
           onClearAttachment={() => setChatAttachment(null)}
           canAddToCanvas={!readOnly}
           onAddToCanvas={addAnswerToCanvas}
+          onResponse={noteAiCallsLeft}
+        />
+      ) : null}
+
+      {studyUsed && !browser ? (
+        <StudyPanel
+          open={studyOpen}
+          onOpenChange={setStudyOpen}
+          drawingId={id}
+          frame={slides.find((f) => f.id === studyFrameId) ?? null}
+          frames={slides}
+          onChooseFrame={(frameId) => {
+            setStudyFrameId(frameId);
+            boardRef.current?.goToFrame(frameId, coveredBy("[data-testid=study-panel]"));
+          }}
+          onShowFrame={(frameId) => boardRef.current?.goToFrame(frameId, coveredBy("[data-testid=study-panel]"))}
+          capture={(frameId) => boardRef.current?.captureFrame(frameId) ?? null}
+          canAddToCanvas={!readOnly}
+          onPlaceCards={placeCards}
+          onAddSummary={addSummaryToCanvas}
+          onTest={(frameId, cards) => openTest(frameId, cards)}
+          onResponse={noteAiCallsLeft}
+        />
+      ) : null}
+
+      {test && !browser ? (
+        <TestModal
+          key={test.key}
+          open
+          onOpenChange={(open) => {
+            if (!open) setTest(null);
+          }}
+          drawingId={id}
+          frameId={test.frameId}
+          frameTitle={slides.find((f) => f.id === test.frameId)?.title ?? "this topic"}
+          capture={() => boardRef.current?.captureFrame(test.frameId) ?? null}
+          cards={test.cards}
+          canAddToCanvas={!readOnly}
+          onPlaceCards={placeCards}
           onResponse={noteAiCallsLeft}
         />
       ) : null}
