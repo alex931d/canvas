@@ -6,11 +6,14 @@ import { DEFAULT_AI_MONTHLY_CALLS } from "./ai-allowance";
  * `canUse` before opening something that's part of the membership.
  *
  *   free     no account needed; drawings are saved in this browser only
- *   member   $5 a month; drawings are kept on the server, plus the tools below
+ *   member   $5 a month, or $48 a year; drawings are kept on the server,
+ *            plus the tools below
  *
- * The price in Stripe has to match: `npm run stripe:setup` creates it from
- * MEMBERSHIP. To change the price, change it here, run the setup again and
- * put the new STRIPE_PRICE_ID in your environment.
+ * The prices in Stripe have to match: `npm run stripe:setup` creates them
+ * from MEMBERSHIP and MEMBERSHIP_ANNUAL. To change the monthly price, change
+ * it here, run the setup again and put the new STRIPE_PRICE_ID in your
+ * environment. The annual price is found by its lookup key (and made on the
+ * first checkout if it isn't there yet), or set STRIPE_ANNUAL_PRICE_ID.
  */
 export const MEMBERSHIP = {
   productName: "Studiables membership",
@@ -24,6 +27,24 @@ export const MEMBERSHIP = {
   price: "$5",
   per: "a month",
 } as const;
+
+/** The same membership, paid once a year: $48, which is $4 a month. */
+export const MEMBERSHIP_ANNUAL = {
+  productName: MEMBERSHIP.productName,
+  unitAmount: 4800,
+  currency: "usd",
+  interval: "year",
+  lookupKey: "canvas_membership_yearly",
+  price: "$48",
+  per: "a year",
+  /** What it comes to a month, for comparing. */
+  monthly: "$4",
+  /** Against twelve months at the monthly price. */
+  saving: `${Math.round((1 - 4800 / (12 * 500)) * 100)}%`,
+} as const;
+
+/** How a member pays: every month, or once a year. */
+export type BillingInterval = "monthly" | "annual";
 
 /** About what a membership costs a day, in cents (a month taken as 30 days). */
 export const CENTS_A_DAY = Math.round(MEMBERSHIP.unitAmount / 30);

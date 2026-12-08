@@ -62,12 +62,12 @@ await home();
 await sleep(800);
 check("the dashboard opens in the light theme", await page.evaluate(() => !document.documentElement.classList.contains("dark")));
 await page.$eval("[data-testid=theme-picker] [data-theme-choice=dark]", (b) => b.click());
-check("choosing Dark turns the page dark at once", await page.evaluate(() => document.documentElement.classList.contains("dark") && getComputedStyle(document.body).backgroundColor === "rgb(25, 25, 25)"));
+check("choosing Dark turns the page dark at once", await page.evaluate(() => document.documentElement.classList.contains("dark") && getComputedStyle(document.body).backgroundColor === "rgb(19, 19, 21)"));
 await page.reload({ waitUntil: "domcontentloaded" });
 check("and it's dark from the first paint after a reload", await page.evaluate(() => document.documentElement.dataset.theme === "dark"));
 await page.waitForSelector("[data-testid=space-title]");
 await sleep(800);
-check("the menu stays a dark island in dark mode", await page.$eval("aside.ink-island", (a) => getComputedStyle(a).backgroundColor === "rgb(18, 18, 18)"));
+check("the menu turns dark with the page", await page.evaluate(() => [...document.querySelectorAll("aside")].some((a) => a.checkVisibility() && getComputedStyle(a).backgroundColor === "rgb(19, 19, 21)")));
 await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "light" }]);
 await page.$eval("[data-testid=theme-picker] [data-theme-choice=system]", (b) => b.click());
 check("Same as device follows the device (light)", await page.evaluate(() => !document.documentElement.classList.contains("dark")));
@@ -78,7 +78,7 @@ await page.$eval("[data-testid=theme-picker] [data-theme-choice=light]", (b) => 
 
 // ------------------------------------------------------------ the space
 check("the space is named after you, with a line under it", (await text(page, "[data-testid=space-title]")) === "Priya's study space");
-check("the week's strip shows seven days, today outlined", (await page.$$("[data-testid=week-strip] li")).length === 7 && (await waitFor(() => page.$("[data-testid=week-strip] li.ring-2"))));
+check("the week's strip shows seven days, today outlined", (await page.$$("[data-testid=week-strip] li")).length === 7 && (await waitFor(() => page.$("[data-testid=week-strip] li[aria-label$='(today)'] .ring-1"))));
 await tap("[data-testid=edit-space]");
 await page.waitForSelector("#space-title");
 await page.$$eval("[aria-label=Cover] [role=radio]", (rs) => rs.find((r) => r.getAttribute("aria-label") === "City at night").click());
@@ -110,7 +110,7 @@ await page.waitForSelector("[data-testid=course-name]");
 await page.type("[data-testid=course-name]", "Pre-calculus");
 await page.$$eval("[aria-label=Colour] [role=radio]", (rs) => rs.find((r) => r.getAttribute("aria-label") === "lavender").click());
 await tap("[data-testid=course-save]");
-check("a new course shows as a card and in the list", await waitFor(async () => (await page.$$("[data-testid=course-card]")).length === 1 && /pre-calculus/.test(await text(page, "[data-testid=course-list]"))));
+check("a new course shows as a card and in the notes' filter", await waitFor(async () => (await page.$$("[data-testid=course-card]")).length === 1 && /pre-calculus/i.test(await text(page, "[data-testid=notes-filter]"))));
 const courseId = sql(`select id from courses where user_id='${me.id}'`);
 sql(`insert into drawings (user_id, title, data) values ('${me.id}', 'Unit circle', '{"version":2,"elements":[]}')`);
 await home();
@@ -218,7 +218,7 @@ check("and it's kept", /transformations/i.test(sql(`select tutor_note from goals
 await home();
 check("the goal tracker shows the goal's progress", /Learn pre-calculus/.test(await text(page, "[data-testid=goals]")) && /2\/4/.test(await text(page, "[data-testid=goals]")));
 check("recent tests list both tests with their scores", (await page.$$("[data-testid=recent-tests] li")).length === 2);
-check("quick actions offer a test on the next step", /Test me: Transformations/.test(await text(page, "[data-testid=quick-test]")));
+check("start here offers a test on the next step", /Transformations/.test(await text(page, "[data-testid=start-here]")) && /Test me/.test(await text(page, "[data-testid=quick-test]")));
 check("the course card counts the goal", /Goals\s*1/.test(await text(page, "[data-testid=course-card]")));
 
 // ------------------------------------------------------------ goals from homework and flashcards
@@ -289,7 +289,7 @@ check("linked to its drawing", sql(`select drawing_id from goals where user_id='
 await page.evaluate(() => localStorage.setItem("studiables:theme", "dark"));
 await page.goto(`${BASE}/goals/${goalId}`, { waitUntil: "load" });
 await page.waitForSelector("[data-testid=goal-step]");
-check("goal pages are dark too", await page.evaluate(() => getComputedStyle(document.body).backgroundColor === "rgb(25, 25, 25)"));
+check("goal pages are dark too", await page.evaluate(() => getComputedStyle(document.body).backgroundColor === "rgb(19, 19, 21)"));
 await shot(page, "goal-dark");
 await page.goto(`${BASE}/drawings/${drawingId}`, { waitUntil: "load" });
 await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15_000 });

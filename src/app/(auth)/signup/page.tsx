@@ -16,7 +16,7 @@ async function SignupWithCaptcha() {
 export default function SignupPage() {
   return (
     <section className="w-full max-w-[560px] rounded-xl bg-card px-5 py-6 sm:p-8">
-      <h1 className="mb-8 text-[32px] leading-tight font-bold">Sign Up</h1>
+      <h1 className="headline mb-8 text-[40px] leading-[1.05]">Sign Up</h1>
       <Suspense fallback={<SignupForm captcha="loading" />}>
         <SignupWithCaptcha />
       </Suspense>

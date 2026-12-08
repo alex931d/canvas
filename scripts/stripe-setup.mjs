@@ -1,5 +1,7 @@
-// Creates the membership's product and $5/month price in your Stripe account
-// (what `npm run stripe:setup` runs), then prints the STRIPE_PRICE_ID to use.
+// Creates the membership's product, its $5/month price and its $48/year price
+// in your Stripe account (what `npm run stripe:setup` runs), then prints the
+// STRIPE_PRICE_ID to use. The yearly price is found by its lookup key, so it
+// needs no setting (the app also makes it on the first yearly checkout).
 //
 // The product gets a tax code (Software as a service, personal use), which
 // Stripe requires for Checkout when Managed Payments is on, as it is by
@@ -75,6 +77,23 @@ try {
   if (current !== PLAN.taxCode) {
     await stripe.products.update(productId, { tax_code: PLAN.taxCode });
     console.log(`Set ${productId}'s tax code to ${PLAN.taxCode} (Software as a service, personal use).`);
+  }
+
+  // The yearly price, on the same product.
+  const YEARLY = { unitAmount: 4800, lookupKey: "canvas_membership_yearly" }; // Keep in step with MEMBERSHIP_ANNUAL.
+  const yearly = (await stripe.prices.list({ lookup_keys: [YEARLY.lookupKey], active: true, limit: 1 })).data[0];
+  if (yearly && yearly.unit_amount === YEARLY.unitAmount && yearly.recurring?.interval === "year") {
+    console.log(`Found the yearly price ${yearly.id}.`);
+  } else {
+    const made = await stripe.prices.create({
+      product: productId,
+      unit_amount: YEARLY.unitAmount,
+      currency: PLAN.currency,
+      recurring: { interval: "year" },
+      lookup_key: YEARLY.lookupKey,
+      transfer_lookup_key: true,
+    });
+    console.log(`Created the yearly price ${made.id}.`);
   }
 
   console.log(

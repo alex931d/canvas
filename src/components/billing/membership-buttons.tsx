@@ -5,12 +5,13 @@ import { useActionState, useEffect, useState } from "react";
 import { manageBilling, startMembership, type BillingActionState } from "@/app/membership/actions";
 import { Button, type ButtonVariant } from "@/components/kit";
 import { useSignOut, type MenuUser } from "@/components/user-menu";
+import { PlanInput } from "./plan-picker";
 import { cn } from "@/lib/utils";
 
 function ActionError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mb-4 rounded-lg border-l-4 border-red bg-beige-100 px-4 py-3 text-sm">
+    <p role="alert" className="mb-4 rounded-lg border border-red/40 bg-red/10 px-4 py-3 text-sm">
       {message}
     </p>
   );
@@ -31,6 +32,8 @@ export function StartMembershipButton({
   return (
     <form action={action} className={className}>
       <ActionError message={state.error} />
+      {/* Monthly or annual, from the pricing page's cards (monthly elsewhere). */}
+      <PlanInput />
       <Button type="submit" variant={variant} size="xl" full loading={pending}>
         {label}
       </Button>
@@ -58,7 +61,7 @@ export function SignOutButton({ user, className }: { user: MenuUser; className?:
       type="button"
       onClick={run}
       disabled={pending}
-      className={cn("font-bold text-grey-900 underline underline-offset-4 disabled:opacity-60", className)}
+      className={cn("font-medium text-grey-900 underline underline-offset-4 disabled:opacity-60", className)}
     >
       {pending ? "Logging out…" : "Log out"}
     </button>

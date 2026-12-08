@@ -61,10 +61,10 @@ function DashboardSkeleton() {
           </div>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-[100px] rounded-xl bg-white" />
+              <Skeleton key={i} className="h-[100px] box" />
             ))}
           </div>
-          <Skeleton className="mt-8 h-[982px] rounded-xl bg-white md:h-[906px]" />
+          <Skeleton className="mt-8 h-[982px] box md:h-[906px]" />
         </div>
       </div>
     </div>
@@ -98,7 +98,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
         <div className="mx-auto w-full max-w-[1140px]">
           <header className="mb-8 flex items-center justify-between gap-4">
             <div>
-              <h1 className="text-[32px] leading-tight font-bold">Admin</h1>
+              <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">Admin</h1>
               <p className="mt-1 text-sm text-grey-500">
                 Signed in as {ROLE_INFO[actor.role].label.toLowerCase()}. {roleSummary(actor.role)}
               </p>
@@ -109,7 +109,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
           <StatusCards stats={stats} query={query} />
           {emails ? <EmailQueue stats={emails} /> : null}
 
-          <section aria-labelledby="accounts-title" className="mt-8 rounded-xl bg-white p-4 sm:p-6">
+          <section aria-labelledby="accounts-title" className="mt-8 box p-4 sm:p-6">
             <h2 id="accounts-title" className="sr-only">
               Accounts
             </h2>
@@ -124,7 +124,7 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
           </section>
 
           {seasonal ? (
-            <section aria-labelledby="season-title" className="mt-8 rounded-xl bg-white p-4 sm:p-6">
+            <section aria-labelledby="season-title" className="mt-8 box p-4 sm:p-6">
               <h2 id="season-title" className="text-xl font-bold">
                 Seasonal theme
               </h2>
@@ -188,7 +188,7 @@ function EmailQueue({ stats }: { stats: Awaited<ReturnType<typeof queueStats>> }
     <section
       aria-label="Email queue"
       data-testid="email-queue"
-      className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl bg-white px-5 py-3 text-sm"
+      className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 box px-5 py-3 text-sm"
     >
       <span className="font-bold">Email</span>
       <span className="tabular-nums">
@@ -220,7 +220,7 @@ function StatusCards({ stats, query }: { stats: Awaited<ReturnType<typeof userSt
             aria-current={active ? "true" : undefined}
             scroll={false}
             className={cn(
-              "rounded-xl bg-white p-5 outline-none transition-shadow hover:ring-2 hover:ring-beige-500/40 focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "box p-5 outline-none transition-shadow hover:ring-2 hover:ring-beige-500/40 focus-visible:ring-[3px] focus-visible:ring-ring/50",
               active && "bg-grey-900 text-white hover:ring-0",
             )}
           >
@@ -429,7 +429,7 @@ function UserPanel({ actor, user }: { actor: SessionUser; user: UserDetail }) {
     self: actor.id === user.id,
   };
   const comp = user.membership.isMember && user.membership.complimentary;
-  const section = "rounded-xl bg-white p-5";
+  const section = "box p-5";
   const sectionTitle = "mb-4 text-base font-bold";
 
   return (

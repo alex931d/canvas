@@ -74,7 +74,7 @@ async function openMenuItem(p, trigger, item) {
 // ------------------------------------------------------------ making one
 const { page: a, user: maya } = await person("Maya Chen");
 check("the sidebar links to Workspaces", (await a.$("aside a[href='/workspaces']")) !== null);
-check("the gallery introduces them", /team workspaces/i.test(await text(a)));
+check("the gallery introduces them", /A workspace is a place for a class/.test(await text(a)));
 await a.goto(`${BASE}/workspaces`, { waitUntil: "networkidle0" });
 check("/workspaces starts empty", /No workspaces yet/.test(await text(a)));
 await clickButton(a, "Create workspace");

@@ -1138,7 +1138,7 @@ export function CanvasEditor({
             readOnly={readOnly}
             maxLength={120}
             aria-label="Drawing title"
-            className="min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-xl font-bold tracking-tight outline-none sm:text-2xl md:-ml-2 md:text-[32px] [&:not([readonly])]:hover:bg-card/60 [&:not([readonly])]:focus-visible:bg-card [&:not([readonly])]:focus-visible:ring-2 [&:not([readonly])]:focus-visible:ring-ring"
+            className="headline min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-2xl outline-none sm:text-[28px] md:-ml-2 md:text-[34px] [&:not([readonly])]:hover:bg-card/60 [&:not([readonly])]:focus-visible:bg-card [&:not([readonly])]:focus-visible:ring-2 [&:not([readonly])]:focus-visible:ring-ring"
           />
 
           <PeerAvatars peers={peers} />

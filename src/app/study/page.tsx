@@ -47,7 +47,7 @@ export default function StudyPage({ searchParams }: PageProps<"/study">) {
       <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-10 md:py-8">
         <div className="mx-auto w-full max-w-[880px]">
           <header className="mb-8 flex items-center justify-between gap-4">
-            <h1 className="text-[32px] leading-tight font-bold">Study</h1>
+            <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">Study</h1>
             <Suspense fallback={<HeaderUserSlot />}>
               <HeaderUser />
             </Suspense>
@@ -77,7 +77,7 @@ async function StudyContent({ searchParams }: { searchParams: PageProps<"/study"
   if (decks.length === 0) {
     return (
       <section className="rounded-xl bg-card px-6 py-14 text-center">
-        <h2 className="text-xl font-bold">No flashcards yet</h2>
+        <h2 className="headline text-[26px] leading-tight">No flashcards yet</h2>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
           Open a drawing, select what you want to remember (or loop around it with the lasso) and choose Flashcard.
           Type the question; your drawing becomes the answer.
@@ -122,8 +122,8 @@ async function StudyContent({ searchParams }: { searchParams: PageProps<"/study"
           }))}
         />
       ) : (
-        <section className="rounded-xl bg-grey-900 px-6 py-10 text-white">
-          <h2 className="text-2xl font-bold">Nothing due{deck ? ` in “${deck}”` : ""}</h2>
+        <section className="ink-island border border-white/10 rounded-xl bg-grey-900 px-6 py-10 text-white">
+          <h2 className="headline text-[30px] leading-tight">Nothing due{deck ? ` in “${deck}”` : ""}</h2>
           <p className="mt-2 max-w-lg text-sm text-grey-300">
             Cards come back just before you&apos;re likely to forget them. Check again later, or add cards from any
             drawing.
@@ -133,7 +133,7 @@ async function StudyContent({ searchParams }: { searchParams: PageProps<"/study"
 
       <Reveal as="section" aria-label="All cards" className="rounded-xl bg-card p-5 md:p-8">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-xl font-bold">All cards</h2>
+          <h2 className="headline text-[26px] leading-tight">All cards</h2>
           <p className="text-sm text-muted-foreground">
             {cards.length} {cards.length === 1 ? "card" : "cards"}
           </p>

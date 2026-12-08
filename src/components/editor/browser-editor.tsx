@@ -80,7 +80,7 @@ function NotInThisBrowser({ id, member }: { id: string; member: boolean }) {
     <main className="grid min-h-dvh place-items-center p-6">
       <div className="max-w-md rounded-xl bg-card p-8 text-center" data-testid="not-in-browser">
         <HardDrive className="mx-auto size-8 text-grey-500" aria-hidden />
-        <h1 className="mt-4 text-2xl font-bold">This drawing isn&rsquo;t in this browser</h1>
+        <h1 className="headline mt-4 text-[32px] leading-tight">This drawing isn&rsquo;t in this browser</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Drawings on the free plan are kept in the browser they were made in. It may have been deleted, made in a
           different browser{member ? ", or moved into your account" : ""}.

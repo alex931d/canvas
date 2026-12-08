@@ -88,7 +88,7 @@ function usePicture(user: MenuUser) {
   return useBrowserAvatar(user.id) ?? user.avatarUrl ?? null;
 }
 
-/** Account button at the bottom of the dark sidebar. */
+/** Account button at the bottom of the menu. */
 export function SidebarUserMenu({ user }: { user: MenuUser }) {
   const { pending, run } = useSignOut(user);
   const picture = usePicture(user);
@@ -96,12 +96,12 @@ export function SidebarUserMenu({ user }: { user: MenuUser }) {
     <Menu>
       <MenuTrigger
         aria-label={`Account: ${user.name}`}
-        className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-green rail:mx-auto rail:w-auto rail:px-2"
+        className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left text-grey-900 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring rail:mx-auto rail:w-auto rail:px-1.5"
       >
         <Avatar name={user.name} src={picture} />
         <span className="min-w-0 rail:hidden">
-          <span className="block truncate text-sm font-bold">{user.name}</span>
-          <span className="block truncate text-xs text-grey-300">{user.email}</span>
+          <span className="block truncate text-sm font-medium">{user.name}</span>
+          <span className="block truncate font-mono text-[11px] text-grey-500">{user.email}</span>
         </span>
       </MenuTrigger>
       <AccountMenuContent user={user} onSignOut={run} pending={pending} side="top" />

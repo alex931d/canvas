@@ -17,7 +17,6 @@ import {
 } from "@/components/kit";
 import { LocalTime } from "@/components/local-time";
 import type { CourseSummary } from "@/lib/space/data";
-import { pastelBg } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 
 /*
@@ -55,10 +54,10 @@ function FileUnder({
     <Menu>
       <MenuTrigger
         className={cn(
-          "absolute top-2 right-2 flex max-w-[60%] items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold text-grey-900 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "absolute top-4 right-4 flex max-w-[60%] items-center gap-1 rounded-full border border-black/10 px-2.5 py-1 font-mono text-[11px] text-[#18181b] outline-none focus-visible:ring-2 focus-visible:ring-ring",
           current
-            ? pastelBg(current.color)
-            : "bg-white/90 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100",
+            ? "bg-white/90 backdrop-blur"
+            : "bg-white/90 opacity-100 backdrop-blur sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100",
           pending && "opacity-60",
         )}
         aria-label={
@@ -118,23 +117,17 @@ export function NotesGallery({
   return (
     <>
       {courses.length ? (
-        <nav
-          aria-label="Filter by course"
-          className="mb-5 flex flex-wrap gap-1.5"
-          data-testid="notes-filter"
-        >
+        <nav aria-label="Filter by course" className="-mt-1 mb-6 flex flex-wrap gap-x-6 gap-y-2 border-b" data-testid="notes-filter">
           <Link
             href="/#notes"
             scroll={false}
             className={cn(
-              "rounded-full px-3 py-1 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              !active
-                ? "bg-grey-900 text-white"
-                : "bg-grey-100 hover:bg-grey-300/50",
+              "-mb-px border-b pb-2.5 font-mono text-xs tracking-[0.12em] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              !active ? "border-grey-900 text-grey-900" : "border-transparent text-grey-500 hover:text-grey-900",
             )}
             aria-current={!active ? "true" : undefined}
           >
-            all ({notes.length})
+            All ({notes.length})
           </Link>
           {courses.map((c) => (
             <Link
@@ -142,21 +135,20 @@ export function NotesGallery({
               href={`/?course=${c.id}#notes`}
               scroll={false}
               className={cn(
-                "rounded-full px-3 py-1 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active === c.id
-                  ? "bg-grey-900 text-white"
-                  : cn(pastelBg(c.color), "hover:brightness-95"),
+                "-mb-px border-b pb-2.5 font-mono text-xs tracking-[0.12em] uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active === c.id ? "border-grey-900 text-grey-900" : "border-transparent text-grey-500 hover:text-grey-900",
               )}
               aria-current={active === c.id ? "true" : undefined}
+              data-testid="course-list-item"
             >
-              {c.icon} {c.name.toLowerCase()}
+              {c.name}
             </Link>
           ))}
         </nav>
       ) : null}
       {shown.length ? (
         <ul
-          className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 xl:grid-cols-3"
+          className="grid grid-cols-1 gap-x-5 gap-y-6 sm:grid-cols-2 xl:grid-cols-3"
           data-testid="notes"
         >
           {shown.map((d, i) => (
@@ -203,7 +195,7 @@ export function NotesGallery({
           ))}
         </ul>
       ) : (
-        <p className="rounded-xl bg-beige-100/70 px-5 py-8 text-center text-sm text-grey-500 dark:bg-white">
+        <p className="box px-5 py-10 text-center font-serif text-lg text-grey-500 italic">
           {active
             ? "No notes in this course yet. Start one with New drawing, or file a drawing here from its course chip."
             : "No drawings yet. Start one with New drawing."}

@@ -114,7 +114,7 @@ export function EffectsSection({ initial, inBrowser = false }: { initial: Prefer
               <label
                 key={effect}
                 onPointerEnter={() => replay(effect)}
-                className="relative grid cursor-pointer content-start overflow-hidden rounded-xl bg-white ring-1 ring-grey-900/10 transition-shadow hover:ring-grey-900/25 has-[:checked]:ring-2 has-[:checked]:ring-grey-900 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-green"
+                className="relative grid cursor-pointer content-start overflow-hidden box transition-shadow hover:ring-grey-900/25 has-[:checked]:ring-2 has-[:checked]:ring-grey-900 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-green"
               >
                 <input
                   type="radio"

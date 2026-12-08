@@ -6,7 +6,7 @@ export default function WorkspaceNotFound() {
   return (
     <main className="grid min-h-dvh flex-1 place-items-center px-6">
       <div className="max-w-sm rounded-xl bg-card p-8">
-        <h1 className="text-2xl font-bold">This workspace isn&rsquo;t open to you</h1>
+        <h1 className="headline text-[32px] leading-tight">This workspace isn&rsquo;t open to you</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           It may have been deleted, or you&rsquo;re not in it. Ask someone in it for an invitation.
         </p>

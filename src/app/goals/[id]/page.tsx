@@ -33,7 +33,9 @@ async function Goal({ params, searchParams }: PageProps<"/goals/[id]">) {
   const course = courses.find((c) => c.id === goal.courseId);
   return (
     <>
-      <CoverBanner src={coverUrl(course?.cover ?? "forest")} />
+<div className="mx-auto w-full max-w-[1100px] px-4 pt-6 md:px-10 md:pt-8">
+        <CoverBanner src={coverUrl(course?.cover ?? "forest")} className="h-[130px] rounded-xl border sm:h-[170px]" />
+      </div>
       <div className="mx-auto w-full max-w-[1100px] px-4 pb-28 md:px-10 md:pb-12">
         <PageTitle
           icon={course?.icon ?? "🎯"}

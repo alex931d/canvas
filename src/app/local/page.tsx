@@ -36,7 +36,7 @@ export default function BrowserDrawingsPage() {
         <div className={cn(INNER, "py-6 sm:py-10")}>
           <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h1 className="text-[32px] leading-tight font-bold">Your drawings</h1>
+              <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">Your drawings</h1>
               <p className="mt-1 max-w-[36rem] text-sm leading-relaxed text-grey-500">
                 Saved in this browser, on this device. No account needed.
               </p>

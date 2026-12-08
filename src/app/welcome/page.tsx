@@ -141,7 +141,7 @@ const SAVE_STEPS = [
 
 function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <h2 id={id} className="font-mono text-[28px] leading-[1.15] font-semibold tracking-tight text-balance sm:text-[36px]">
+    <h2 id={id} className="headline text-[36px] leading-[1.08] text-balance sm:text-[46px]">
       {children}
     </h2>
   );
@@ -166,7 +166,7 @@ function TogetherScene() {
   return (
     <div
       aria-hidden
-      className="relative overflow-hidden rounded-xl bg-white p-6 ring-1 ring-grey-900/5 sm:min-h-[460px] sm:p-10"
+      className="relative overflow-hidden box p-6 sm:min-h-[460px] sm:p-10"
       style={DOT_GRID}
     >
       <p className="inline-block rounded-lg bg-grey-900 px-3 py-1.5 text-xs font-semibold text-white">
@@ -191,7 +191,7 @@ function TogetherScene() {
       </svg>
       <Cursor name="Alex" color="#c94736" className="top-[250px] left-[40%] sm:top-[300px] sm:left-[30%]" />
 
-      <div className="relative mt-8 ml-auto w-full max-w-[270px] rounded-xl bg-white p-4 shadow-float ring-1 ring-grey-900/5 sm:absolute sm:right-8 sm:bottom-8 sm:mt-0 sm:w-[270px]">
+      <div className="relative mt-8 ml-auto w-full max-w-[270px] box p-4 shadow-float sm:absolute sm:right-8 sm:bottom-8 sm:mt-0 sm:w-[270px]">
         <p className="text-xs text-grey-500">Flashcard</p>
         <p className="mt-1 text-[15px] leading-snug font-bold">Balance the rusting of iron</p>
         <div className="mt-4 grid grid-cols-3 gap-1.5 text-center text-[11px] font-bold text-white">
@@ -221,17 +221,17 @@ export default function WelcomePage() {
       <main className="flex-1">
         {/* ------------------------------------------------------------ hero: a piece of canvas */}
         <section aria-labelledby="hero-title" className="px-3 sm:px-6">
-          <div className="relative mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white" style={DOT_GRID}>
+          <div className="relative mx-auto max-w-[1392px] overflow-hidden box" style={DOT_GRID}>
             <CoverBanner src={coverUrl("dusk")} className="h-[110px] sm:h-[150px] xl:h-[170px]" />
             <SeasonalBoardDecor />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pb-14 sm:px-12 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pb-24">
               <div>
-                <div aria-hidden className="relative z-10 -mt-10 mb-8 grid size-20 place-items-center rounded-2xl bg-white text-[44px] leading-none shadow-float sm:size-24 sm:text-[52px]">
+                <div aria-hidden className="relative z-10 -mt-10 mb-8 grid size-20 place-items-center rounded-xl border bg-card text-[44px] leading-none sm:size-24 sm:text-[52px]">
                   ✏️
                 </div>
                 <h1
                   id="hero-title"
-                  className="font-mono text-[42px] leading-[1.02] font-semibold tracking-tight sm:text-[58px] xl:text-[64px]"
+                  className="headline text-[52px] leading-[0.98] sm:text-[76px] xl:text-[88px]"
                 >
                   <span className="block">Sketch it,</span>
                   <span className="block">paste it,</span>
@@ -487,7 +487,7 @@ export default function WelcomePage() {
 
         {/* ------------------------------------------------------------ free, then the membership */}
         <section aria-labelledby="start-title" className="px-3 sm:px-6">
-          <Reveal className="relative mx-auto grid max-w-[1392px] gap-12 rounded-xl bg-grey-900 px-5 py-14 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center xl:px-16 xl:py-20">
+          <Reveal className="relative mx-auto grid max-w-[1392px] gap-12 ink-island border border-white/10 rounded-xl bg-grey-900 px-5 py-14 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center xl:px-16 xl:py-20">
             <div>
               <h2
                 id="start-title"
@@ -516,7 +516,7 @@ export default function WelcomePage() {
               <CatCard cat="smell" says="*sniff* smells free" className="mt-10" />
             </div>
 
-            <div className="grid gap-px overflow-hidden rounded-xl bg-white/10 ring-1 ring-white/10 sm:grid-cols-2">
+            <div className="grid gap-px overflow-hidden box/10 ring-1 ring-white/10 sm:grid-cols-2">
               <div className="bg-grey-900 p-6 sm:p-7">
                 <p className="flex items-baseline gap-2">
                   <span className="text-[44px] leading-none font-extrabold tracking-[-0.03em]">Free</span>

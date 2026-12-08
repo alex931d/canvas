@@ -7,7 +7,7 @@ import { users } from "@/db/schema";
 import { limiters } from "@/lib/auth/rate-limit";
 import { requireUser } from "@/lib/auth/session";
 import { readMembership } from "@/lib/billing/membership";
-import { BillingNotConfiguredError, priceId, stripe } from "@/lib/billing/stripe";
+import { annualPriceId, BillingNotConfiguredError, priceId, stripe } from "@/lib/billing/stripe";
 import { getOrCreateCustomerId } from "@/lib/billing/sync";
 import { siteOrigin } from "@/lib/site-url";
 
@@ -28,8 +28,12 @@ async function tooMany(userId: string): Promise<BillingActionState | null> {
   return { error: `Too many tries in a row. Wait ${limit.retryAfter} seconds and try again.` };
 }
 
-/** Sends the signed-in user to Stripe Checkout to start (or restart) their membership. */
-export async function startMembership(): Promise<BillingActionState> {
+/**
+ * Sends the signed-in user to Stripe Checkout to start (or restart) their
+ * membership, paid monthly or (the form's `plan` is "annual") once a year.
+ */
+export async function startMembership(_prev: BillingActionState, form?: FormData): Promise<BillingActionState> {
+  const annual = form?.get("plan") === "annual";
   const user = await requireUser();
   if ((await readMembership(user.id)).isMember) redirect("/");
   const limited = await tooMany(user.id);
@@ -42,7 +46,7 @@ export async function startMembership(): Promise<BillingActionState> {
       mode: "subscription",
       customer: await getOrCreateCustomerId(user),
       client_reference_id: user.id,
-      line_items: [{ price: priceId(), quantity: 1 }],
+      line_items: [{ price: annual ? await annualPriceId() : priceId(), quantity: 1 }],
       subscription_data: { metadata: { userId: user.id } },
       allow_promotion_codes: true,
       success_url: `${origin}/membership?checkout=success&session_id={CHECKOUT_SESSION_ID}`,

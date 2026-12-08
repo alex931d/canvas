@@ -75,7 +75,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/workspace/[token]
   if (!found) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[32px] leading-tight font-bold">This invitation doesn&apos;t work</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">This invitation doesn&apos;t work</h1>
         <p className="text-muted-foreground">
           It may have expired (emailed invitations last 14 days), been cancelled, or the workspace&apos;s link was
           turned off or replaced. Ask whoever sent it for a new one.
@@ -100,7 +100,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/workspace/[token]
   if (found.email && (found.email !== user.email.toLowerCase() || !user.emailVerified)) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[32px] leading-tight font-bold">This invitation is for another email address</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">This invitation is for another email address</h1>
         <p className="text-muted-foreground">
           You&apos;re signed in as {user.email}
           {found.email === user.email.toLowerCase() ? ", which isn't confirmed yet" : ""}. Sign in with the account for the
@@ -116,7 +116,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/workspace/[token]
   if (!(await getMembership(user.id)).isMember) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[32px] leading-tight font-bold">{who}</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">{who}</h1>
         <p className="text-muted-foreground">
           Workspaces are part of the membership, {MEMBERSHIP.price} {MEMBERSHIP.per}. Once you&apos;re a member, open this
           link again to {what}.
@@ -132,7 +132,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/workspace/[token]
     <div className="space-y-6">
       <div className="space-y-3">
         <p className="text-sm font-semibold text-green">{who}</p>
-        <h1 className="text-[32px] leading-tight font-bold break-words">{found.name}</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px] break-words">{found.name}</h1>
         <p className="text-muted-foreground">You&apos;ll be able to {what}.</p>
       </div>
       <form action={joinWorkspace.bind(null, token)}>

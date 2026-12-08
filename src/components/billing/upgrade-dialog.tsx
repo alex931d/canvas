@@ -27,7 +27,7 @@ export function UpgradeDialog({
     <Dialog open={feature !== null} onOpenChange={(open) => !open && onClose()}>
       {info ? (
         <DialogContent title={info.title} description={info.text} data-testid="upgrade-dialog" data-feature={shown}>
-          <div className="rounded-xl bg-grey-900 p-5 text-white">
+          <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
             <p className="flex items-baseline gap-2">
               <span className="text-[34px] leading-none font-extrabold tracking-[-0.03em]">{MEMBERSHIP.price}</span>
               <span className="text-grey-300">{MEMBERSHIP.per}</span>
