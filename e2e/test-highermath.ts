@@ -5,6 +5,26 @@
 import { contourSegments, derivativeAt, fmtNum, integrate, niceLevels, riemann, solveODE } from "../src/lib/math/calculus";
 import { compileVars, ExprError, stripLhs } from "../src/lib/math/expr";
 import { compileFn, drawGraph, fitYRange, fnError, fnLabel, fnOfX, graphPointAt } from "../src/lib/canvas/graph-render";
+import { charPoly, det, eigenvalues, eigenvectors, Frac, inverse, matrixTex, multiply, nullSpace, parseFrac, parseMatrix, polyTex, rank, rref, type Matrix } from "../src/lib/math/linalg";
+import { compose, cycleText, cycleType, invert, order, parsePerm, power, sign, transpositions, twoLineTex, type Perm } from "../src/lib/math/perm";
+import {
+  center,
+  conjugacyClasses,
+  cosets,
+  dihedral,
+  elementOrder,
+  isAbelian,
+  isCyclic,
+  latticeEdges,
+  makeGroup,
+  product,
+  quaternion,
+  subgroups,
+  subgroupText,
+  symmetric,
+  units,
+  type Group,
+} from "../src/lib/math/groups";
 import { graphElementSchema, type GraphElement, type GraphFunction } from "../src/lib/canvas/schema";
 
 let failed = 0;
@@ -149,6 +169,107 @@ const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math
   const p = graphPointAt(base, 240, 180);
   check("graphPointAt centre", !!p && near(p.x, 0, 1e-9) && near(p.y, 0, 1e-9), p);
   check("graphPointAt outside", graphPointAt(base, -10, 10) === null);
+}
+
+
+// ---- linear algebra
+{
+  const M = (t: string): Matrix => {
+    const r = parseMatrix(t);
+    if ("error" in r) throw new Error(r.error);
+    return r.m;
+  };
+  const str = (m: Matrix) => m.map((r) => r.map(String).join(" ")).join("; ");
+  check("fractions reduce", new Frac(6n, -4n).toString() === "-3/2" && parseFrac("0.25")!.toString() === "1/4" && parseFrac("1/0") === null);
+  check("frac tex", new Frac(-1n, 2n).tex() === "-\\frac{1}{2}");
+  check("parse brackets and commas", str(M("[1, 2; 3, 4]")) === "1 2; 3 4");
+  const bad = parseMatrix("1 2\n3");
+  check("ragged rows are an error", "error" in bad && /Row 2 has 1/.test(bad.error));
+  check("letters are an error", "error" in parseMatrix("1 x"));
+  const A = M("2 1 -1\n-3 -1 2\n-2 1 2");
+  check("det 3×3", det(A)!.toString() === "-1");
+  check("det singular", det(M("1 2\n2 4"))!.isZero());
+  check("det with a swap", det(M("0 1\n1 0"))!.toString() === "-1");
+  check("det fractions", det(M("1/2 1/3\n1/4 1/5"))!.toString() === "1/60");
+  const inv = inverse(A)!;
+  check("inverse", !!inv && str(multiply(A, inv.inv)!) === "1 0 0; 0 1 0; 0 0 1");
+  check("inverse has steps", inv.steps.length > 3 && inv.steps.every((s) => s.op.includes("R_")));
+  check("no inverse when singular", inverse(M("1 2\n2 4")) === null);
+  // The classic system: 2x + y − z = 8, −3x − y + 2z = −11, −2x + y + 2z = −3 → (2, 3, −1).
+  const sys = rref(M("2 1 -1 8\n-3 -1 2 -11\n-2 1 2 -3"), 3);
+  check("solves a system", sys.m.map((r) => r[3].toString()).join() === "2,3,-1");
+  check("row ops read well", sys.steps.some((s) => s.op === "R_{2} \\to R_{2} + 3R_{1}") && sys.steps.some((s) => s.op === "R_{3} \\to -R_{3}"), sys.steps.map((s) => s.op));
+  check("rank", rank(M("1 2 3\n2 4 6\n1 0 1")) === 2);
+  const ns = nullSpace(M("1 2 3\n2 4 6"));
+  check("null space", ns.length === 2 && ns.every((v) => multiply(M("1 2 3\n2 4 6"), v)!.every((r) => r[0].isZero())));
+  check("char poly", polyTex(charPoly(M("2 1\n1 2"))) === "\\lambda^{2} - 4\\lambda + 3");
+  const e1 = eigenvalues(M("2 1\n1 2"))!;
+  check("rational eigenvalues", e1.values.map((v) => v.tex).sort().join() === "1,3");
+  const vec = eigenvectors(M("2 1\n1 2"), new Frac(3n));
+  check("eigenvector", vec.length === 1 && str(vec[0]) === "1; 1");
+  const e2 = eigenvalues(M("1 1\n1 0"))!;
+  check("golden-ratio eigenvalues are exact", e2.values.some((v) => v.tex === "\\frac{1}{2} + \\frac{1}{2}\\sqrt{5}"), e2.values.map((v) => v.tex));
+  const e3 = eigenvalues(M("0 -1\n1 0"))!;
+  check("rotation has i and −i", e3.values.map((v) => v.tex).join() === "1\\,i,-1\\,i" || e3.values.every((v) => Math.abs(v.im ?? 0) === 1), e3.values.map((v) => v.tex));
+  const e4 = eigenvalues(M("2 0 0\n0 2 0\n0 0 5"))!;
+  check("repeated eigenvalue counts", e4.values.find((v) => v.tex === "2")?.mult === 2);
+  const e5 = eigenvalues(M("1 2 0 1\n0 1 3 1\n1 0 1 2\n2 1 0 1"))!;
+  const sum = e5.values.reduce((s, v) => s + v.value * v.mult, 0);
+  check("numeric eigenvalues add up to the trace", Math.abs(sum - 4) < 1e-6, e5.values);
+  check("augmented tex", matrixTex(M("1 2 3"), 2).includes("{cc|c}"));
+}
+
+// ---- permutations
+{
+  const P = (t: string): Perm => {
+    const r = parsePerm(t);
+    if ("error" in r) throw new Error(r.error);
+    return r.p;
+  };
+  check("cycle notation", cycleText(P("(1 2 3)(4 5)")) === "(1 2 3)(4 5)");
+  check("one-line", cycleText(P("[2 3 1]")) === "(1 2 3)");
+  // Right to left: (1 2)(2 3) sends 2 → 3 → 3? τ=(2 3) first: 1→1→2, 2→3→3, 3→2→1.
+  check("products compose right to left", cycleText(P("(1 2)(2 3)")) === "(1 2 3)", cycleText(P("(1 2)(2 3)")));
+  check("order is the lcm", order(P("(1 2 3)(4 5)")) === 6);
+  check("sign", sign(P("(1 2 3)")) === 1 && sign(P("(1 2)")) === -1 && sign(P("(1 2 3 4)")) === -1);
+  check("inverse", cycleText(invert(P("(1 2 3)"))) === "(1 3 2)");
+  check("power", cycleText(power(P("(1 2 3 4)"), 2)) === "(1 3)(2 4)" && cycleText(power(P("(1 2 3)"), 3)) === "e");
+  check("cycle type", cycleType(P("(1 2 3)(4 5)")).join() === "3,2" && cycleType(P("(1 2)(4)")).join() === "2,1,1");
+  const tr = transpositions(P("(1 2 3 4)"));
+  check("transpositions multiply back", cycleText(tr.reduce((acc, [a, b]) => compose(acc, P(`(${a} ${b})`)), P("e"))) === "(1 2 3 4)", tr);
+  check("two-line", twoLineTex(P("[2 1]")).includes("1 & 2 \\\\ 2 & 1"));
+  check("bad cycle", "error" in parsePerm("(1 1 2)") && "error" in parsePerm("[1 1]") && "error" in parsePerm("hello"));
+}
+
+// ---- groups
+{
+  const subsText = (g: Group) => subgroups(g).map((s) => s.els.length);
+  check("Z12× is V4", units(12).names.join() === "1,5,7,11" && !isCyclic(units(12)) && isAbelian(units(12)));
+  const d4 = dihedral(4);
+  check("D4 has 8 elements, not abelian", d4.names.length === 8 && !isAbelian(d4));
+  check("D4 centre is {e, r²}", center(d4).map((i) => d4.names[i]).join() === "e,r2");
+  check("D4 has 10 subgroups", subgroups(d4).length === 10, subsText(d4));
+  check("D4 conjugacy classes", conjugacyClasses(d4).length === 5);
+  check("s has order 2, r order 4", elementOrder(d4, d4.names.indexOf("s")) === 2 && elementOrder(d4, d4.names.indexOf("r")) === 4);
+  const s3 = symmetric(3);
+  check("S3 has 6 subgroups, one normal of order 3", subgroups(s3).length === 6 && subgroups(s3).filter((s) => s.normal).map((s) => s.els.length).join() === "1,3,6");
+  const s4 = symmetric(4);
+  check("S4 has 30 subgroups", subgroups(s4).length === 30, subgroups(s4).length);
+  const a4 = makeGroup("alternating", 4) as Group;
+  check("A4 has no subgroup of order 6", !subgroups(a4).some((s) => s.els.length === 6));
+  const q8 = quaternion();
+  check("Q8: every subgroup normal, one element of order 2", subgroups(q8).every((s) => s.normal) && q8.names.filter((_, i) => elementOrder(q8, i) === 2).join() === "-1");
+  check("i·j = k", q8.names[q8.table[q8.names.indexOf("i")][q8.names.indexOf("j")]] === "k");
+  const z2z4 = product(2, 4);
+  check("Z2×Z4 has 8 subgroups", subgroups(z2z4).length === 8, subsText(z2z4));
+  const subs = subgroups(d4);
+  const edges = latticeEdges(subs);
+  check("D4 lattice: trivial group is covered by the five of order 2", edges.filter(([a]) => a === 0).length === 5);
+  const h = subs.find((s) => s.els.length === 2 && !s.normal)!;
+  const cs = cosets(d4, h.els);
+  check("cosets partition", cs.length === 4 && new Set(cs.flatMap((c) => c.els)).size === 8);
+  check("subgroup names", subgroupText(d4, subs[0]) === "{e}" && subgroupText(d4, subs.at(-1)!) === "D4");
+  check("product too big is an error", "error" in makeGroup("product", 5, 5));
 }
 
 console.log(`highermath: ${passed} passed, ${failed} failed`);
