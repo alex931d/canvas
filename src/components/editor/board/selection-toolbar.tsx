@@ -106,11 +106,14 @@ export function SelectionToolbar({
       style={position}
       onPointerDown={(e) => e.stopPropagation()}
     >
-      <Button size="sm" className="bg-green hover:bg-green/90" onClick={onCheck} data-locked={checkLocked || undefined}>
-        <Sparkles /> Check math
-        {checkLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
-      </Button>
-      {onAskAi ? (
+      {/* A mind map has its own AI (in its editor): no math check or chat about it. */}
+      {el?.type !== "mindmap" ? (
+        <Button size="sm" className="bg-green hover:bg-green/90" onClick={onCheck} data-locked={checkLocked || undefined}>
+          <Sparkles /> Check math
+          {checkLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
+        </Button>
+      ) : null}
+      {onAskAi && el?.type !== "mindmap" ? (
         <Button
           size="sm"
           variant="ghost"
