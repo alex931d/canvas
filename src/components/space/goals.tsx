@@ -5,6 +5,7 @@ import {
   Camera,
   Check,
   GalleryVerticalEnd,
+  GraduationCap,
   PenLine,
   Plus,
   Sparkles,
@@ -23,6 +24,7 @@ import {
   toast,
 } from "@/components/kit";
 import type { CourseSummary, GoalView } from "@/lib/space/data";
+import { TRACKS } from "@/lib/study/tracks";
 import { cn } from "@/lib/utils";
 
 /*
@@ -178,7 +180,7 @@ export function GoalRow({ goal, course }: { goal: GoalView; course?: CourseSumma
 
 // ------------------------------------------------------------------ a new goal
 
-type Source = "text" | "homework" | "flashcards";
+type Source = "text" | "homework" | "flashcards" | "track";
 
 /** A photo shrunk to 1600 px at most, as a WebP data URL. */
 async function photoDataUrl(file: File) {
@@ -276,6 +278,7 @@ export function NewGoalButton({
   const [courseId, setCourseId] = useState(defaultCourse ?? "");
   const [deck, setDeck] = useState(decks[0]?.deck ?? "");
   const [photo, setPhoto] = useState<string | null>(null);
+  const [track, setTrack] = useState(TRACKS[0].id);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -296,7 +299,9 @@ export function NewGoalButton({
         ? `Learn my ${deck} cards`
         : source === "homework"
           ? "Get on top of this homework"
-          : "");
+          : source === "track"
+            ? (TRACKS.find((t) => t.id === track)?.title ?? "")
+            : "");
     if (goalTitle.length < 2)
       return void toast.error("Say what you want to learn.");
     if (source === "homework" && !photo)
@@ -319,7 +324,9 @@ export function NewGoalButton({
               ? { kind: "homework", image: photo }
               : source === "flashcards"
                 ? { kind: "flashcards", deck }
-                : { kind: "text" },
+                : source === "track"
+                  ? { kind: "track", track }
+                  : { kind: "text" },
         }),
       });
       const json = await res.json().catch(() => null);
@@ -339,6 +346,7 @@ export function NewGoalButton({
     { id: "text", label: "Describe it", Icon: PenLine },
     { id: "homework", label: "From homework", Icon: Camera },
     { id: "flashcards", label: "From flashcards", Icon: GalleryVerticalEnd },
+    { id: "track", label: "A course track", Icon: GraduationCap },
   ];
 
   return (
@@ -376,7 +384,7 @@ export function NewGoalButton({
               }}
             >
               <div
-                className="grid grid-cols-3 gap-2"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
                 role="tablist"
                 aria-label="Start from"
               >
@@ -481,6 +489,37 @@ export function NewGoalButton({
                 )
               ) : null}
 
+              {source === "track" ? (
+                <div
+                  className="grid gap-2 sm:grid-cols-2"
+                  role="radiogroup"
+                  aria-label="Course track"
+                  data-testid="goal-tracks"
+                >
+                  {TRACKS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={track === t.id}
+                      onClick={() => setTrack(t.id)}
+                      className={cn(
+                        "grid gap-0.5 rounded-xl border-2 px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        track === t.id
+                          ? "border-grey-900 bg-beige-100"
+                          : "border-grey-100 hover:border-grey-300",
+                      )}
+                      data-testid={`goal-track-${t.id}`}
+                    >
+                      <span className="text-sm font-bold">{t.title}</span>
+                      <span className="text-xs text-grey-500">
+                        {t.steps.length} steps · {t.blurb}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+
               <div className="grid gap-1.5">
                 <Label htmlFor="goal-title">
                   What do you want to learn?
@@ -494,14 +533,16 @@ export function NewGoalButton({
                   placeholder={
                     source === "text"
                       ? "Pre-calculus before the summer"
-                      : "Leave empty to let the tutor name it"
+                      : source === "track"
+                        ? "Leave empty to use the track's name"
+                        : "Leave empty to let the tutor name it"
                   }
                   data-testid="goal-title"
                   autoFocus
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-1.5">
+                <div className={cn("grid gap-1.5", source === "track" && "hidden")}>
                   <Label htmlFor="goal-level">
                     Where are you now? (optional)
                   </Label>
@@ -553,7 +594,9 @@ export function NewGoalButton({
               </div>
               <DialogFooter>
                 <p className="mr-auto text-xs text-grey-500 max-sm:text-center">
-                  Uses one AI use from your month.
+                  {source === "track"
+                    ? "Ready-made steps: doesn't use any AI."
+                    : "Uses one AI use from your month."}
                 </p>
                 <Button
                   type="button"
@@ -563,7 +606,8 @@ export function NewGoalButton({
                   Cancel
                 </Button>
                 <Button type="submit" data-testid="goal-plan">
-                  <Sparkles /> Plan my steps
+                  <Sparkles />{" "}
+                  {source === "track" ? "Start this track" : "Plan my steps"}
                 </Button>
               </DialogFooter>
             </form>

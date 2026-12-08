@@ -11,6 +11,7 @@ import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
 import { mindmapOutline } from "@/lib/mindmap/outline";
 import { withAiAllowance } from "@/lib/billing/ai-quota";
 import { IMAGE_DATA_URL } from "@/lib/study/route-access";
+import { trackById } from "@/lib/study/tracks";
 
 /**
  * Your learning goals, planned by the AI tutor.
@@ -19,7 +20,8 @@ import { IMAGE_DATA_URL } from "@/lib/study/route-access";
  *   POST  { title, why?, level?, targetDate?, courseId?, source } -> { id }
  *         source: { kind: "text" } | { kind: "homework", image, text?, drawingId? }
  *               | { kind: "flashcards", deck } | { kind: "mindmap", code, drawingId? }
- *         The tutor splits it into steps (one AI use).
+ *               | { kind: "track", track } (a ready-made course: no AI)
+ *         The tutor splits it into steps (one AI use), except for a track.
  *
  * Members only.
  */
@@ -42,6 +44,7 @@ const bodySchema = z.object({
     }),
     z.object({ kind: z.literal("flashcards"), deck: z.string().trim().min(1).max(200) }),
     z.object({ kind: z.literal("mindmap"), code: z.string().min(1).max(MINDMAP_SOURCE_MAX), drawingId: z.uuid().optional() }),
+    z.object({ kind: z.literal("track"), track: z.string().max(40) }),
   ]),
 });
 
@@ -101,6 +104,28 @@ export async function POST(request: Request) {
   if (b.courseId) {
     const [c] = await db.select({ id: courses.id }).from(courses).where(and(eq(courses.id, b.courseId), eq(courses.userId, user.id)));
     if (!c) return Response.json({ error: "Course not found." }, { status: 404 });
+  }
+  if (b.source.kind === "track") {
+    const track = trackById(b.source.track);
+    if (!track) return Response.json({ error: "There's no such course track." }, { status: 404 });
+    const source = b.source.kind;
+    const id = await db.transaction(async (tx) => {
+      const [g] = await tx
+        .insert(goals)
+        .values({
+          userId: user.id,
+          title: b.title || track.title,
+          why: b.why || null,
+          targetDate: b.targetDate ?? null,
+          courseId: b.courseId ?? null,
+          source,
+          tutorNote: track.note,
+        })
+        .returning({ id: goals.id });
+      await tx.insert(goalSteps).values(track.steps.map((st, i) => ({ goalId: g.id, position: i, title: st.title, detail: st.detail })));
+      return g.id;
+    });
+    return Response.json({ id }, { status: 201 });
   }
   let drawingId: string | null = null;
   if ((b.source.kind === "homework" || b.source.kind === "mindmap") && b.source.drawingId) {

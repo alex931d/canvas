@@ -1,0 +1,141 @@
+/*
+ * Course tracks: ready-made goals for whole university courses, each a
+ * list of steps in the usual teaching order with what each covers (the
+ * detail is what tests on the step ask about). Starting one uses no AI.
+ */
+
+export type TrackStep = { title: string; detail: string };
+export type Track = { id: string; title: string; subject: string; blurb: string; note: string; steps: TrackStep[] };
+
+const s = (title: string, detail: string): TrackStep => ({ title, detail });
+
+export const TRACKS: Track[] = [
+  {
+    id: "calc1",
+    title: "Calculus I",
+    subject: "Calculus",
+    blurb: "Limits, derivatives and their uses, and first integrals.",
+    note: "Work through the steps in order: each one leans on the last. Use the graph's tangent and area tools to see what the symbols mean.",
+    steps: [
+      s("Functions and their graphs", "Domain and range, composition, inverses, transformations of graphs, and the graphs of polynomial, rational, exponential, logarithmic and trigonometric functions."),
+      s("Limits", "The idea of a limit, one-sided limits, limit laws, limits at infinity and infinite limits, and the squeeze theorem."),
+      s("Continuity", "Continuity at a point and on an interval, kinds of discontinuity, and the intermediate value theorem."),
+      s("The derivative", "The derivative as the limit of difference quotients, as the slope of the tangent and as a rate of change; differentiability."),
+      s("Differentiation rules", "Power, product, quotient and chain rules; derivatives of trigonometric, exponential and logarithmic functions."),
+      s("Implicit differentiation and related rates", "Differentiating equations in x and y, derivatives of inverse functions, and related-rates problems."),
+      s("Curve sketching", "Increasing and decreasing, critical points, the first and second derivative tests, concavity, inflection points and asymptotes."),
+      s("Optimisation", "Setting up and solving maximum and minimum problems, including checking endpoints."),
+      s("Linear approximation and L'Hôpital's rule", "Tangent-line approximations, differentials, Newton's method and indeterminate forms."),
+      s("Antiderivatives", "Indefinite integrals, basic antiderivative rules and simple initial-value problems."),
+      s("The definite integral", "Riemann sums (left, right, midpoint, trapezoid), the definite integral as a limit and as signed area."),
+      s("The fundamental theorem of calculus", "Both parts of the fundamental theorem, evaluating definite integrals, and u-substitution."),
+    ],
+  },
+  {
+    id: "calc2",
+    title: "Calculus II",
+    subject: "Calculus",
+    blurb: "Integration techniques, applications, sequences and series.",
+    note: "Integration techniques are a toolkit: practise picking the right one as much as carrying it out.",
+    steps: [
+      s("Areas and volumes", "Area between curves, volumes by slicing, discs and washers, and cylindrical shells."),
+      s("Integration by parts", "The formula, choosing u and dv, repeated parts and tabular integration."),
+      s("Trigonometric integrals and substitution", "Powers of sine, cosine, tangent and secant, and trigonometric substitution."),
+      s("Partial fractions", "Decomposing rational functions with linear and quadratic factors, and integrating them."),
+      s("Improper integrals", "Infinite limits of integration and infinite integrands; convergence and comparison."),
+      s("Arc length, surface area and other applications", "Arc length, surface area of revolution, work, and centres of mass."),
+      s("Differential equations", "Separable equations, slope fields, Euler's method, and exponential growth and decay."),
+      s("Sequences", "Limits of sequences, monotone and bounded sequences."),
+      s("Series and convergence tests", "Geometric and telescoping series, the divergence, integral, comparison, ratio, root and alternating series tests."),
+      s("Power series", "Radius and interval of convergence, and differentiating and integrating power series."),
+      s("Taylor and Maclaurin series", "Building Taylor series, standard series, Taylor polynomials and the remainder estimate."),
+      s("Parametric and polar curves", "Calculus with parametric equations and polar coordinates: slopes, areas and arc lengths."),
+    ],
+  },
+  {
+    id: "calc3",
+    title: "Calculus III",
+    subject: "Calculus",
+    blurb: "Vectors, functions of several variables, multiple integrals and vector calculus.",
+    note: "Draw everything: 3D surfaces, contour plots and vector fields on the graph make these ideas much easier to see.",
+    steps: [
+      s("Vectors and the geometry of space", "Vectors in 3D, dot and cross products, lines and planes."),
+      s("Vector functions and space curves", "Derivatives and integrals of vector functions, arc length, curvature, velocity and acceleration."),
+      s("Functions of several variables", "Graphs as surfaces, level curves and contour plots, limits and continuity."),
+      s("Partial derivatives", "Partial derivatives, tangent planes, linear approximation and the multivariable chain rule."),
+      s("Gradients and directional derivatives", "The gradient vector, directional derivatives and the direction of steepest increase."),
+      s("Optimisation in several variables", "Critical points, the second derivative test, and Lagrange multipliers."),
+      s("Double integrals", "Double integrals over rectangles and general regions, changing the order, and polar coordinates."),
+      s("Triple integrals", "Triple integrals in rectangular, cylindrical and spherical coordinates, and change of variables with the Jacobian."),
+      s("Vector fields and line integrals", "Vector fields, line integrals of scalar functions and of vector fields, and conservative fields."),
+      s("Green's theorem", "Green's theorem for circulation and flux in the plane."),
+      s("Surface integrals", "Parametric surfaces, surface integrals and flux."),
+      s("Stokes' and the divergence theorem", "Curl and divergence, Stokes' theorem and the divergence theorem."),
+    ],
+  },
+  {
+    id: "linalg",
+    title: "Linear Algebra",
+    subject: "Linear algebra",
+    blurb: "Systems, matrices, vector spaces, eigenvalues and orthogonality.",
+    note: "The Matrices tab in Math tools shows every row operation: check your hand working against it.",
+    steps: [
+      s("Systems of linear equations", "Writing systems as augmented matrices, row operations, echelon and reduced echelon form, and solution sets."),
+      s("Matrix algebra", "Matrix addition and multiplication, transposes, and the rules (and non-rules) of matrix arithmetic."),
+      s("Inverses", "Invertible matrices, finding inverses by row reducing [A | I], and the invertible matrix theorem."),
+      s("Determinants", "Cofactor expansion, how row operations change a determinant, and det(AB) = det A det B."),
+      s("Vector spaces and subspaces", "The vector space axioms, subspaces, span, and the column and null spaces."),
+      s("Linear independence, bases and dimension", "Independence, bases, coordinates, dimension, and rank plus nullity."),
+      s("Linear transformations", "Linear maps, their matrices, kernel and image, and change of basis."),
+      s("Eigenvalues and eigenvectors", "The characteristic polynomial, eigenspaces, and algebraic and geometric multiplicity."),
+      s("Diagonalisation", "When a matrix is diagonalisable, A = PDP⁻¹, and powers of matrices."),
+      s("Orthogonality", "Inner products, orthogonal sets, projections, and the Gram–Schmidt process."),
+      s("Least squares", "Normal equations and least-squares solutions of inconsistent systems."),
+      s("Symmetric matrices and the SVD", "The spectral theorem, quadratic forms, and the singular value decomposition."),
+    ],
+  },
+  {
+    id: "absalg",
+    title: "Abstract Algebra",
+    subject: "Abstract algebra",
+    blurb: "Groups, subgroups, homomorphisms, quotients, rings and fields.",
+    note: "Use the Groups and Permutations tabs to test ideas on small examples before proving them in general.",
+    steps: [
+      s("Sets, functions and relations", "Injective, surjective and bijective maps, equivalence relations and partitions, and modular arithmetic."),
+      s("Groups", "The group axioms, examples (ℤₙ, Uₙ, Dₙ, Sₙ, matrix groups), Cayley tables, and the order of an element."),
+      s("Subgroups", "Subgroup tests, cyclic subgroups, the centre, and subgroups generated by a set."),
+      s("Cyclic groups", "Generators, the subgroups of a cyclic group, and the fundamental theorem of cyclic groups."),
+      s("Permutation groups", "Cycle notation, products of cycles, order and sign, and the alternating group."),
+      s("Cosets and Lagrange's theorem", "Left and right cosets, index, Lagrange's theorem and its corollaries."),
+      s("Homomorphisms and isomorphisms", "Homomorphisms, kernels and images, isomorphisms, and Cayley's theorem."),
+      s("Normal subgroups and quotient groups", "Normality, building G/N, and the first isomorphism theorem."),
+      s("Direct products and finite abelian groups", "External direct products and the classification of finite abelian groups."),
+      s("Group actions and the Sylow theorems", "Orbits and stabilisers, the class equation, and the Sylow theorems."),
+      s("Rings", "Rings, subrings, ideals, integral domains, and ring homomorphisms."),
+      s("Fields and polynomial rings", "Fields, polynomial rings, irreducibility, and quotient rings that are fields."),
+    ],
+  },
+  {
+    id: "circuits",
+    title: "Circuits",
+    subject: "Engineering",
+    blurb: "DC circuit analysis, then capacitors, inductors and AC.",
+    note: "Check every answer with the Circuits tab in Math tools: it solves any DC circuit exactly.",
+    steps: [
+      s("Charge, current, voltage and power", "Units, passive sign convention, and power absorbed and delivered."),
+      s("Ohm's law and Kirchhoff's laws", "Ohm's law, Kirchhoff's current and voltage laws, and simple circuits."),
+      s("Series and parallel resistors", "Equivalent resistance, voltage and current dividers."),
+      s("Nodal analysis", "Node voltages, KCL at each node, supernodes, and solving the equations."),
+      s("Mesh analysis", "Mesh currents, KVL round each mesh, and supermeshes."),
+      s("Superposition and source transformation", "Linearity, superposition with several sources, and source transformations."),
+      s("Thévenin and Norton equivalents", "Finding Thévenin and Norton equivalents, and maximum power transfer."),
+      s("Operational amplifiers", "The ideal op-amp, inverting and non-inverting amplifiers, summers and followers."),
+      s("Capacitors and inductors", "Their equations, energy stored, and series and parallel combinations."),
+      s("First-order circuits", "RC and RL circuits, natural and step responses, and time constants."),
+      s("Second-order circuits", "RLC circuits, overdamped, critically damped and underdamped responses."),
+      s("AC circuits and phasors", "Sinusoids, phasors, impedance, and AC power."),
+    ],
+  },
+];
+
+export const trackById = (id: string) => TRACKS.find((t) => t.id === id) ?? null;
