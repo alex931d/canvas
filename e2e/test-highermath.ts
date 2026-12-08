@@ -26,6 +26,9 @@ import {
   type Group,
 } from "../src/lib/math/groups";
 import { layoutTheorem, theoremHeading, theoremNumbers } from "../src/lib/canvas/theorem-render";
+import { parseNetlist, show, solveCircuit } from "../src/lib/math/circuit";
+import { circuitFigure } from "../src/lib/math/circuit-figure";
+import { forceFigure, forceLines, sumForces } from "../src/lib/math/forces";
 import { latticeOrbit } from "../src/lib/math/algebra-figures";
 import { run as runOrbit } from "../src/lib/mindmap/orbit";
 import { layoutMap } from "../src/lib/mindmap/layout";
@@ -313,6 +316,67 @@ const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math
   check("display math gets its own line", disp.lines.some((l) => l.display) && disp.lines.length === 3, disp.lines.map((l) => l.pieces.map((p) => p.text)));
   const proof = layoutTheorem({ kind: "proof", title: "", body: "Easy.", w: 400 }, null, measure, () => null);
   check("a proof ends with ∎", proof.lines.at(-1)!.pieces.at(-1)!.text === "∎");
+}
+
+
+// ---- circuits
+{
+  const solve = (t: string) => {
+    const c = parseNetlist(t);
+    if ("error" in c) throw new Error(c.error);
+    const s = solveCircuit(c);
+    if ("error" in s) throw new Error(s.error);
+    return { c, s, v: (n: string) => s.voltages.get(n)!.toString(), part: (name: string) => s.parts.find((p) => p.part.name === name)! };
+  };
+  const div = solve("V1 a 0 12\nR1 a b 4\nR2 b 0 8");
+  check("divider: b is 8 V", div.v("b") === "8" && div.v("a") === "12");
+  check("divider: 1 A through R1", div.part("R1").i.toString() === "1");
+  check("the battery gives 12 W", div.part("V1").p.toString() === "-12");
+  const sp = solve("V1 a 0 9\nR1 a b 2\nR2 b 0 6\nR3 b 0 3");
+  check("series-parallel: b = 9/2 V", sp.v("b") === "9/2" && sp.part("R1").i.toString() === "9/4");
+  const cs = solve("I1 0 a 2\nR1 a 0 10\nR2 a b 5\nR3 b 0 5");
+  check("current source: a = 10 V", cs.v("a") === "10" && cs.part("R3").i.toString() === "1");
+  const wb = solve("V1 top 0 10\nR1 top a 100\nR2 top b 200\nR3 a 0 200\nR4 b 0 400\nR5 a b 1k");
+  check("balanced bridge: no current in the middle", wb.part("R5").i.isZero());
+  const pw = solve("V1 a 0 10\nR1 a b 5\nR2 b 0 10\nR3 b c 5\nV2 c 0 5");
+  const total = pw.s.parts.reduce((t, p) => t.add(p.p), pw.s.parts[0].p.sub(pw.s.parts[0].p));
+  check("power adds up to zero", total.isZero());
+  check("values with k", (parseNetlist("V1 a 0 5\nR1 a 0 2.2k") as { parts: { value: { toString(): string } }[] }).parts[1].value.toString() === "2200");
+  const err = (t: string) => {
+    const c = parseNetlist(t);
+    return "error" in c ? c.error : (solveCircuit(c) as { error?: string }).error ?? "";
+  };
+  check("needs a ground", /ground/.test(err("V1 a b 5\nR1 a b 3")));
+  check("loose node", /isn't connected/.test(err("V1 a 0 5\nR1 a 0 3\nR2 x y 3")));
+  check("two sources in a loop", /no single answer/.test(err("V1 a 0 5\nV2 a 0 6")));
+  check("bad value", /isn't a value/.test(err("R1 a 0 lots")));
+  check("zero ohms", /more than 0/.test(err("V1 a 0 5\nR1 a 0 0")));
+  check("show", show(div.s.voltages.get("b")!, "V") === "8 V" && /4\/3 V ≈ 1.3333 V/.test(show(sp.s.voltages.get("b")!.div(sp.s.voltages.get("b")!).mul(new Frac(4n, 3n)), "V")));
+  const fig = circuitFigure(sp.c, sp.s, "#201f24");
+  check("diagram has parts and labels", fig.filter((p) => p.type === "line").length > 20 && fig.some((p) => p.type === "text" && /b: 9\/2 V|b: 4.5 V/.test(p.text)), fig.filter((p) => p.type === "text").map((p) => (p as { text: string }).text));
+}
+
+// ---- forces
+{
+  const slope = sumForces([
+    { name: "W", mag: 49, angle: 270, x: 0, y: 0 },
+    { name: "N", mag: 49 * Math.cos(Math.PI / 6), angle: 120, x: 0, y: 0 },
+    { name: "f", mag: 24.5, angle: 30, x: 0, y: 0 },
+  ]);
+  check("block on a slope is balanced", slope.balanced && slope.dir === null, slope);
+  const push = sumForces([{ name: "F", mag: 10, angle: 0, x: 0, y: 0 }, { name: "G", mag: 10, angle: 90, x: 0, y: 0 }]);
+  check("net force and direction", Math.abs(push.net - Math.SQRT2 * 10) < 1e-9 && Math.abs(push.dir! - 45) < 1e-9);
+  const beam = sumForces([
+    { name: "R1", mag: 400, angle: 90, x: -3, y: 0 },
+    { name: "R2", mag: 200, angle: 90, x: 3, y: 0 },
+    { name: "W", mag: 600, angle: 270, x: -1, y: 0 },
+  ]);
+  check("beam: forces and moments balance", beam.balanced && beam.moment === 0);
+  const turning = sumForces([{ name: "F", mag: 10, angle: 90, x: 2, y: 0 }, { name: "G", mag: 10, angle: 270, x: -2, y: 0 }]);
+  check("a couple turns without moving", turning.net === 0 && turning.moment === 40 && !turning.balanced);
+  const lines = forceLines([{ name: "F", mag: 10, angle: 0, x: 0, y: 0 }], 2);
+  check("working includes a = F/m", lines.some((l) => /a = \\frac/.test(l) && /= 5\\,/.test(l)), lines);
+  check("diagram arrows", forceFigure([{ name: "F", mag: 10, angle: 30, x: 0, y: 0 }, { name: "G", mag: 5, angle: 90, x: 0, y: 0 }], "box", 4, "#000000", true).filter((p) => p.type === "line" && p.arrow).length === 2 + 2 + 1);
 }
 
 console.log(`highermath: ${passed} passed, ${failed} failed`);

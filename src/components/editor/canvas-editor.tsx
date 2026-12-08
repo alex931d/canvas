@@ -968,9 +968,9 @@ export function CanvasEditor({
     {
       id: "math-tools",
       label: "Math tools",
-      hint: locked("math-tools") ? MEMBERS_HINT : "Triangles, trig, matrices, groups, permutations, proofs",
+      hint: locked("math-tools") ? MEMBERS_HINT : "Triangles, trig, matrices, groups, circuits, forces, proofs",
       words:
-        "geometry trigonometry triangle unit circle sin cos tan proof theorem definition lemma corollary matrix matrices determinant inverse eigenvalue eigenvector rref row reduce linear algebra system group cayley table subgroup coset lattice permutation cycle abstract algebra",
+        "geometry trigonometry triangle unit circle sin cos tan proof theorem definition lemma corollary matrix matrices determinant inverse eigenvalue eigenvector rref row reduce linear algebra system group cayley table subgroup coset lattice permutation cycle abstract algebra circuit resistor voltage current ohm kirchhoff engineering force free body diagram moment physics",
       Icon: Sigma,
       run: () => openMathTab(mathTab === "worksheet" ? "triangle" : mathTab),
     },
