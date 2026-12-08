@@ -65,7 +65,7 @@ import type { MemberFeature } from "@/lib/billing/plan";
 import type { DrawEffect } from "@/lib/preferences";
 import { EquationEditor, type EquationValue } from "../equation-editor";
 import { FlashcardEditor } from "../flashcard-editor";
-import { graphPointAt } from "@/lib/canvas/graph-render";
+import { graphPointAt, is3d } from "@/lib/canvas/graph-render";
 import { GraphEditor, type GraphEditorHandle } from "../graph-editor";
 import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanban-editor";
 import { MathCard, type MathState } from "../math-card";
@@ -257,6 +257,8 @@ export function Board({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const kanbanEditorRef = useRef<KanbanEditorHandle>(null);
   const graphEditorRef = useRef<GraphEditorHandle>(null);
+  /** Where a drag turning a 3D graph was last. */
+  const turnRef = useRef<{ x: number; y: number } | null>(null);
   /** Drawing and to-do board effects (created before the first paint, below). */
   const fxRef = useRef<ElementEffects | null>(null);
   const kanbanFxRef = useRef<KanbanEffects | null>(null);
@@ -1214,6 +1216,12 @@ export function Board({
       const g = graphPreview ?? graphEdit;
       const { sx, sy } = eventPoint(e);
       const w = screenToWorld(sx, sy);
+      // A drag on a 3D surface being edited turns it.
+      if (is3d(g) && graphPointAt(g, w.x, w.y)) {
+        turnRef.current = { x: sx, y: sy };
+        e.currentTarget.setPointerCapture(e.pointerId);
+        return;
+      }
       const at = g.fns.some((f) => f.kind === "slope") ? graphPointAt(g, w.x, w.y) : null;
       if (at && graphEditorRef.current?.addSeed(at)) return;
       finishGraphEdit(true);
@@ -1365,6 +1373,11 @@ export function Board({
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const { sx, sy } = eventPoint(e);
+    if (turnRef.current) {
+      graphEditorRef.current?.turn(sx - turnRef.current.x, sy - turnRef.current.y);
+      turnRef.current = { x: sx, y: sy };
+      return;
+    }
     if (pointersRef.current.has(e.pointerId)) pointersRef.current.set(e.pointerId, { x: sx, y: sy });
     const p = screenToWorld(sx, sy);
     hoverRef.current = p;
@@ -1488,6 +1501,10 @@ export function Board({
 
   const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
     pointersRef.current.delete(e.pointerId);
+    if (turnRef.current) {
+      turnRef.current = null;
+      return;
+    }
     const inter = interRef.current;
     if (inter.kind === "pinch") {
       if (pointersRef.current.size === 0) interRef.current = { kind: "none" };
