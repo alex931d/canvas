@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 import { useCaptcha } from "./captcha";
 import { Field, FormError, FormNotice, PasswordInput, SubmitButton, linkClass } from "./form-parts";
 
-const heading = "text-[32px] leading-tight font-bold";
+const heading = "headline text-[40px] leading-[1.05]";
 const lead = "text-sm leading-relaxed text-grey-500";
 
 /** Counts down from `seconds`, starting over whenever `restartKey` changes. */

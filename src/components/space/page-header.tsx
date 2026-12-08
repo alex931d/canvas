@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 
 /*
  * The top of a page in the study-space style: a wide cover picture, an
- * emoji tile overlapping its bottom edge, the title in monospace and a
- * quote line with a rule beside it. Used by the dashboard (editable there,
+ * emoji tile overlapping its bottom edge, a bold title and a quote line
+ * with a rule beside it. Used by the dashboard (editable there,
  * see space-header.tsx) and the public pages.
  */
 
@@ -23,6 +23,8 @@ export function CoverBanner({
     <div
       className={cn(
         "group/cover relative h-[160px] w-full overflow-hidden bg-grey-100 sm:h-[210px] lg:h-[240px]",
+        // The pixel art reads best a little muted on the dark page.
+        "dark:[&_img]:brightness-[0.82]",
         className,
       )}
     >
@@ -57,13 +59,13 @@ export function PageTitle({
     <div className={cn("relative", className)}>
       <div
         aria-hidden
-        className="relative z-10 -mt-11 mb-4 grid size-[84px] place-items-center rounded-2xl bg-white text-[48px] leading-none shadow-float sm:-mt-12 sm:size-24 sm:text-[56px]"
+        className="relative z-10 -mt-10 mb-5 ml-5 grid size-[76px] place-items-center rounded-xl border bg-card text-[42px] leading-none sm:-mt-11 sm:size-[84px] sm:text-[46px]"
       >
         {icon}
       </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <h1
-          className="font-mono text-[30px] leading-tight font-semibold tracking-tight sm:text-[40px]"
+          className="headline text-[44px] leading-[1.02] sm:text-[60px]"
           data-testid={titleTestId}
         >
           {title}
@@ -75,7 +77,7 @@ export function PageTitle({
         ) : null}
       </div>
       {quote ? (
-        <p className="mt-4 border-l-[3px] border-grey-900 pl-4 font-mono text-sm leading-relaxed font-medium tracking-wide text-grey-900/80 sm:text-base">
+        <p className="mt-3 font-serif text-lg leading-snug text-grey-500 italic sm:text-xl">
           {quote}
         </p>
       ) : null}
@@ -83,7 +85,10 @@ export function PageTitle({
   );
 }
 
-/** A section's heading in the study-space style: spaced-out monospace, with a hairline under it. */
+/** A box: a card with a hairline edge (globals.css .box). Sections with a SpaceHeading sit in one. */
+export const BOX = "box p-5 sm:p-6";
+
+/** A box's heading: in the serif, with its action (a pill button, a link) at the right. */
 export function SpaceHeading({
   children,
   action,
@@ -98,13 +103,13 @@ export function SpaceHeading({
   return (
     <div
       className={cn(
-        "mb-4 flex items-center justify-between gap-3 border-b border-grey-100 pb-2.5",
+        "mb-5 flex min-h-9 items-end justify-between gap-3 border-b pb-3",
         className,
       )}
     >
       <h2
         id={id}
-        className="font-mono text-sm font-semibold tracking-[0.22em] text-grey-900"
+        className="headline text-[30px] leading-none text-grey-900"
       >
         {children}
       </h2>

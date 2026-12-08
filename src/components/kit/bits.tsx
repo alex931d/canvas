@@ -49,7 +49,7 @@ export function Kbd({
 /** A beige placeholder, a shade darker than the page so it shows on beige and on white, that shimmers while something loads (still, with reduced motion). */
 export function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-ui="skeleton" aria-hidden className={cn("kit-shimmer rounded-lg bg-[#ebe4dc] dark:bg-grey-100", className)} {...props} />
+    <div data-ui="skeleton" aria-hidden className={cn("kit-shimmer rounded-md bg-[#ebe4dc] dark:bg-grey-100", className)} {...props} />
   );
 }
 
@@ -63,7 +63,7 @@ export function Separator({
       data-ui="separator"
       role="separator"
       aria-orientation={orientation}
-      className={cn("shrink-0 bg-beige-500/30", orientation === "horizontal" ? "h-px w-full" : "h-6 w-px", className)}
+      className={cn("shrink-0 bg-border", orientation === "horizontal" ? "h-px w-full" : "h-6 w-px", className)}
       {...props}
     />
   );

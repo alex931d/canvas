@@ -39,6 +39,8 @@ const browser = await puppeteer.launch({ executablePath: CHROME, headless: true,
 const page = await browser.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
+// A reload right after a change may ask to leave the page; say yes (what was saved is checked after).
+page.on("dialog", (d) => void d.accept());
 
 // A member with a drawing: three lines of working inside a frame.
 const me = await signUp(page, { name: "Priya Patel" });
@@ -159,7 +161,7 @@ check(
 );
 
 // ------------------------------------------------------------ kept for next time
-await page.reload({ waitUntil: "load" });
+await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15_000 });
 await sleep(600);
 const usesNow = aiUses();

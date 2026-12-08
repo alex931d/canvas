@@ -54,7 +54,7 @@ const codeMail = await waitForEmail(a.email, /is your Studiables code/);
 await page.type("#code", /(\d{4}) (\d{4})/.exec(codeMail.text).slice(1).join(""));
 await page.click("form:has(#code) button[type=submit]");
 // The redirect is a client-side navigation: wait for the pricing page itself.
-const START = "xpath/.//button[normalize-space()='Start membership']";
+const START = "xpath/.//button[normalize-space()='Continue to checkout']";
 await page
   .waitForFunction(() => location.pathname === "/pricing", { timeout: 15_000 })
   .then(() => page.waitForSelector(START, { timeout: 10_000 }))

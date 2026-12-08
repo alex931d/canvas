@@ -27,7 +27,7 @@ function subscribeTick(cb: () => void) {
   };
 }
 /** The time now, to the second (null while rendering on the server). */
-function useNow(): number | null {
+export function useNow(): number | null {
   return useSyncExternalStore(
     subscribeTick,
     () => Math.floor(Date.now() / 1000) * 1000,
@@ -65,15 +65,11 @@ function Bar({ label, value }: { label: string; value: number }) {
       aria-valuemin={0}
       aria-valuemax={100}
     >
-      <span className="relative h-8 flex-1 rounded-md border-2 border-grey-900 p-[3px]">
-        <span
-          className="block h-full rounded-[3px] bg-grey-900 transition-[width] duration-700"
-          style={{ width: `${pct}%` }}
-        />
+      <span className="w-14 shrink-0 text-[13px] text-grey-500">{label}</span>
+      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-grey-100">
+        <span className="block h-full rounded-full bg-grey-900 transition-[width] duration-700" style={{ width: `${pct}%` }} />
       </span>
-      <span className="w-[86px] shrink-0 font-mono text-xs text-grey-900">
-        {label}: {pct}%
-      </span>
+      <span className="w-9 shrink-0 text-right font-mono text-[11px] text-grey-500 tabular-nums">{pct}%</span>
     </div>
   );
 }
@@ -97,10 +93,10 @@ export function ClockCard() {
   );
   const p = d ? progressOf(d) : null;
   return (
-    <section aria-label="Clock" className="grid gap-4 rounded-2xl bg-card p-5">
+    <section aria-label="Clock" className="grid gap-5 px-1 pt-1">
       <div className="flex items-center gap-4">
         <svg viewBox="0 0 120 120" className="size-24 shrink-0" aria-hidden>
-          <circle cx="60" cy="60" r="56" className="fill-beige-100" />
+          <circle cx="60" cy="60" r="56" className="fill-none" />
           {Array.from({ length: 12 }, (_, i) => (
             <line
               key={i}
@@ -124,7 +120,7 @@ export function ClockCard() {
         </svg>
         <div className="min-w-0">
           <p
-            className="font-mono text-xl font-semibold whitespace-nowrap tabular-nums"
+            className="font-mono text-xl font-medium whitespace-nowrap tabular-nums"
             suppressHydrationWarning
             data-testid="clock-time"
           >
@@ -137,7 +133,7 @@ export function ClockCard() {
               : "--:--:--"}
           </p>
           <p
-            className="font-mono text-sm text-grey-500"
+            className="text-sm text-grey-500"
             suppressHydrationWarning
           >
             {d
@@ -150,7 +146,7 @@ export function ClockCard() {
           </p>
         </div>
       </div>
-      <div className="grid gap-2">
+      <div className="grid gap-2.5">
         <Bar label="Year" value={p?.year ?? 0} />
         <Bar label="Month" value={p?.month ?? 0} />
         <Bar label="Week" value={p?.week ?? 0} />
@@ -253,9 +249,13 @@ export function Pomodoro() {
   return (
     <section
       aria-label="Pomodoro timer"
-      className="ink-island grid gap-4 rounded-2xl bg-grey-900 p-5 text-white"
+      className="ink-island relative isolate grid gap-4 overflow-hidden rounded-[5px] border border-white/10 bg-grey-900 p-5 text-white"
       data-testid="pomodoro"
     >
+      {/* A pixel-art night street behind the timer, darkened so the digits read. */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small decorative cover, scaled crisply */}
+      <img src="/covers/night-small.webp" alt="" aria-hidden className="pixelated absolute inset-0 -z-10 size-full object-cover opacity-55" draggable={false} />
+      <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-b from-black/35 via-black/50 to-black/75" />
       <div
         className="flex flex-wrap justify-center gap-1.5"
         role="radiogroup"
@@ -269,10 +269,10 @@ export function Pomodoro() {
             aria-checked={mode === m.id}
             onClick={() => pick(m.id)}
             className={cn(
-              "rounded-full px-3 py-1 text-xs font-bold outline-none focus-visible:ring-2 focus-visible:ring-green",
+              "rounded-full px-3 py-1 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-green",
               mode === m.id
-                ? "bg-white text-grey-900"
-                : "text-white/80 ring-1 ring-white/25 hover:bg-white/10",
+                ? "bg-white text-[#201f24]"
+                : "bg-black/30 text-white ring-1 ring-white/40 hover:bg-white/10",
             )}
           >
             {m.label}
@@ -291,7 +291,7 @@ export function Pomodoro() {
               cy="60"
               r={r}
               fill="none"
-              stroke="rgb(255 255 255 / 0.12)"
+              stroke="rgb(255 255 255 / 0.14)"
               strokeWidth="6"
             />
             <circle
@@ -308,7 +308,7 @@ export function Pomodoro() {
             />
           </svg>
           <span
-            className="font-mono text-3xl font-semibold tabular-nums"
+            className="text-[44px] leading-none font-bold tracking-tight tabular-nums"
             role="timer"
             aria-live="off"
             data-testid="pomodoro-time"
@@ -320,6 +320,7 @@ export function Pomodoro() {
         <div className="flex gap-2">
           <Button
             variant="light"
+            className="min-w-28 rounded-full border-transparent bg-white text-[#201f24] hover:bg-white/90"
             onClick={toggle}
             data-testid="pomodoro-toggle"
           >
@@ -335,7 +336,7 @@ export function Pomodoro() {
             <RotateCcw /> Reset
           </Button>
         </div>
-        <p className="font-mono text-xs text-white/60">
+        <p className="text-xs text-white/70">
           {done
             ? `${done} focus ${done === 1 ? "session" : "sessions"} done`
             : "25 minutes of focus, then a break"}
@@ -347,30 +348,14 @@ export function Pomodoro() {
 
 // ------------------------------------------------------------------ this week
 
-const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const DAY_BG = [
-  "bg-pastel-lavender",
-  "bg-pastel-pink",
-  "bg-pastel-rose",
-  "bg-pastel-peach",
-  "bg-pastel-butter",
-  "bg-pastel-mint",
-  "bg-pastel-sky",
-];
+const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-export function WeekStrip({
-  week,
-}: {
-  week: { tests: number; cards: number; drawings: number }[];
-}) {
+export function WeekStrip({ week }: { week: { tests: number; cards: number; drawings: number }[] }) {
   const now = useNow();
   const today = now ? (new Date(now).getDay() + 6) % 7 : -1;
+  const most = Math.max(4, ...week.map((d) => d.tests + d.cards + d.drawings));
   return (
-    <ol
-      className="grid grid-cols-7 gap-2 sm:gap-3"
-      aria-label="This week"
-      data-testid="week-strip"
-    >
+    <ol className="mt-1 grid grid-cols-7 gap-1.5" aria-label="This week" data-testid="week-strip">
       {week.map((d, i) => {
         const n = d.tests + d.cards + d.drawings;
         const parts = [
@@ -381,32 +366,28 @@ export function WeekStrip({
         return (
           <li
             key={DAYS[i]}
-            className={cn(
-              "flex h-14 flex-col justify-between rounded-lg px-2.5 py-2 sm:h-16 sm:px-3",
-              DAY_BG[i],
-              i === today && "ring-2 ring-grey-900",
-            )}
+            className="grid justify-items-center gap-1.5"
             aria-label={`${DAYS[i]}: ${parts.length ? parts.join(", ") : "nothing yet"}${i === today ? " (today)" : ""}`}
           >
-            <span
-              className={cn(
-                "font-mono text-xs",
-                i === today ? "font-semibold" : "text-grey-900/70",
-              )}
-            >
-              {DAYS[i]}
+            <span className={cn("flex h-14 w-full items-end overflow-hidden rounded-md bg-grey-100", i === today && "ring-1 ring-grey-900")} aria-hidden>
+              <span className="block w-full rounded-md bg-green transition-[height]" style={{ height: n ? `${Math.max(14, (n / most) * 100)}%` : 0 }} />
             </span>
-            <span className="flex flex-wrap gap-0.5" aria-hidden>
-              {Array.from({ length: Math.min(n, 8) }, (_, k) => (
-                <span
-                  key={k}
-                  className="size-1.5 rounded-full bg-grey-900/60"
-                />
-              ))}
-            </span>
+            <span className={cn("font-mono text-[10px] tracking-[0.1em] uppercase", i === today ? "text-grey-900" : "text-grey-500")}>{DAYS[i]}</span>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+/** Today, as a small label: "Monday · December 7". */
+export function TodayLabel({ className }: { className?: string }) {
+  const now = useNow();
+  return (
+    <p className={cn("eyebrow", className)} suppressHydrationWarning data-testid="today">
+      {now
+        ? new Date(now).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }).replace(", ", " · ")
+        : "\u00a0"}
+    </p>
   );
 }

@@ -75,7 +75,7 @@ export async function Overview() {
 
       {drawings.length === 0 ? (
         <section className="rounded-xl bg-card px-6 py-14 text-center">
-          <h2 className="text-xl font-bold">No drawings yet</h2>
+          <h2 className="headline text-[26px] leading-tight">No drawings yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
             Start a drawing to sketch, paste screenshots and check your math. Everything saves as you go.
           </p>
@@ -86,7 +86,7 @@ export async function Overview() {
       ) : (
         <section aria-label="All drawings" className="rounded-xl bg-card p-5 md:p-8">
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-bold">All drawings</h2>
+            <h2 className="headline text-[26px] leading-tight">All drawings</h2>
             <p className="text-sm text-muted-foreground">Most recent first</p>
           </div>
           <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
@@ -132,7 +132,7 @@ export async function Overview() {
       {shared.length > 0 ? (
         <section aria-label="Shared with you" className="mt-8 rounded-xl bg-card p-5 md:p-8">
           <div className="mb-5 flex items-center justify-between">
-            <h2 className="text-xl font-bold">Shared with you</h2>
+            <h2 className="headline text-[26px] leading-tight">Shared with you</h2>
             <p className="text-sm text-muted-foreground">Edits show up live for everyone</p>
           </div>
           <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
@@ -161,7 +161,7 @@ export async function Overview() {
 
       <section aria-label="Team workspaces" className="mt-8 rounded-xl bg-card p-5 md:p-8">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-bold">Team workspaces</h2>
+          <h2 className="headline text-[26px] leading-tight">Team workspaces</h2>
           <Link href="/workspaces" className="text-sm font-bold text-green underline-offset-4 hover:underline">
             {teams.length ? "All workspaces" : "Start one"}
           </Link>
@@ -222,7 +222,7 @@ export async function FreeOverview({ ended }: { ended: boolean }) {
       <section
         aria-label="Your plan"
         data-testid="free-plan"
-        className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-4 rounded-xl bg-grey-900 px-6 py-5 text-white sm:mb-8"
+        className="mb-6 flex flex-wrap items-center gap-x-8 gap-y-4 ink-island border border-white/10 rounded-xl bg-grey-900 px-6 py-5 text-white sm:mb-8"
       >
         <div className="min-w-0 flex-1">
           <p className="font-bold">{ended || deleteOn ? "Your membership has ended" : "You're on the free plan"}</p>

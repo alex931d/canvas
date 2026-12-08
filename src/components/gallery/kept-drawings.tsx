@@ -40,7 +40,7 @@ export function KeptDrawings({ drawings }: { drawings: KeptDrawing[] }) {
     <section aria-label="Drawings in your account" className="mb-8 rounded-xl bg-card p-5 md:p-8" data-testid="kept-drawings">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold">In your account</h2>
+          <h2 className="headline text-[26px] leading-tight">In your account</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Move them into this browser to keep them on the free plan.
           </p>

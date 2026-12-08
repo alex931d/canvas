@@ -27,7 +27,7 @@ async function VerifyCard({ searchParams }: { searchParams: PageProps<"/verify-e
 export default function VerifyEmailPage({ searchParams }: PageProps<"/verify-email">) {
   return (
     <section className="w-full max-w-[560px] rounded-xl bg-card px-5 py-6 sm:p-8">
-      <h1 className="mb-4 text-[32px] leading-tight font-bold">Check your email</h1>
+      <h1 className="headline mb-4 text-[40px] leading-[1.05]">Check your email</h1>
       <Suspense fallback={<div className="h-72" />}>
         <VerifyCard searchParams={searchParams} />
       </Suspense>

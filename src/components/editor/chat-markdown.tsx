@@ -131,7 +131,7 @@ export function ChatMarkdown({ text }: { text: string }) {
         if (b.kind === "math") return <MathSpan key={key} tex={b.tex} display />;
         if (b.kind === "code")
           return (
-            <pre key={key} className="overflow-x-auto rounded-lg bg-grey-900 px-3 py-2 font-mono text-[13px] text-white">
+            <pre key={key} className="overflow-x-auto ink-island border border-white/10 rounded-lg bg-grey-900 px-3 py-2 font-mono text-[13px] text-white">
               {b.text}
             </pre>
           );

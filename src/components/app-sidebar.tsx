@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronsLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 import { BrandIcon, BrandName } from "@/components/brand";
 import Link from "next/link";
 import { useSyncExternalStore, type ReactElement, type ReactNode } from "react";
@@ -11,10 +11,11 @@ import { cn } from "@/lib/utils";
 import { SIDEBAR_KEY } from "./app-sidebar-key";
 
 /*
- * Dark sidebar in the dashboard style: lowercase wordmark, nav items with a
- * beige "active" tab and a green edge. On phones it becomes a bar along the
- * bottom; on tablets a rail of icons; on bigger screens the full menu, with a
- * "Minimize menu" toggle that makes it the rail there too.
+ * The menu: the page's own colour with a hairline edge, the serif wordmark,
+ * small monospace section labels, and quiet links where the page you're on
+ * sits in a card. On phones it becomes a bar along the bottom; on tablets a
+ * rail of icons; on bigger screens the full menu, with the panel button by
+ * the wordmark that makes it the rail there too.
  *
  * What the rail looks like is all CSS (the `rail:` variant in globals.css),
  * so it's right from the first paint: the minimized choice is on <html> as
@@ -80,51 +81,55 @@ export function AppSidebar({
     <aside
       data-season={season ?? undefined}
       className={cn(
-        "ink-island group/sidebar fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col rounded-t-lg bg-grey-900 text-grey-300",
-        "md:sticky md:top-0 md:h-dvh md:w-[260px] md:rounded-t-none md:rounded-r-2xl md:transition-[width] md:duration-200 rail:w-[88px]",
+        "group/sidebar fixed inset-x-0 bottom-0 z-40 flex shrink-0 flex-col border-t bg-background text-grey-500",
+        "md:sticky md:top-0 md:h-dvh md:w-[248px] md:border-t-0 md:border-r md:transition-[width] md:duration-200 rail:w-[76px]",
       )}
     >
       {season ? <SidebarSeason theme={season} motion={seasonalMotion} /> : null}
-      <Link
-        href="/"
-        className="hidden h-[101px] shrink-0 items-center px-8 short:h-20 shorter:h-16 text-[32px] leading-none font-extrabold tracking-[-0.04em] text-white md:flex"
-        aria-label="Studiables, all drawings"
-      >
-        <BrandName className="text-[19px] rail:hidden" />
-        <BrandIcon className="hidden size-10 rail:block" />
-      </Link>
+      <div className="hidden h-16 shrink-0 items-center gap-2 border-b px-4 md:flex rail:justify-center rail:px-0">
+        <button
+          type="button"
+          onClick={() => setCollapsed(!collapsed)}
+          // Bigger screens only: on a tablet the menu is always the rail.
+          className="hidden size-8 shrink-0 place-items-center rounded-md text-grey-500 outline-none hover:bg-muted hover:text-grey-900 focus-visible:ring-2 focus-visible:ring-ring lg:grid"
+          aria-label={collapsed ? "Expand menu" : "Minimize menu"}
+          title={collapsed ? "Expand menu" : "Minimize menu"}
+        >
+          <PanelLeft className="size-[18px]" />
+        </button>
+        <Link
+          href="/"
+          className="flex min-w-0 items-center text-grey-900 outline-none focus-visible:ring-2 focus-visible:ring-ring rail:hidden"
+          aria-label="Studiables, home"
+        >
+          <BrandName className="text-[22px]" />
+        </Link>
+        <Link href="/" className="hidden rail:block lg:rail:hidden" aria-label="Studiables, home">
+          <BrandIcon className="size-8" />
+        </Link>
+      </div>
 
-      <nav className="flex min-h-0 flex-1 overflow-x-auto px-2 pt-2 md:block md:overflow-x-visible md:overflow-y-auto md:px-0 md:pt-4 md:pb-2">
+      <nav className="flex min-h-0 flex-1 overflow-x-auto px-2 pt-1.5 md:block md:overflow-x-visible md:overflow-y-auto md:px-3 md:pt-5 md:pb-2">
+        <p className="eyebrow mb-2 hidden px-3 md:block rail:sr-only">Study</p>
         <ul className="flex w-full items-stretch justify-around gap-1 md:block md:space-y-0.5">{children}</ul>
       </nav>
 
-      {footer ? <div className="mx-4 hidden border-t border-white/10 pt-2 pb-1 md:block">{footer}</div> : null}
-
-      <button
-        type="button"
-        onClick={() => setCollapsed(!collapsed)}
-        // Bigger screens only: on a tablet the menu is always the rail.
-        className="mb-6 hidden h-12 shrink-0 items-center gap-4 px-8 short:mb-3 short:h-11 text-base font-bold text-grey-300 transition-colors hover:text-white lg:flex"
-        aria-label={collapsed ? "Expand menu" : "Minimize menu"}
-      >
-        <ChevronsLeft className="size-5 shrink-0 transition-transform rail:rotate-180" />
-        <span className="rail:hidden">Minimize menu</span>
-      </button>
+      {footer ? <div className="hidden border-t px-3 pt-2 pb-3 md:block">{footer}</div> : null}
     </aside>
   );
 }
 
 const itemClass = (active: boolean, compact: boolean) =>
   cn(
-    "group/item relative flex w-full items-center gap-4 font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-green",
+    "group/item relative flex w-full items-center gap-3 font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
     // phones: icon tabs along the bottom bar
-    "h-14 flex-col justify-center gap-1 rounded-t-lg border-b-4 px-3 text-xs md:flex-row md:justify-start md:gap-4 md:rounded-t-none md:rounded-r-xl md:border-b-0 md:border-l-4 md:text-base",
-    compact ? "md:h-11 short:h-9 shorter:h-8" : "md:h-14 short:h-12",
-    "md:w-[calc(100%-24px)] md:pl-7",
-    "rail:w-[calc(100%-12px)] rail:pl-[26px]",
+    "h-14 flex-col justify-center gap-1 rounded-lg px-3 text-[11px] md:flex-row md:justify-start md:border md:text-[14.5px]",
+    compact ? "md:h-9 short:h-8" : "md:h-10 short:h-9",
+    "md:px-3 rail:justify-center rail:px-0",
+    // The page you're on: a card with a hairline edge.
     active
-      ? "border-green bg-beige-100 text-grey-900 [&_svg]:text-green"
-      : "border-transparent text-grey-300 hover:text-white",
+      ? "text-grey-900 md:border-border md:bg-card [&_svg]:text-green"
+      : "border-transparent text-grey-500 hover:text-grey-900 md:hover:bg-muted/70",
     "disabled:pointer-events-none disabled:opacity-35",
   );
 
@@ -142,11 +147,11 @@ type ItemProps = {
 function ItemInner({ icon, label, shortcut }: ItemProps) {
   return (
     <>
-      <span className="flex size-6 shrink-0 items-center justify-center [&_svg]:size-6 md:[&_svg]:size-5">{icon}</span>
+      <span className="flex size-6 shrink-0 items-center justify-center [&_svg]:size-[22px] md:size-5 md:[&_svg]:size-[18px]">{icon}</span>
       <span className="whitespace-nowrap md:truncate rail:sr-only">{label}</span>
       {shortcut ? (
         <span className="ml-auto hidden md:inline-flex rail:hidden">
-          <Kbd tone="dark" className="text-grey-300 uppercase group-hover/item:text-white">
+          <Kbd className="uppercase">
             {shortcut}
           </Kbd>
         </span>
@@ -216,5 +221,5 @@ export function SidebarLink({ href, ...props }: ItemProps & { href: string }) {
 }
 
 export function SidebarSeparator() {
-  return <li aria-hidden className="mx-8 my-3 hidden h-px bg-white/10 md:block shorter:my-2" />;
+  return <li aria-hidden className="mx-3 my-3 hidden h-px bg-border md:block shorter:my-2" />;
 }

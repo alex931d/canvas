@@ -153,7 +153,7 @@ function MolarMassTool({
         </p>
       ) : (
         <>
-          <div className="rounded-xl bg-grey-900 p-5 text-white">
+          <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
             <p className="text-sm text-grey-300">{speciesToText(result.species)}</p>
             <p className="mt-1 text-[32px] leading-tight font-bold tabular-nums" data-testid="molar-mass">
               {fmt(result.mass.total)} <span className="text-lg font-semibold text-grey-300">g/mol</span>
@@ -288,7 +288,7 @@ function BalanceTool({ onInsert, canInsert }: { onInsert: Insert; canInsert: boo
         </p>
       ) : (
         <>
-          <div className="rounded-xl bg-grey-900 p-5 text-white">
+          <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
             <p className="text-sm text-grey-300">Balanced</p>
             <p className="mt-1 text-2xl leading-snug font-bold break-words" data-testid="balanced">
               {result.text}

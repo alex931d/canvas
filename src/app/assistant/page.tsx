@@ -28,7 +28,7 @@ const DESKTOP = JSON.stringify(
 
 function Code({ children }: { children: string }) {
   return (
-    <pre className="overflow-x-auto rounded-lg bg-grey-900 px-4 py-3 font-mono text-sm leading-relaxed whitespace-pre text-white">
+    <pre className="overflow-x-auto ink-island border border-white/10 rounded-lg bg-grey-900 px-4 py-3 font-mono text-sm leading-relaxed whitespace-pre text-white">
       {children}
     </pre>
   );

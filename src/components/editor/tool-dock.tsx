@@ -65,7 +65,7 @@ export function ToolDock({
       aria-disabled={disabled || undefined}
       data-testid="tool-dock"
       className={cn(
-        "absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-2xl bg-grey-900 p-1.5 text-grey-300 shadow-float",
+        "absolute bottom-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-popover p-1.5 text-grey-500 shadow-float",
         disabled && "pointer-events-none opacity-60",
       )}
       onPointerDown={(e) => e.stopPropagation()}
@@ -93,9 +93,9 @@ export function ToolDock({
                 data-tool={isInsert && !active ? undefined : def.label}
                 onClick={() => (opensList ? setOpen(open === group.id ? null : group.id) : onTool(shown))}
                 className={cn(
-                  "grid size-10 place-items-center rounded-xl outline-none transition-colors [&_svg]:size-5",
+                  "grid size-10 place-items-center rounded-full outline-none transition-colors [&_svg]:size-5",
                   "focus-visible:ring-2 focus-visible:ring-green",
-                  active ? "bg-beige-100 text-grey-900 [&_svg]:text-green" : "hover:bg-white/10 hover:text-white",
+                  active ? "bg-primary text-primary-foreground" : "hover:bg-muted hover:text-grey-900",
                 )}
               >
                 <Icon />
@@ -107,7 +107,7 @@ export function ToolDock({
                   <button
                     type="button"
                     aria-label={`More ${group.label.toLowerCase()}`}
-                    className="absolute -top-1 right-0 grid size-4 place-items-center rounded-full bg-grey-900 text-grey-300 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-green max-sm:hidden [&_svg]:size-3"
+                    className="absolute -top-1 right-0 grid size-4 place-items-center rounded-full border bg-popover text-grey-500 outline-none hover:text-grey-900 focus-visible:ring-2 focus-visible:ring-green max-sm:hidden [&_svg]:size-3"
                   >
                     <ChevronUp />
                   </button>
@@ -122,7 +122,7 @@ export function ToolDock({
                         key={id}
                         onSelect={() => pick(id)}
                         aria-current={on || undefined}
-                        className={cn(on && "bg-beige-100 [&_svg]:text-green")}
+                        className={cn(on && "bg-muted [&_svg]:text-green")}
                       >
                         <item.Icon /> <span className="flex-1">{item.label}</span>
                         <Kbd className="uppercase">{item.key}</Kbd>
@@ -138,7 +138,7 @@ export function ToolDock({
 
       {readOnly ? null : (
         <>
-          <span className="mx-1 h-6 w-px bg-white/15" aria-hidden />
+          <span className="mx-1 h-6 w-px bg-border" aria-hidden />
           <DockButton label="Undo" shortcut="⌘Z" onClick={onUndo} disabled={!canUndo}>
             <Undo2 />
           </DockButton>
@@ -147,7 +147,7 @@ export function ToolDock({
           </DockButton>
         </>
       )}
-      <span className="mx-1 h-6 w-px bg-white/15 max-sm:hidden" aria-hidden />
+      <span className="mx-1 h-6 w-px bg-border max-sm:hidden" aria-hidden />
       <DockButton label="Find a tool" shortcut="/" onClick={onSearch} className="max-sm:hidden" testId="tool-search-button">
         <Search />
       </DockButton>
@@ -181,7 +181,7 @@ function DockButton({
         disabled={disabled}
         data-testid={testId}
         className={cn(
-          "grid size-10 place-items-center rounded-xl outline-none transition-colors hover:bg-white/10 hover:text-white [&_svg]:size-5",
+          "grid size-10 place-items-center rounded-full outline-none transition-colors hover:bg-muted hover:text-grey-900 [&_svg]:size-5",
           "focus-visible:ring-2 focus-visible:ring-green disabled:pointer-events-none disabled:opacity-35",
           className,
         )}

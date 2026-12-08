@@ -57,7 +57,7 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
       <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-10 md:py-8">
         <div className="mx-auto w-full max-w-[1080px]">
           <header className="mb-8 flex items-center justify-between gap-4">
-            <h1 className="text-[32px] leading-tight font-bold">Settings</h1>
+            <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">Settings</h1>
             <Suspense fallback={<HeaderUserSlot />}>
               <HeaderUser />
             </Suspense>

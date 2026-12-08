@@ -130,11 +130,11 @@ const TOGGLE_SIZES: Record<ToggleSize, string> = {
 
 const toggleItem = (size: ToggleSize, active: boolean) =>
   cn(
-    "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md font-bold whitespace-nowrap transition-colors outline-none",
+    "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full font-mono font-medium whitespace-nowrap transition-colors outline-none",
     "focus-visible:ring-[3px] focus-visible:ring-green/45 disabled:pointer-events-none disabled:opacity-45",
     "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     TOGGLE_SIZES[size],
-    active ? "bg-grey-900 text-white" : "text-grey-900 hover:bg-beige-100",
+    active ? "bg-grey-900 text-white" : "text-grey-900 hover:bg-muted",
   );
 
 /** A single on/off button (e.g. Sketchy). */
@@ -159,7 +159,7 @@ export function Toggle({
       // Standing alone, an off toggle keeps a thin edge so it still reads as a button.
       className={cn(
         toggleItem(size, pressed),
-        !pressed && "shadow-[inset_0_0_0_1px_rgb(152_144_139_/_0.45)]",
+        !pressed && "border border-border",
         className,
       )}
       {...props}
@@ -204,7 +204,7 @@ export function ToggleGroup({
         role="radiogroup"
         data-ui="toggle-group"
         onKeyDown={onKeyDown}
-        className={cn("inline-flex items-center gap-0.5 rounded-lg bg-beige-100/70 p-0.5", className)}
+        className={cn("inline-flex items-center gap-0.5 rounded-full border border-border bg-card p-0.5", className)}
         {...props}
       >
         {children}
@@ -297,7 +297,7 @@ export function TabList({ className, ...props }: React.ComponentProps<"div">) {
       role="tablist"
       data-ui="tab-list"
       onKeyDown={onKeyDown}
-      className={cn("flex w-full items-stretch gap-1 rounded-lg bg-beige-100 p-1", className)}
+      className={cn("flex w-full items-stretch gap-6 border-b border-border", className)}
       {...props}
     />
   );
@@ -317,9 +317,10 @@ export function Tab({ value, className, ...props }: Omit<React.ComponentProps<"b
       data-state={active ? "active" : "inactive"}
       onClick={() => tabs.choose(value)}
       className={cn(
-        "flex-1 rounded-md px-3 py-1.5 text-sm font-bold whitespace-nowrap transition-[background-color,color,box-shadow] outline-none",
-        "focus-visible:ring-[3px] focus-visible:ring-green/45",
-        active ? "bg-white text-grey-900 shadow-[0_1px_2px_rgb(32_31_36_/_0.12)]" : "text-grey-500 hover:text-grey-900",
+        // Tabs are words on a rule; the chosen one is underlined in ink.
+        "-mb-px flex items-center justify-center gap-1.5 border-b px-0.5 pt-1 pb-2.5 font-mono text-xs font-medium tracking-[0.12em] whitespace-nowrap uppercase transition-[color,border-color] outline-none",
+        "focus-visible:ring-[3px] focus-visible:ring-green/45 [&_svg]:size-4 [&_svg]:shrink-0",
+        active ? "border-grey-900 text-grey-900" : "border-transparent text-grey-500 hover:text-grey-900",
         className,
       )}
       {...props}

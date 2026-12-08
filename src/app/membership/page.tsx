@@ -94,7 +94,7 @@ function Confirming() {
   return (
     <>
       <RefreshWhileConfirming />
-      <h1 className="text-[32px] leading-tight font-bold">Confirming your payment</h1>
+      <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">Confirming your payment</h1>
       <p className="mt-3 leading-relaxed text-grey-500">
         Stripe is confirming your membership. This usually takes a few seconds.
       </p>
@@ -121,7 +121,7 @@ function MemberView({ membership, welcome, ai }: { membership: Membership; welco
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[32px] leading-tight font-bold">{welcome ? "You're a member" : "Your membership"}</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">{welcome ? "You're a member" : "Your membership"}</h1>
         <Badge tone={badge.tone}>{badge.label}</Badge>
       </div>
 

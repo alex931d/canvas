@@ -50,7 +50,7 @@ function CopyBlock({ label, text, testId }: { label: string; text: string; testI
       </div>
       <pre
         data-testid={testId}
-        className="overflow-x-auto rounded-lg bg-grey-900 px-4 py-3 font-mono text-[13px] leading-relaxed whitespace-pre text-white"
+        className="overflow-x-auto ink-island border border-white/10 rounded-lg bg-grey-900 px-4 py-3 font-mono text-[13px] leading-relaxed whitespace-pre text-white"
       >
         {text}
       </pre>

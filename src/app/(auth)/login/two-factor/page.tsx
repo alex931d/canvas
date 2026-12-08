@@ -19,7 +19,7 @@ async function TwoFactorCard({ searchParams }: { searchParams: PageProps<"/login
 export default function TwoFactorPage({ searchParams }: PageProps<"/login/two-factor">) {
   return (
     <section className="w-full max-w-[560px] rounded-xl bg-card px-5 py-6 sm:p-8">
-      <h1 className="mb-4 text-[32px] leading-tight font-bold">Enter your code</h1>
+      <h1 className="headline mb-4 text-[40px] leading-[1.05]">Enter your code</h1>
       <Suspense fallback={<div className="h-80" />}>
         <TwoFactorCard searchParams={searchParams} />
       </Suspense>

@@ -351,7 +351,7 @@ export function MindmapEditor({
           <header className="flex items-center gap-3 border-b border-black/5 px-3 py-2.5 sm:px-5">
             <Network className="size-5 shrink-0 text-green" aria-hidden />
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="truncate text-base leading-tight font-bold" data-testid="mindmap-title">
+              <DialogPrimitive.Title className="headline truncate text-[22px] leading-tight" data-testid="mindmap-title">
                 {title}
               </DialogPrimitive.Title>
               <p className="truncate text-xs text-grey-500">

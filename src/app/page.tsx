@@ -44,11 +44,12 @@ async function HomeContent({
     return <Dashboard course={typeof course === "string" ? course : null} />;
   return (
     <div className="pb-28 md:pb-12">
-      <CoverBanner src={coverUrl("dusk")}>
-        <div className="absolute top-3 right-3 sm:top-4 sm:right-4">
-          <ThemePicker className="bg-white/80 backdrop-blur" size="sm" />
-        </div>
-      </CoverBanner>
+      <div className="mx-auto flex w-full max-w-[1200px] justify-end px-4 pt-5 md:px-10">
+        <ThemePicker size="sm" />
+      </div>
+      <div className="mx-auto w-full max-w-[1200px] px-4 pt-4 md:px-10">
+        <CoverBanner src={coverUrl("dusk")} className="h-[130px] rounded-xl border sm:h-[170px]" />
+      </div>
       <div className="mx-auto w-full max-w-[1200px] px-4 md:px-10">
         <header>
         <PageTitle

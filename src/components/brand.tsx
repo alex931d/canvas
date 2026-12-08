@@ -25,22 +25,26 @@ export function BrandIcon({ className }: { className?: string }) {
   );
 }
 
-/** The icon and "studiables.com", for inside a link or heading. The ".com" is quieter. */
+/** The icon and "Studiables" in the serif, for inside a link or heading. The ".com" is quieter, and optional. */
 export function BrandName({
   className,
   iconClassName,
   shortOnPhones = false,
+  withCom = false,
 }: {
   className?: string;
   iconClassName?: string;
   /** Leave out the ".com" on narrow screens, where the header is tight. */
   shortOnPhones?: boolean;
+  /** Show the ".com". */
+  withCom?: boolean;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-[0.3em] leading-none font-extrabold tracking-[-0.04em]", className)}>
-      <BrandIcon className={cn("size-[1.15em]", iconClassName)} />
+    <span className={cn("inline-flex items-center gap-[0.35em] font-serif leading-none font-[450] tracking-[-0.01em]", className)}>
+      <BrandIcon className={cn("size-[1em]", iconClassName)} />
       <span>
-        studiables<span className={cn("opacity-55", shortOnPhones && "max-sm:hidden")}>.com</span>
+        Studiables
+        {withCom ? <span className={cn("opacity-55", shortOnPhones && "max-sm:hidden")}>.com</span> : null}
       </span>
     </span>
   );

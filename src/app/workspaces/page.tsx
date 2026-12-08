@@ -19,7 +19,7 @@ export default function WorkspacesPage() {
       <main className="min-w-0 flex-1 px-4 pt-6 pb-28 md:px-10 md:py-8">
         <div className="mx-auto w-full max-w-[1140px]">
           <header className="mb-8 flex items-center justify-between gap-4">
-            <h1 className="text-[32px] leading-tight font-bold">Workspaces</h1>
+            <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">Workspaces</h1>
             <Suspense fallback={<HeaderUserSlot />}>
               <HeaderUser />
             </Suspense>
@@ -89,7 +89,7 @@ async function WorkspacesContent() {
         </section>
       ) : (
         <section className="rounded-xl bg-card px-6 py-12 text-center">
-          <h2 className="text-xl font-bold">No workspaces yet</h2>
+          <h2 className="headline text-[26px] leading-tight">No workspaces yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             Make one for a class, a study group or a team. Invite people once, and everyone in it can open its drawings
             and work on them together, live.

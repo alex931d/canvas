@@ -12,14 +12,14 @@ export function SplitLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-[minmax(0,560px)_1fr] lg:p-5">
       {/* Phones: a dark bar with the wordmark */}
-      <header className="flex h-[70px] items-center justify-center rounded-b-lg bg-grey-900 lg:hidden">
+      <header className="ink-island flex h-[70px] items-center justify-center rounded-b-lg bg-grey-900 lg:hidden">
         <Link href="/" aria-label="studiables.com home" className={`text-2xl text-white ${wordmarkFocus}`}>
           <BrandName />
         </Link>
       </header>
 
       {/* Desktop: the dark story panel */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden rounded-xl bg-grey-900 p-10 text-white lg:flex">
+      <aside className="ink-island relative hidden flex-col justify-between overflow-hidden rounded-xl border border-white/10 bg-grey-900 p-10 text-white lg:flex">
         <Link
           href="/"
           aria-label="studiables.com home"
@@ -50,7 +50,7 @@ export function SplitLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         <div>
-          <h2 className="text-[32px] leading-tight font-bold">Sketch it, paste it, check it</h2>
+          <h2 className="headline text-[36px] leading-tight">Sketch it, paste it, check it</h2>
           <p className="mt-6 max-w-md text-sm leading-relaxed text-grey-300">
             Write math by hand or paste a screenshot onto an endless canvas. Loop around an equation and canvas checks
             every step.
