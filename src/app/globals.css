@@ -393,9 +393,9 @@
   }
 }
 
-/* The menu's page you're on gets a small striped mark in the season's colours. */
+/* The menu's page you're on gets a small striped mark in the season's colours (not at Christmas). */
 @media (min-width: 48rem) {
-  [data-season] a[aria-current="page"]::before {
+  [data-season]:not([data-season="christmas"]) a[aria-current="page"]::before {
     content: "";
     position: absolute;
     left: -1px;
@@ -404,9 +404,6 @@
     width: 3px;
     border-radius: 3px;
   }
-}
-[data-season="christmas"] a[aria-current="page"]::before {
-  background: repeating-linear-gradient(45deg, #d63b30 0 4px, #ffffff 4px 8px);
 }
 [data-season="halloween"] a[aria-current="page"]::before {
   background: repeating-linear-gradient(45deg, #ef8433 0 4px, #2b2133 4px 8px);
