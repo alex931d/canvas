@@ -167,6 +167,28 @@ const graphParts = await added(id, async () => page.click("[data-testid=group-ad
 check("so does the Cayley graph", graphParts.filter((e) => e.type === "ellipse").length === 6 && graphParts.some((e) => e.type === "line" && e.arrow));
 const lattice = await added(id, async () => page.click("[data-testid=group-add-lattice]"));
 check("and the subgroup lattice", lattice.filter((e) => e.type === "math").length === 6 && lattice.filter((e) => e.type === "line").length >= 6, `${lattice.length} parts`);
+const latticeMap = await added(id, async () => page.click("[data-testid=group-add-lattice-map]"));
+check("or as a Hasse-diagram mind map", latticeMap.length === 1 && latticeMap[0].type === "mindmap" && /layout = "hasse"/.test(latticeMap[0].source) && /\\langle/.test(latticeMap[0].source));
+
+// ------------------------------------------------------------ theorem cards
+await tab("Theorems");
+await (await button("Theorem: mean value")).click();
+check("a theorem card's preview is numbered", await waitFor(async () => /Theorem 1 \(Mean value theorem\)\./.test(await textOf("[data-testid=theorem-preview]"))));
+const thm = await added(id, async () => page.click("[data-testid=theorem-add]"));
+check("it goes on the canvas", thm.length === 1 && thm[0].type === "theorem" && thm[0].kind === "theorem" && thm[0].h > 100, JSON.stringify(thm[0]));
+await (await button("Lagrange")).click();
+check("the next theorem is number 2", await waitFor(async () => /Theorem 2 \(Lagrange\)\./.test(await textOf("[data-testid=theorem-preview]"))));
+await page.select("[data-testid=theorem-kind]", "definition");
+check("definitions count on their own", await waitFor(async () => /Definition 1 \(Lagrange\)\./.test(await textOf("[data-testid=theorem-preview]"))));
+await page.select("[data-testid=theorem-kind]", "proof");
+check("proofs aren't numbered and end with ∎", await waitFor(async () => /^Proof \(Lagrange\)\./.test(await textOf("[data-testid=theorem-preview]")) && /∎/.test(await textOf("[data-testid=theorem-preview]"))));
+const prf = await added(id, async () => page.click("[data-testid=theorem-add]"));
+// The new card is selected: change it from the selection bar.
+await page.click("[aria-label=Selection] [aria-label='Edit card']");
+check("editing a card from the board", await waitFor(async () => !!(await page.$("[data-testid=theorem-editing]"))));
+await fill("[data-testid=theorem-title]", "of Lagrange's theorem");
+await page.click("[data-testid=theorem-save]");
+check("saves the change in place", await waitFor(async () => elements(id).find((e) => e.id === prf[0].id)?.title === "of Lagrange's theorem"));
 
 // ------------------------------------------------------------ permutations
 await tab("Permutations");

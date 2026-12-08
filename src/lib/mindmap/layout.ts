@@ -1,5 +1,5 @@
 import { plainText } from "@/lib/text/plain";
-import { colorOf, type MapNode, type MindMap, type NodeShape } from "./orbit";
+import { colorOf, type MapLayoutKind, type MapNode, type MindMap, type NodeShape } from "./orbit";
 
 /*
  * Where everything in a mind map goes: the centre in the middle, its
@@ -10,6 +10,11 @@ import { colorOf, type MapNode, type MindMap, type NodeShape } from "./orbit";
  */
 
 export type Measure = (text: string, font: string) => number;
+/** An equation's size in em, or null while it is still being typeset. */
+export type MathMeasure = (tex: string) => { w: number; h: number } | null;
+
+/** A piece of a label: words, or an equation written between $ signs. */
+export type Seg = { math: boolean; text: string; w: number; h: number };
 
 export const MINDMAP_FONT = '"Public Sans Variable", ui-sans-serif, system-ui, sans-serif';
 export const MAP_INK = "#201f24";
@@ -38,6 +43,8 @@ export type LaidNode = {
   noteFont: string;
   noteSize: number;
   noteLines: string[];
+  /** When the label has $math$ in it: its pieces, on one line (and `lines` is empty). */
+  segs: Seg[] | null;
   padX: number;
   padY: number;
   parent: LaidNode | null;
@@ -48,6 +55,9 @@ export type LaidNode = {
 
 export type LaidLink = { from: LaidNode; to: LaidNode; label: string | null; color: string };
 export type MapLayout = {
+  mode: MapLayoutKind;
+  /** Some equations weren't typeset yet, so their sizes are guesses. */
+  pending: boolean;
   root: LaidNode;
   nodes: LaidNode[];
   links: LaidLink[];
@@ -85,22 +95,64 @@ export function tint(hex: string, t: number) {
   return `rgb(${mix((n >> 16) & 255)},${mix((n >> 8) & 255)},${mix(n & 255)})`;
 }
 
-function size(measure: Measure, node: MapNode, parent: LaidNode | null, branch: string): LaidNode {
-  const d = Math.min(node.depth, 2);
-  const shape: NodeShape = node.shape ?? (node.depth === 0 ? "pill" : node.depth === 1 ? "pill" : "plain");
+/** Splits "Area is $\\pi r^2$" into words and equations; null when there's no math. */
+export function mathSegments(label: string): { math: boolean; text: string }[] | null {
+  if (!/\$[^$\n]+\$/.test(label)) return null;
+  const out: { math: boolean; text: string }[] = [];
+  let last = 0;
+  for (const m of label.matchAll(/\$([^$\n]+)\$/g)) {
+    if (m.index > last) out.push({ math: false, text: label.slice(last, m.index) });
+    out.push({ math: true, text: m[1].trim() });
+    last = m.index + m[0].length;
+  }
+  if (last < label.length) out.push({ math: false, text: label.slice(last) });
+  return out.filter((p) => p.text.trim() || !p.math).filter((p) => p.text !== "");
+}
+
+type Ctx = { measure: Measure; math: MathMeasure; pending: boolean; mode: MapLayoutKind };
+
+function size(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string): LaidNode {
+  const measure = cx.measure;
+  // A Hasse diagram's elements all look alike: no big centre.
+  const look = cx.mode === "hasse" ? 1 : node.depth;
+  const d = Math.min(look, 2);
+  const shape: NodeShape = node.shape ?? (look === 0 ? "pill" : look === 1 ? (cx.mode === "hasse" ? "box" : "pill") : cx.mode === "tree" ? "box" : "plain");
   const color = colorOf(node.color) ?? branch;
   const fontSize = SIZE[d];
-  const weight = node.bold || node.depth <= 1 ? 700 : 500;
+  const weight = node.bold || look <= 1 ? 700 : 500;
   const font = `${weight} ${fontSize}px ${MINDMAP_FONT}`;
   const noteSize = Math.max(11, fontSize - 4);
   const noteFont = `400 ${noteSize}px ${MINDMAP_FONT}`;
-  const label = plainText(node.label) || " ";
-  const lines = wrap(measure, font, label, MAX_W[d]);
+  const pieces = mathSegments(node.label);
+  let segs: Seg[] | null = null;
+  let lines: string[] = [];
+  let labelW: number;
+  let labelH: number;
+  if (pieces) {
+    segs = pieces.map((p) => {
+      if (!p.math) {
+        const text = plainText(p.text.replace(/^\s+|\s+$/g, " ")) || " ";
+        return { math: false, text, w: measure(text, font), h: fontSize };
+      }
+      const m = cx.math(p.text);
+      if (!m) cx.pending = true;
+      // A guess until it's typeset: about half an em a character.
+      const em = m ?? { w: Math.max(1, p.text.replace(/\\[a-zA-Z]+/g, "x").length * 0.5), h: 1.2 };
+      return { math: true, text: p.text, w: em.w * fontSize * 1.05, h: em.h * fontSize * 1.05 };
+    });
+    labelW = segs.reduce((t, sg) => t + sg.w, 0);
+    labelH = Math.max(fontSize * LINE, ...segs.map((sg) => sg.h + 4));
+  } else {
+    const label = plainText(node.label) || " ";
+    lines = wrap(measure, font, label, MAX_W[d]);
+    labelW = Math.max(...lines.map((l) => measure(l, font)));
+    labelH = lines.length * fontSize * LINE;
+  }
   const noteLines = node.note ? wrap(measure, noteFont, plainText(node.note), MAX_W[d] + 20) : [];
-  const padX = shape === "plain" ? 4 : node.depth === 0 ? 22 : 14;
-  const padY = shape === "plain" ? 4 : node.depth === 0 ? 13 : 8;
-  const textW = Math.max(...lines.map((l) => measure(l, font)), ...noteLines.map((l) => measure(l, noteFont)), 8);
-  const textH = lines.length * fontSize * LINE + (noteLines.length ? 4 + noteLines.length * noteSize * LINE : 0);
+  const padX = shape === "plain" ? 4 : look === 0 ? 22 : 14;
+  const padY = shape === "plain" ? 4 : look === 0 ? 13 : 8;
+  const textW = Math.max(labelW, ...noteLines.map((l) => measure(l, noteFont)), 8);
+  const textH = labelH + (noteLines.length ? 4 + noteLines.length * noteSize * LINE : 0);
   let w = textW + padX * 2;
   let h = textH + padY * 2;
   if (shape === "circle") {
@@ -125,6 +177,7 @@ function size(measure: Measure, node: MapNode, parent: LaidNode | null, branch: 
     noteFont,
     noteSize,
     noteLines,
+    segs,
     padX: shape === "circle" ? (w - textW) / 2 : padX,
     padY: shape === "circle" ? (h - textH) / 2 : padY,
     parent,
@@ -133,13 +186,14 @@ function size(measure: Measure, node: MapNode, parent: LaidNode | null, branch: 
   };
 }
 
-function build(measure: Measure, node: MapNode, parent: LaidNode | null, branch: string, out: LaidNode[]): LaidNode {
-  const laid = size(measure, node, parent, branch);
+function build(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string, out: LaidNode[]): LaidNode {
+  const laid = size(cx, node, parent, branch);
   out.push(laid);
   node.children.forEach((c, i) => {
     // The centre's children each start a branch colour; deeper ones keep their parent's.
-    const own = node.depth === 0 ? (colorOf(c.color) ?? BRANCH_COLORS[i % BRANCH_COLORS.length]) : laid.color;
-    laid.children.push(build(measure, c, laid, own, out));
+    const own =
+      cx.mode === "hasse" ? (colorOf(c.color) ?? HASSE_INK) : node.depth === 0 ? (colorOf(c.color) ?? BRANCH_COLORS[i % BRANCH_COLORS.length]) : laid.color;
+    laid.children.push(build(cx, c, laid, own, out));
   });
   return laid;
 }
@@ -167,10 +221,28 @@ function place(n: LaidNode, anchorX: number, cy: number, side: 1 | -1) {
   }
 }
 
-export function layoutMap(map: MindMap, measure: Measure): MapLayout {
+const HASSE_INK = "#4d4b52";
+const noMath: MathMeasure = () => null;
+
+export function layoutMap(map: MindMap, measure: Measure, math: MathMeasure = noMath): MapLayout {
+  const mode = map.layout ?? "mind";
+  const cx: Ctx = { measure, math, pending: false, mode };
   const nodes: LaidNode[] = [];
-  const root = build(measure, map.root, null, MAP_INK, nodes);
-  root.color = colorOf(map.root.color) ?? MAP_INK;
+  const root = build(cx, map.root, null, MAP_INK, nodes);
+  root.color = colorOf(map.root.color) ?? (mode === "hasse" ? HASSE_INK : MAP_INK);
+  const byKey = new Map(nodes.map((n) => [n.key, n]));
+  const links: LaidLink[] = map.links.flatMap((l) => {
+    const from = byKey.get(l.from.key);
+    const to = byKey.get(l.to.key);
+    return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: colorOf(l.color) ?? "#6b6a72" }] : [];
+  });
+  if (mode === "tree") placeTree(root);
+  else if (mode === "hasse") placeHasse(nodes, links);
+  else placeMind(root);
+  return finish(mode, cx.pending, root, nodes, links);
+}
+
+function placeMind(root: LaidNode) {
   span(root);
   root.x = -root.w / 2;
   root.y = -root.h / 2;
@@ -204,13 +276,100 @@ export function layoutMap(map: MindMap, measure: Measure): MapLayout {
     }
   }
 
-  const byKey = new Map(nodes.map((n) => [n.key, n]));
-  const links: LaidLink[] = map.links.flatMap((l) => {
-    const from = byKey.get(l.from.key);
-    const to = byKey.get(l.to.key);
-    return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: colorOf(l.color) ?? "#6b6a72" }] : [];
-  });
+}
 
+const TREE_GAP_X = 22;
+const TREE_GAP_Y = 54;
+
+/** A tree growing down: each subtree as wide as its children side by side, parents centred over them. */
+function placeTree(root: LaidNode) {
+  const width = (n: LaidNode): number => {
+    const kids = n.children.reduce((t, c) => t + width(c), 0) + TREE_GAP_X * Math.max(0, n.children.length - 1);
+    n.span = Math.max(n.w, kids);
+    return n.span;
+  };
+  width(root);
+  const put = (n: LaidNode, cx: number, top: number) => {
+    n.side = 0;
+    n.x = cx - n.w / 2;
+    n.y = top;
+    const kids = n.children.reduce((t, c) => t + c.span, 0) + TREE_GAP_X * Math.max(0, n.children.length - 1);
+    let x = cx - kids / 2;
+    const rowH = Math.max(0, ...n.children.map((c) => c.h));
+    for (const c of n.children) {
+      put(c, x + c.span / 2, top + n.h + TREE_GAP_Y + (rowH - c.h) / 2);
+      x += c.span + TREE_GAP_X;
+    }
+  };
+  put(root, 0, -root.h / 2);
+}
+
+/**
+ * A Hasse diagram: every node is an element; a node sits under its parent
+ * and under whatever links to it. Each goes one row below the lowest thing
+ * above it, and rows are ordered (a few sweeps) so lines cross less.
+ */
+function placeHasse(nodes: LaidNode[], links: LaidLink[]) {
+  const ups = new Map<LaidNode, LaidNode[]>(nodes.map((n) => [n, n.parent ? [n.parent] : []]));
+  const downs = new Map<LaidNode, LaidNode[]>(nodes.map((n) => [n, [...n.children]]));
+  for (const l of links) {
+    if (!ups.get(l.to)!.includes(l.from)) ups.get(l.to)!.push(l.from);
+    if (!downs.get(l.from)!.includes(l.to)) downs.get(l.from)!.push(l.to);
+  }
+  // Longest path from the top; a cycle (a link back up) is cut off after n rounds.
+  const level = new Map<LaidNode, number>(nodes.map((n) => [n, 0]));
+  for (let round = 0; round < nodes.length; round++) {
+    let moved = false;
+    for (const n of nodes)
+      for (const u of ups.get(n)!) {
+        const want = level.get(u)! + 1;
+        if (want > level.get(n)! && want < nodes.length) {
+          level.set(n, want);
+          moved = true;
+        }
+      }
+    if (!moved) break;
+  }
+  const rows: LaidNode[][] = [];
+  for (const n of nodes) (rows[level.get(n)!] ??= []).push(n);
+  const dense = rows.filter(Boolean);
+  const rowH = dense.map((r) => Math.max(...r.map((n) => n.h)));
+  const GAP_X = 34;
+  const GAP_Y = 70;
+  const lay = (row: LaidNode[]) => {
+    const total = row.reduce((t, n) => t + n.w, 0) + GAP_X * (row.length - 1);
+    let x = -total / 2;
+    for (const n of row) {
+      n.x = x;
+      x += n.w + GAP_X;
+    }
+  };
+  const mid = (n: LaidNode) => n.x + n.w / 2;
+  dense.forEach(lay);
+  for (let sweep = 0; sweep < 4; sweep++) {
+    const down = sweep % 2 === 0;
+    const order = down ? dense.slice(1) : dense.slice(0, -1).reverse();
+    for (const row of order) {
+      const bary = (n: LaidNode) => {
+        const near = (down ? ups : downs).get(n)!;
+        return near.length ? near.reduce((t, m) => t + mid(m), 0) / near.length : mid(n);
+      };
+      const at = new Map(row.map((n) => [n, bary(n)]));
+      row.sort((a, b) => at.get(a)! - at.get(b)!);
+      lay(row);
+    }
+  }
+  let y = 0;
+  dense.forEach((row, i) => {
+    for (const n of row) {
+      n.side = 0;
+      n.y = y + (rowH[i] - n.h) / 2;
+    }
+    y += rowH[i] + GAP_Y;
+  });
+}
+
+function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: LaidNode[], links: LaidLink[]): MapLayout {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -221,7 +380,7 @@ export function layoutMap(map: MindMap, measure: Measure): MapLayout {
     x1 = Math.max(x1, n.x + n.w);
     y1 = Math.max(y1, n.y + n.h);
   }
-  for (const l of links) {
+  for (const l of mode === "hasse" ? [] : links) {
     // Cross-links bow outwards: leave room for them.
     const [, , c] = linkCurve(l);
     x0 = Math.min(x0, c.x - 40);
@@ -230,7 +389,7 @@ export function layoutMap(map: MindMap, measure: Measure): MapLayout {
     y1 = Math.max(y1, c.y + 20);
   }
   const pad = 28;
-  return { root, nodes, links, bounds: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 } };
+  return { mode, pending, root, nodes, links, bounds: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 } };
 }
 
 type P = { x: number; y: number };

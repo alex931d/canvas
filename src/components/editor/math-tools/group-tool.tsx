@@ -3,7 +3,8 @@
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Badge, Button } from "@/components/kit";
-import { cayleyGraphFigure, cayleyLayout, cayleyTableFigure, CELL_COLORS, GEN_COLORS, latticeFigure } from "@/lib/math/algebra-figures";
+import { cayleyGraphFigure, cayleyLayout, cayleyTableFigure, CELL_COLORS, GEN_COLORS, latticeFigure, latticeOrbit } from "@/lib/math/algebra-figures";
+import { mindmapSize } from "@/lib/mindmap/draw";
 import { stepsFigure } from "@/lib/math/figures";
 import {
   center,
@@ -195,6 +196,22 @@ export function GroupTool({ place, canInsert }: { place: Place; canInsert: boole
                 onClick={() => void place((ink, measure) => latticeFigure(g, info.subs, ink, measure))}
               >
                 <Plus /> Add the lattice
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={!canInsert}
+                data-testid="group-add-lattice-map"
+                title="As a Hasse-diagram mind map you can edit in Orbit"
+                onClick={() =>
+                  void place(async () => {
+                    const source = latticeOrbit(g, info.subs);
+                    const { w, h } = mindmapSize(source);
+                    return [{ type: "mindmap", x: 0, y: 0, w, h, source }];
+                  })
+                }
+              >
+                <Plus /> As a mind map
               </Button>
             </div>
             <ul className="flex flex-col" data-testid="group-subgroups">

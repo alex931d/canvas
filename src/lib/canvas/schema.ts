@@ -277,6 +277,20 @@ export const MINDMAP_SOURCE_MAX = 20_000;
  * A mind map, written in Orbit (src/lib/mindmap/orbit.ts) and drawn fitted
  * into its box. Double-clicking opens the code and map side by side.
  */
+export const THEOREM_KIND_NAMES = ["definition", "theorem", "lemma", "proposition", "corollary", "example", "remark", "proof"] as const;
+/** A definition, theorem or proof card: numbered by the drawing, with $math$ in its body. */
+export const theoremElementSchema = z.object({
+  id,
+  type: z.literal("theorem"),
+  x: coord,
+  y: coord,
+  w: z.number().min(80).max(1e5),
+  h: z.number().min(30).max(1e5),
+  kind: z.enum(THEOREM_KIND_NAMES),
+  title: z.string().max(120),
+  body: z.string().max(4000),
+});
+
 export const mindmapElementSchema = z.object({
   id,
   type: z.literal("mindmap"),
@@ -321,6 +335,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   frameElementSchema,
   flashcardElementSchema,
   mindmapElementSchema,
+  theoremElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -363,6 +378,8 @@ export type KanbanElement = z.infer<typeof kanbanElementSchema>;
 export type FrameElement = z.infer<typeof frameElementSchema>;
 export type FlashcardElement = z.infer<typeof flashcardElementSchema>;
 export type MindmapElement = z.infer<typeof mindmapElementSchema>;
+export type TheoremElement = z.infer<typeof theoremElementSchema>;
+export type TheoremKind = TheoremElement["kind"];
 export type ShapeElement = RectElement | EllipseElement;
 export type DrawingData = z.infer<typeof drawingDataSchema>;
 

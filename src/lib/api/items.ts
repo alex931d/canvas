@@ -7,6 +7,7 @@ import { kanbanMinWidth } from "@/lib/canvas/kanban";
 import {
   elementSchema,
   graphFunctionSchema,
+  THEOREM_KIND_NAMES,
   graphParamSchema,
   type GraphFunction,
   type CanvasElement,
@@ -16,6 +17,7 @@ import {
   type TextElement,
 } from "@/lib/canvas/schema";
 import { fnError, fnOfX, kindOf } from "@/lib/canvas/graph-render";
+import { canvasTextMeasure, theoremHeight } from "@/lib/canvas/theorem-render";
 import { mindmapSize } from "@/lib/mindmap/draw";
 import { run as runOrbit } from "@/lib/mindmap/orbit";
 import { errorMessage, texSource, typesetMath } from "@/lib/math/layout";
@@ -150,6 +152,16 @@ export const itemSchema = z.discriminatedUnion("type", [
     /** Orbit code: map "Title" do node "Idea" … end (see the mind map editor's reference). */
     code: z.string().trim().min(1).max(20_000),
     w: z.number().min(120).max(8000).optional(),
+    ...at,
+  }),
+  z.object({
+    type: z.literal("theorem"),
+    /** definition, theorem, lemma, proposition, corollary, example, remark or proof; numbered on the board. */
+    kind: z.enum(THEOREM_KIND_NAMES),
+    title: z.string().trim().max(120).optional(),
+    /** Words with $inline$ and $$display$$ LaTeX. */
+    body: z.string().trim().min(1).max(4000),
+    w: z.number().min(200).max(4000).optional(),
     ...at,
   }),
   z.object({
@@ -377,6 +389,13 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
       const h = r1((natural.h * w) / natural.w);
       return { elements: [{ id: id(), type: "mindmap", x, y, w, h, source: item.code }], positioned };
     }
+    case "theorem": {
+      const w = item.w ?? 560;
+      const card = { kind: item.kind, title: item.title ?? "", body: item.body, w };
+      // Equations aren't typeset on the server: their sizes are guessed (the card can be resized).
+      const h = theoremHeight(card, canvasTextMeasure, 1, () => null) + 8;
+      return { elements: [{ id: id(), type: "theorem", x, y, ...card, h }], positioned };
+    }
     case "note": {
       const w = item.w ?? 280;
       const size = item.size ?? 26;
@@ -510,6 +529,8 @@ export function describeElement(el: CanvasElement) {
       return { ...base, front: el.front, back: el.back, side: el.side };
     case "mindmap":
       return { ...base, code: el.source };
+    case "theorem":
+      return { ...base, kind: el.kind, title: el.title, body: el.body };
     case "line":
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":
