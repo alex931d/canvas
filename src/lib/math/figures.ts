@@ -282,3 +282,6 @@ export async function worksheetFigure(sheet: Worksheet, ink: string, measure: Me
 export async function stepsFigure(steps: string[], ink: string, measure: Measure): Promise<FigurePart[]> {
   return (await working(measure, steps, 0, 0, 20, ink)).parts;
 }
+
+/** The builders' pieces, for figures defined in other files. */
+export { math as figMath, text as figText, line as figLine };

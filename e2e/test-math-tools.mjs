@@ -132,6 +132,52 @@ check("with the sixteen special angles", circle.filter((e) => e.type === "ellips
 check("labelled in radians", circle.some((e) => e.type === "math" && e.source === "\\frac{3\\pi}{4}"));
 check("and the angle's point, exactly", circle.some((e) => e.type === "math" && e.source === "(-\\frac{\\sqrt{2}}{2},\\ -\\frac{\\sqrt{2}}{2})"));
 
+// ------------------------------------------------------------ matrices
+await tab("Matrices");
+check("row reduces a system with every step", await waitFor(async () => /One solution/.test(await textOf("[data-testid=matrix-label]"))), await textOf("[data-testid=matrix-label]"));
+check("the steps name the row operations", (await page.$$("[data-testid=matrix-steps] li")).length >= 8);
+await (await button("Inverse with fractions")).click();
+check("an inverse, exactly", await waitFor(async () => /Inverse/.test(await textOf("[data-testid=matrix-label]")) && /−24|-24/.test(await textOf("[data-testid=matrix-answer]"))), await textOf("[data-testid=matrix-answer]"));
+await (await button("Fibonacci matrix")).click();
+check("eigenvalues with a square root", await waitFor(async () => /√5|5/.test(await textOf("[data-testid=matrix-answer]")) && /quadratic/.test(await textOf("[data-testid=matrix-label]"))), await textOf("[data-testid=matrix-label]"));
+await fill("[data-testid=matrix-a]", "1 2\n3");
+check("a ragged matrix says which row", await waitFor(async () => /Row 2 has 1 entries/.test(await panelText())));
+await (await button("Symmetric eigenvalues")).click();
+await waitFor(async () => /Eigenvalues/.test(await textOf("[data-testid=matrix-label]")));
+const mat = await added(id, async () => (await page.click("[data-testid=matrix-add]")));
+check("the working goes on the canvas", mat.some((e) => e.type === "math" && /bmatrix/.test(e.source) && /lambda/.test(e.source)));
+
+// ------------------------------------------------------------ groups
+await tab("Groups");
+check("D4 by default", await waitFor(async () => /Order 8, not abelian · 10 subgroups · 5 conjugacy classes/.test(await textOf("[data-testid=group-summary]"))), await textOf("[data-testid=group-summary]"));
+check("with its Cayley table", (await page.$$("[data-testid=cayley-table] tbody tr")).length === 8);
+await page.select("[data-testid=group-kind]", "symmetric");
+check("S3", await waitFor(async () => /Order 6, not abelian · 6 subgroups/.test(await textOf("[data-testid=group-summary]"))), await textOf("[data-testid=group-summary]"));
+await page.select("[data-testid=group-kind]", "quaternion");
+check("Q8: every subgroup normal", await waitFor(async () => (await page.$$("[data-testid=group-subgroups] li")).length === 6) && (await textOf("[data-testid=group-subgroups]")).match(/normal/g)?.length === 6);
+await page.select("[data-testid=group-kind]", "dihedral");
+await fill("[data-testid=group-n]", "3");
+await waitFor(async () => /Order 6/.test(await textOf("[data-testid=group-summary]")));
+const [notNormal] = await page.$$("xpath/.//*[@data-testid='group-subgroups']//button[.//*[contains(., 'order 2')]]");
+await notNormal.click();
+check("a subgroup's cosets, and whether it's normal", await waitFor(async () => /Not normal/.test(await textOf("[data-testid=group-cosets]"))));
+const table = await added(id, async () => page.click("[data-testid=group-add-table]"));
+check("the Cayley table goes on the canvas", table.filter((e) => e.type === "rect").length === 6 * 6 + 12 && table.some((e) => e.type === "text" && e.text === "sr"));
+const graphParts = await added(id, async () => page.click("[data-testid=group-add-graph]"));
+check("so does the Cayley graph", graphParts.filter((e) => e.type === "ellipse").length === 6 && graphParts.some((e) => e.type === "line" && e.arrow));
+const lattice = await added(id, async () => page.click("[data-testid=group-add-lattice]"));
+check("and the subgroup lattice", lattice.filter((e) => e.type === "math").length === 6 && lattice.filter((e) => e.type === "line").length >= 6, `${lattice.length} parts`);
+
+// ------------------------------------------------------------ permutations
+await tab("Permutations");
+check("a permutation's order and sign", await waitFor(async () => /Order 6, odd/.test(await panelText())));
+await fill("[data-testid=perm-sigma]", "(1 2)(2 3)");
+check("products of cycles compose right to left", await waitFor(async () => /\(1\s*2\s*3\)/.test(await textOf("[data-testid=perm-answer]"))), await textOf("[data-testid=perm-answer]"));
+await fill("[data-testid=perm-tau]", "(1 2)");
+check("composing with τ both ways", await waitFor(async () => /στ/.test(await textOf("[data-testid=perm-steps]")) && /τσ/.test(await textOf("[data-testid=perm-steps]"))));
+await fill("[data-testid=perm-sigma]", "(1 1)");
+check("a repeated point is explained", await waitFor(async () => /repeats a number/.test(await panelText())));
+
 // ------------------------------------------------------------ proofs
 await tab("Proofs");
 check("a proof to start from", (await page.$$("[data-testid=proof-row]")).length === 4);

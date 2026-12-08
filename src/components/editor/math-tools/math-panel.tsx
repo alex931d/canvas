@@ -3,18 +3,23 @@
 import { SidePanel, Tab, TabList, Tabs } from "@/components/kit";
 import type { CanvasElement } from "@/lib/canvas/schema";
 import { useAiAllowance } from "../ai-allowance";
+import { GroupTool } from "./group-tool";
+import { MatrixTool } from "./matrix-tool";
+import { PermTool } from "./perm-tool";
 import { ProofTool } from "./proof-tool";
 import type { Place } from "./shared";
 import { TriangleTool } from "./triangle-tool";
 import { TrigTool } from "./trig-tool";
 import { WorksheetTool } from "./worksheet-tool";
 
-export type MathTab = "triangle" | "trig" | "proof" | "worksheet";
+export type MathTab = "triangle" | "trig" | "matrix" | "group" | "perm" | "proof" | "worksheet";
 
 /**
  * Math tools beside the canvas (members only): a triangle solver, exact
- * trig values on the unit circle, a two-column proof builder the AI can
- * check, and worksheets. Results go on the canvas as figures made of
+ * trig values on the unit circle, matrices (row reduction with every step,
+ * determinants, inverses, eigenvalues), a group explorer (Cayley tables and
+ * graphs, subgroups, cosets, the lattice), permutations, a two-column proof
+ * builder the AI can check, and worksheets. Results go on the canvas as figures made of
  * ordinary elements. Non-modal, like the chemistry panel.
  */
 export function MathPanel({
@@ -45,7 +50,7 @@ export function MathPanel({
       onOpenChange={onOpenChange}
       modal={false}
       title="Math tools"
-      description="Solve triangles, find exact trig values, write proofs and make worksheets. Everything can go on the canvas."
+      description="Solve triangles, find exact trig values, work with matrices, groups and permutations, write proofs and make worksheets. Everything can go on the canvas."
       className="overflow-y-auto sm:max-w-[680px]"
       onInteractOutside={(e) => e.preventDefault()}
       data-scrollable
@@ -55,6 +60,9 @@ export function MathPanel({
         <TabList className="w-full overflow-x-auto">
           <Tab value="triangle">Triangles</Tab>
           <Tab value="trig">Trig</Tab>
+          <Tab value="matrix">Matrices</Tab>
+          <Tab value="group">Groups</Tab>
+          <Tab value="perm">Permutations</Tab>
           <Tab value="proof">Proofs</Tab>
           <Tab value="worksheet">Worksheet</Tab>
         </TabList>
@@ -64,6 +72,15 @@ export function MathPanel({
         <Kept value="trig" tab={tab}>
           <TrigTool place={place} canInsert={canInsert} />
         </Kept>
+        <Kept value="matrix" tab={tab}>
+          <MatrixTool place={place} canInsert={canInsert} />
+        </Kept>
+        <Kept value="group" tab={tab}>
+          <GroupTool place={place} canInsert={canInsert} />
+        </Kept>
+        <Kept value="perm" tab={tab}>
+          <PermTool place={place} canInsert={canInsert} />
+        </Kept>
         <Kept value="proof" tab={tab}>
           <ProofTool place={place} canInsert={canInsert} />
         </Kept>
@@ -72,7 +89,7 @@ export function MathPanel({
         </Kept>
         {ai ? (
           <p className="text-xs text-muted-foreground" data-testid="ai-left">
-            {ai.left} of {ai.limit} AI checks and worksheets left this month. Triangles, trig and printing don’t use any.
+            {ai.left} of {ai.limit} AI checks and worksheets left this month. Everything else, and printing, doesn’t use any.
           </p>
         ) : null}
       </Tabs>
