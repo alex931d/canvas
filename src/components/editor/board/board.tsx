@@ -65,7 +65,8 @@ import type { MemberFeature } from "@/lib/billing/plan";
 import type { DrawEffect } from "@/lib/preferences";
 import { EquationEditor, type EquationValue } from "../equation-editor";
 import { FlashcardEditor } from "../flashcard-editor";
-import { GraphEditor } from "../graph-editor";
+import { graphPointAt } from "@/lib/canvas/graph-render";
+import { GraphEditor, type GraphEditorHandle } from "../graph-editor";
 import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanban-editor";
 import { MathCard, type MathState } from "../math-card";
 import { MEDIA_ACCEPT, type Style, type Tool } from "../tools";
@@ -252,6 +253,7 @@ export function Board({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const kanbanEditorRef = useRef<KanbanEditorHandle>(null);
+  const graphEditorRef = useRef<GraphEditorHandle>(null);
   /** Drawing and to-do board effects (created before the first paint, below). */
   const fxRef = useRef<ElementEffects | null>(null);
   const kanbanFxRef = useRef<KanbanEffects | null>(null);
@@ -1205,6 +1207,12 @@ export function Board({
       return;
     }
     if (graphEdit) {
+      // A click on a slope field being edited draws a solution through that point.
+      const g = graphPreview ?? graphEdit;
+      const { sx, sy } = eventPoint(e);
+      const w = screenToWorld(sx, sy);
+      const at = g.fns.some((f) => f.kind === "slope") ? graphPointAt(g, w.x, w.y) : null;
+      if (at && graphEditorRef.current?.addSeed(at)) return;
       finishGraphEdit(true);
       return;
     }
@@ -1942,6 +1950,7 @@ export function Board({
 
       {graphEdit && graphPos ? (
         <GraphEditor
+          ref={graphEditorRef}
           key={graphEdit.id}
           element={graphEdit}
           style={graphPos}

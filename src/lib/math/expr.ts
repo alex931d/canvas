@@ -1,16 +1,21 @@
 /**
- * Functions of x for graphs, typed the way students write them:
+ * Functions for graphs, typed the way students write them:
  *
  *   y = x^2 - 3x + 2     sin x     2sin(3x)     sin^2 x     |x - 1|
  *   sqrt(x)   e^(-x^2)   ln x   log(2, x)   1/x   pi*x   3.5e-2x
  *
- * Parsed by hand into a tree of closures: no eval, no Function(), so text
- * from a shared drawing can only ever compute a number.
+ * Usually of x; with `compileVars`, of any variables (x and y for a slope
+ * field, t for a parametric curve, θ for a polar one, and slider constants
+ * like a or k). Parsed by hand into a tree of closures: no eval, no
+ * Function(), so text from a shared drawing can only ever compute a number.
  */
 
 export class ExprError extends Error {}
 
 export type Compiled = (x: number) => number;
+/** A compiled expression of several variables: their values, in the order they were named. */
+export type CompiledVars = (env: ArrayLike<number>) => number;
+type Node = CompiledVars;
 
 type Fn1 = (a: number) => number;
 
@@ -57,17 +62,20 @@ const INVERSE: Record<string, string> = { sin: "asin", cos: "acos", tan: "atan" 
 
 const CONSTANTS: Record<string, number> = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
 
+const BUILT_IN = [...Object.keys(FUNCS1), ...Object.keys(FUNCS2), ...Object.keys(CONSTANTS)];
+
 /** Every name, longest first, so "sinh" wins over "sin" and "exp" over "e". */
-const NAMES = [...new Set([...Object.keys(FUNCS1), ...Object.keys(FUNCS2), ...Object.keys(CONSTANTS), "x"])].sort(
-  (a, b) => b.length - a.length,
-);
+function namesFor(vars: readonly string[]) {
+  return [...new Set([...BUILT_IN, ...vars])].sort((a, b) => b.length - a.length);
+}
 
 type Token =
   | { t: "num"; v: number; at: number }
   | { t: "name"; v: string; at: number }
   | { t: "op"; v: string; at: number };
 
-function tokenize(src: string): Token[] {
+function tokenize(src: string, vars: readonly string[]): Token[] {
+  const names = namesFor(vars);
   const out: Token[] = [];
   let i = 0;
   while (i < src.length) {
@@ -82,11 +90,11 @@ function tokenize(src: string): Token[] {
       i += num[0].length;
       continue;
     }
-    if (/[a-zA-Zπ√]/.test(ch)) {
-      const word = src.slice(i).match(/^[a-zA-Zπ√]+(?:2|10)?/)![0];
+    if (/[a-zA-Zπ√θ]/.test(ch)) {
+      const word = src.slice(i).match(/^[a-zA-Zπ√θ]+(?:2|10)?/)![0];
       // "log2"/"log10" keep their digits; other trailing digits are numbers.
       const run = /^log(2|10)$/.test(word) ? word : word.replace(/\d+$/, "");
-      out.push(...splitNames(run, i));
+      out.push(...splitNames(run, i, names, vars));
       i += run.length;
       continue;
     }
@@ -108,13 +116,13 @@ function tokenize(src: string): Token[] {
 }
 
 /** "xsinx" → x, sin, x. */
-function splitNames(word: string, at: number): Token[] {
+function splitNames(word: string, at: number, names: string[], vars: readonly string[]): Token[] {
   const out: Token[] = [];
-  let rest = word.replace(/π/g, "pi").replace(/√/g, "sqrt");
+  let rest = word.replace(/π/g, "pi").replace(/√/g, "sqrt").replace(/θ/g, "theta");
   let offset = 0;
   while (rest) {
     const lower = rest.toLowerCase();
-    const name = NAMES.find((n) => lower.startsWith(n));
+    const name = names.find((n) => lower.startsWith(n));
     if (!name) {
       const bad = rest.match(/^[a-z]+/i)?.[0] ?? rest[0];
       // "sinn": a misspelt function, not a function times n.
@@ -122,8 +130,12 @@ function splitNames(word: string, at: number): Token[] {
       if (last && (last in FUNCS1 || last in FUNCS2)) {
         throw new ExprError(`"${word}" isn't a function I know. Try sin, cos, sqrt, ln, log, abs or exp.`);
       }
-      if (/^y$/i.test(bad)) throw new ExprError('Write the function of x only, like "x^2 + 1".');
-      if (/^[a-wz]$/i.test(bad)) throw new ExprError(`Use x as the variable ("${bad}" isn't defined).`);
+      const onlyX = vars.length === 1 && vars[0] === "x";
+      if (/^y$/i.test(bad) && onlyX) throw new ExprError('Write the function of x only, like "x^2 + 1".');
+      if (/^[a-z]$/i.test(bad)) {
+        const list = vars.map((v) => (v === "theta" ? "θ" : v)).join(", ");
+        throw new ExprError(onlyX ? `Use x as the variable ("${bad}" isn't defined).` : `"${bad}" isn't defined here: use ${list}, or add a slider called ${bad}.`);
+      }
       throw new ExprError(`"${bad}" isn't a function I know. Try sin, cos, sqrt, ln, log, abs or exp.`);
     }
     out.push({ t: "name", v: name, at: at + offset });
@@ -136,10 +148,14 @@ function splitNames(word: string, at: number): Token[] {
 class Parser {
   private i = 0;
   private absDepth = 0;
-  constructor(private readonly tokens: Token[]) {}
+  constructor(
+    private readonly tokens: Token[],
+    private readonly vars: readonly string[],
+  ) {}
 
-  parse(): Compiled {
-    if (this.tokens.length === 0) throw new ExprError("Type a function of x, like x^2 or sin(x).");
+  parse(): Node {
+    if (this.tokens.length === 0)
+      throw new ExprError(this.vars.length === 1 && this.vars[0] === "x" ? "Type a function of x, like x^2 or sin(x)." : "Type an expression.");
     const node = this.sum();
     const extra = this.peek();
     if (extra) {
@@ -158,7 +174,7 @@ class Parser {
     return t?.t === "op" && t.v === v;
   }
 
-  private sum(): Compiled {
+  private sum(): Node {
     let left = this.product();
     while (this.isOp("+") || this.isOp("-")) {
       const op = this.tokens[this.i++].v;
@@ -179,7 +195,7 @@ class Parser {
     return false;
   }
 
-  private product(): Compiled {
+  private product(): Node {
     let left = this.unary();
     for (;;) {
       if (this.isOp("*") || this.isOp("/")) {
@@ -197,7 +213,7 @@ class Parser {
     }
   }
 
-  private unary(): Compiled {
+  private unary(): Node {
     if (this.isOp("-")) {
       this.i++;
       const inner = this.unary();
@@ -210,7 +226,7 @@ class Parser {
     return this.power();
   }
 
-  private power(): Compiled {
+  private power(): Node {
     const base = this.primary();
     if (this.isOp("^")) {
       this.i++;
@@ -220,7 +236,7 @@ class Parser {
     return base;
   }
 
-  private primary(): Compiled {
+  private primary(): Node {
     const t = this.peek();
     if (!t) throw new ExprError("The function ends too early: something is missing at the end.");
     this.i++;
@@ -229,7 +245,8 @@ class Parser {
       return () => v;
     }
     if (t.t === "name") {
-      if (t.v === "x") return (x) => x;
+      const slot = this.vars.indexOf(t.v);
+      if (slot >= 0) return (x) => x[slot];
       if (t.v in CONSTANTS) {
         const v = CONSTANTS[t.v];
         return () => v;
@@ -254,9 +271,9 @@ class Parser {
     throw new ExprError(`Something is missing before "${t.v}".`);
   }
 
-  private call(name: string): Compiled {
+  private call(name: string): Node {
     // sin^2 x = (sin x)^2; sin^-1 x = arcsin x
-    let power: Compiled | null = null;
+    let power: Node | null = null;
     if (this.isOp("^")) {
       this.i++;
       const negative = this.isOp("-");
@@ -268,7 +285,7 @@ class Parser {
         power = this.unary();
       }
     }
-    let result: Compiled;
+    let result: Node;
     if (this.isOp("(")) {
       this.i++;
       const args = [this.sum()];
@@ -314,15 +331,43 @@ class Parser {
   }
 }
 
-/** Strip "y =", "f(x) =" so either form works. */
+/** Strip "y =", "f(x) =", "r =", "dy/dx =" so either form works. */
 export function stripLhs(src: string): string {
-  return src.replace(/^\s*(y|[a-z]\s*\(\s*x\s*\))\s*=\s*/i, "");
+  return src.replace(/^\s*(y|r|x|dy\s*\/\s*dx|[a-z]\s*\(\s*[a-zθ]+\s*\))\s*=\s*/i, "");
 }
 
-/** Compile; throws ExprError with a message meant for the student. */
+/** Compile a function of x; throws ExprError with a message meant for the student. */
 export function compileExpression(src: string): Compiled {
+  const f = compileVars(src, ["x"]);
+  const env = [0];
+  return (x) => {
+    env[0] = x;
+    return f(env);
+  };
+}
+
+/** Compile an expression of the named variables (as typed: "x", "y", "t", "theta", "a"…). */
+export function compileVars(src: string, vars: readonly string[]): CompiledVars {
   if (src.length > 200) throw new ExprError("That's too long for one function.");
-  return new Parser(tokenize(stripLhs(src))).parse();
+  return new Parser(tokenize(stripLhs(src), vars), vars).parse();
+}
+
+const varsCache = new Map<string, CompiledVars | ExprError>();
+
+/** Cached compile of several variables that never throws (for rendering). */
+export function compiledVarsOrError(src: string, vars: readonly string[]): CompiledVars | ExprError {
+  const key = `${vars.join(",")}|${src}`;
+  let hit = varsCache.get(key);
+  if (!hit) {
+    try {
+      hit = compileVars(src, vars);
+    } catch (err) {
+      hit = err instanceof ExprError ? err : new ExprError("That can't be read.");
+    }
+    if (varsCache.size > 500) varsCache.clear();
+    varsCache.set(key, hit);
+  }
+  return hit;
 }
 
 const cache = new Map<string, Compiled | ExprError>();

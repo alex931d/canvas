@@ -144,7 +144,7 @@ await page.waitForSelector("[aria-label='Function 1']");
 await page.click("[aria-label='Function 1']");
 await selectAll();
 await page.keyboard.type("x^2 - 3");
-await (await button("Add function")).click();
+await (await button("Add line")).click();
 await page.type("[aria-label='Function 2']", "sinn(x)");
 check("a function that can't be read says why", await waitFor(async () => /isn't a function I know/.test(await page.$eval("[role=dialog][aria-label=Graph]", (d) => d.innerText))));
 await page.click("[aria-label='Function 2']");
@@ -169,6 +169,44 @@ check(
 );
 await sleep(300);
 check("and its curves are drawn", (await pixels({ x: 620, y: 160, w: 380, h: 280 }, [39, 124, 120], 50)) > 150);
+
+// calculus on the graph: tangent, Riemann sum, a slope field with a solution, a slider
+await page.keyboard.press("v");
+await page.mouse.click(b.x + 810, b.y + 300, { count: 2 });
+check("double-clicking a graph opens it", !!(await page.waitForSelector("[aria-label='Function 1']", { timeout: 4000 }).catch(() => null)));
+await page.click("[aria-label='Tangent line for line 1']");
+await page.click("[aria-label='Tangent x']");
+await selectAll();
+await page.keyboard.type("2");
+await page.click("[aria-label='Area under line 1']");
+await page.select("[aria-label='Area rule']", "left");
+await page.click("[aria-label='Pieces']");
+await selectAll();
+await page.keyboard.type("4");
+await (await button("Add slider a")).click();
+await page.click("[aria-label='Function 2']");
+await selectAll();
+await page.keyboard.type("a sin(x)");
+await page.focus("[aria-label='Slider a']");
+for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowRight");
+await (await button("Add line")).click();
+await page.select("[aria-label='Kind of line 3']", "slope");
+await page.type("[aria-label='Function 3']", "x - y");
+check("a slope field asks for a click", await waitFor(async () => /Click the graph to draw/.test(await page.$eval("[role=dialog][aria-label=Graph]", (d) => d.innerText))));
+const dialogBox = await (await page.$("[role=dialog][aria-label=Graph]")).boundingBox();
+// A point on the graph outside the popover.
+const gx = dialogBox.x > b.x + 820 ? b.x + 700 : b.x + 940;
+await page.mouse.click(gx, b.y + 260);
+check("clicking the graph adds a solution", await waitFor(async () => /1 solution\./.test(await page.$eval("[role=dialog][aria-label=Graph]", (d) => d.innerText))));
+await (await button("Done")).click();
+await synced();
+const calc = elements(id).find((e) => e.type === "graph");
+check(
+  "the calculus extras are saved",
+  calc?.fns[0].tangent === 2 && calc.fns[0].area?.rule === "left" && calc.fns[0].area?.n === 4 && calc.fns[1].expr === "a sin(x)" && calc.fns[2].kind === "slope" && calc.fns[2].seeds?.length === 1,
+  JSON.stringify(calc?.fns),
+);
+check("with the slider moved", calc?.params?.[0]?.name === "a" && calc.params[0].value > 1.2, JSON.stringify(calc?.params));
 
 // ------------------------------------------------------------ chemistry panel
 await page.click("button[aria-label=Chemistry]");
