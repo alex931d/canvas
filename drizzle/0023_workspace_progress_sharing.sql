@@ -1,0 +1,1 @@
+ALTER TABLE "workspace_members" ADD COLUMN "share_progress" boolean DEFAULT false NOT NULL;

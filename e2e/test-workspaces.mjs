@@ -123,6 +123,30 @@ await drawBox(b, 520, 300);
 await synced(b);
 check("editors in the workspace can draw on its drawings", elements(d1).length === 2);
 
+// ------------------------------------------------------------ activity and shared study progress
+await a.goto(`${BASE}/workspaces/${ws}`, { waitUntil: "networkidle0" });
+const feed = await text(a, "[data-testid=workspace-activity]");
+check("the activity feed shows edits and joins", /Sam Rivera edited “Untitled”/.test(feed) && /Sam Rivera joined the workspace/.test(feed) && /Maya Chen made the workspace/.test(feed), feed);
+check("the stats count this week's edits", /Edits this week\s*[1-9]/i.test(await text(a, "[data-testid=workspace-stats]")), await text(a, "[data-testid=workspace-stats]"));
+check("nobody's progress shows until they share it", !!(await a.$("[data-testid=progress-empty]")));
+// Sam has a goal with a mastered step and a finished test (half right).
+const goalId = sql(`insert into goals (user_id, title) values ('${sam.id}', 'Cell biology') returning id`);
+sql(`insert into goal_steps (goal_id, position, title, status, mastered_at) values ('${goalId}', 0, 'Organelles', 'mastered', now()), ('${goalId}', 1, 'Membranes', 'todo', null)`);
+sql(`insert into ai_tests (user_id, title, settings, questions, progress, finished_at) values ('${sam.id}', 'Organelles', '{}', '[{},{}]', '{"intro":"","index":2,"followUp":null,"hinted":false,"results":[{"verdict":"correct","points":1,"answer":"a"},{"verdict":"wrong","points":0,"answer":"b"}],"wrapUp":null}', now())`);
+await a.reload({ waitUntil: "networkidle0" });
+check("still private before sharing", !(await text(a, "main")).includes("Organelles"));
+await b.goto(`${BASE}/workspaces/${ws}`, { waitUntil: "networkidle0" });
+await b.click("[data-testid=share-progress]");
+await waitFor(async () => sql(`select share_progress from workspace_members where workspace_id='${ws}' and user_id='${sam.id}'`) === "t");
+check("people choose to share their progress", sql(`select share_progress from workspace_members where workspace_id='${ws}' and user_id='${sam.id}'`) === "t");
+await a.reload({ waitUntil: "networkidle0" });
+const people = await text(a, "[data-testid=progress-people]");
+check("then the workspace sees their steps and scores", /Sam Rivera/.test(people) && /1 \/ 2/.test(people) && /50% \(1\)/.test(people), people);
+check("with charts of the weeks", (await a.$$("[data-testid=workspace-progress] svg[role=img]")).length === 2);
+check("and their wins in the feed", /mastered “Organelles” in Cell biology/.test(await text(a, "[data-testid=workspace-activity]")) && /scored 50% on a test/.test(await text(a, "[data-testid=workspace-activity]")));
+await a.goto(`${BASE}/workspaces`, { waitUntil: "networkidle0" });
+check("the list shows each workspace's recent edits", /edits? in 2 weeks/.test(await text(a, "[data-testid=workspace-list]")) && /Shared drawings\s*1/i.test(await text(a, "[data-testid=workspaces-summary]")));
+
 // Joining needs a membership.
 const { page: n } = await person("Nora Park", { member: false });
 await n.goto(link, { waitUntil: "networkidle0" });
