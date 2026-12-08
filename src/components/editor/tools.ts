@@ -9,6 +9,7 @@ import {
   Lasso,
   Minus,
   MousePointer2,
+  Network,
   Pen,
   ScanLine,
   Sigma,
@@ -57,8 +58,8 @@ export const TOOLS: ToolDef[] = [
 /** What view-only collaborators can use. */
 export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand"];
 
-/** Things to put on the board that open a file picker rather than being a tool you draw with. */
-export type ActionId = "media" | "trace";
+/** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
+export type ActionId = "media" | "trace" | "mindmap";
 export type ActionDef = { id: ActionId; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
 
 export const IMAGE_ACTION: ActionDef = {
@@ -80,6 +81,16 @@ export const TRACE_ACTION: ActionDef = {
   words: "photo scan equation handwriting",
 };
 
+/** A mind map, written in Orbit with the map beside the code (src/components/mindmap). */
+export const MINDMAP_ACTION: ActionDef = {
+  id: "mindmap",
+  label: "Mind map",
+  key: "n",
+  Icon: Network,
+  hint: "Branches of ideas, from code or by clicking",
+  words: "mindmap brainstorm diagram tree ideas orbit code",
+};
+
 /** A slot in the tool dock: one tool, or a group of related ones behind one button. */
 export type ToolGroup = { id: string; label: string; items: (Tool | ActionId)[] };
 
@@ -92,7 +103,7 @@ export class ToolRegistry {
   static readonly shared = new ToolRegistry();
 
   readonly tools: readonly ToolDef[] = TOOLS;
-  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION];
+  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION];
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
@@ -101,13 +112,13 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "kanban", "frame", "media", "trace"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "kanban", "mindmap", "frame", "media", "trace"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));
   private readonly byKey = new Map<string, ToolDef | ActionDef>([
     ...TOOLS.map((t) => [t.key, t] as const),
-    ...[IMAGE_ACTION, TRACE_ACTION].map((a) => [a.key, a] as const),
+    ...[IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION].map((a) => [a.key, a] as const),
   ]);
 
   private constructor() {}
@@ -121,7 +132,7 @@ export class ToolRegistry {
   }
 
   isAction(id: Tool | ActionId): id is ActionId {
-    return id === "media" || id === "trace";
+    return id === "media" || id === "trace" || id === "mindmap";
   }
 
   /** The tool or action a single key picks, if any. */

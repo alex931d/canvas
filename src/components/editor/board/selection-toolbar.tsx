@@ -8,6 +8,7 @@ import {
   GraduationCap,
   Lock,
   MessageCircleQuestion,
+  Network,
   Pencil,
   Play,
   Repeat2,
@@ -41,6 +42,7 @@ export function SelectionToolbar({
   onRenameFrame,
   onSummarise,
   onTest,
+  onMindmap,
   studyLocked = false,
   onFlip,
   onSaveCard,
@@ -69,6 +71,8 @@ export function SelectionToolbar({
   onSummarise?: (frameId: string) => void;
   /** Be tested by the AI on the frame's topic. */
   onTest?: (frameId: string) => void;
+  /** Have the AI make a mind map of the frame's topic. */
+  onMindmap?: (frameId: string) => void;
   /** Summaries and tests are part of the membership, which this person doesn't have. */
   studyLocked?: boolean;
   onFlip?: (card: FlashcardElement) => void;
@@ -90,7 +94,9 @@ export function SelectionToolbar({
           ? "Edit graph"
           : el?.type === "flashcard"
             ? "Edit card"
-            : null;
+            : el?.type === "mindmap"
+              ? "Edit mind map"
+              : null;
   const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (
     <div
@@ -148,6 +154,19 @@ export function SelectionToolbar({
               data-locked={studyLocked || undefined}
             >
               <GraduationCap /> Test me
+              {lockIcon}
+            </Button>
+          ) : null}
+          {onMindmap && !readOnly ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onMindmap(el.id)}
+              title="The AI makes a mind map of this topic"
+              data-testid="mindmap-frame"
+              data-locked={studyLocked || undefined}
+            >
+              <Network /> Mind map
               {lockIcon}
             </Button>
           ) : null}

@@ -66,7 +66,35 @@ let chatScript = { reply: null, delay: 1200 };
 // POST /__test/study {"delay": 2000}: how long summaries and tests take to answer, for the videos.
 let studyScript = { delay: 700 };
 
+const MOCK_MAP = `-- Made by the AI from the frame
+map "Solving equations" do
+  node "Undo operations" { color = "blue" } do
+    node "Subtract 3 from both sides"
+    node "Divide both sides by 2"
+  end
+  node "Check" { color = "green" } do
+    node "Put x = 4 back in" { note = "2(4) + 3 = 11" }
+  end
+  node "Mistakes" { color = "red", side = "left" } do
+    node "Adding instead of subtracting"
+  end
+  link("Undo operations", "Check", "then")
+end
+`;
+
 function studyAnswer(system, user) {
+  // Mind maps in Orbit (src/lib/ai/mindmap.ts).
+  if (/You draw mind maps in Orbit/.test(system)) {
+    if (/has a mistake on line/.test(user)) return { title: "Fixed map", code: 'map "Fixed map" do\n  node "Fixed"\nend\n' };
+    if (/MISTAKE/.test(user)) return { title: "Broken", code: 'map "Broken" do\n  node "Oops"\n' };
+    const current = /The mind map's code now:\n([\s\S]*?)\n\n(?:Change it|Tidy it)/.exec(user)?.[1];
+    if (current !== undefined) {
+      const asked = /student asks[^:]*: (.*)$/m.exec(user)?.[1] ?? "more";
+      const at = current.lastIndexOf("end");
+      return { title: "Changed", code: `${current.slice(0, at)}  node "AI: ${asked.replace(/"/g, "")}"\n${current.slice(at)}` };
+    }
+    return { title: "Solving equations", code: MOCK_MAP };
+  }
   if (/help students study inside Studiables/.test(system)) {
     const n = Number(/Make exactly (\d+) flashcards/.exec(system)?.[1] ?? 0);
     const cards = [

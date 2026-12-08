@@ -4,6 +4,7 @@ import type { Options as RoughOptions } from "roughjs/bin/core";
 import { drawMathLayout, mathEntry, texSource } from "@/lib/math/layout";
 import { contentBounds, elementBounds, measureText, normalizeRect, padRect, rectsIntersect, type Point, type Rect } from "./geometry";
 import { drawFlashcard } from "./flashcard-render";
+import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
 import {
@@ -307,6 +308,9 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
       break;
     case "flashcard":
       drawFlashcard(ctx, el, env.flashcardFlip?.(el.id) ?? null);
+      break;
+    case "mindmap":
+      drawMindmap(ctx, el);
       break;
     case "frame":
       if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));

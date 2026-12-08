@@ -117,6 +117,7 @@ it yourself; they're relative to the group's top-left corner.
 | `pen`     | `points` as `[[x, y], …]`, `color`, `width`, `brush` (`ink`, `marker`, `highlighter`)    |
 | `todo`    | `title`, `columns` as `[{ "title": "To do", "cards": ["…"] }, …]`; the last column is done |
 | `slide`   | `title`, `w` (1280), `h` (720): a frame for presenting                                    |
+| `mindmap` | `code` (Orbit, a Lua-like language: `map "Topic" do node "Idea" end`), `w`: a mind map |
 
 Colors are `#rrggbb`. Coordinates are canvas units, about a pixel at 100% zoom,
 with y growing downward.
