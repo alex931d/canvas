@@ -85,7 +85,8 @@ export function AppSidebar({
         "md:sticky md:top-0 md:h-dvh md:w-[248px] md:border-t-0 md:border-r md:transition-[width] md:duration-200 rail:w-[76px]",
       )}
     >
-      {season ? <SidebarSeason theme={season} motion={seasonalMotion} /> : null}
+      {/* No Christmas in the menu (the public pages keep theirs); Halloween and Easter still visit. */}
+      {season && season !== "christmas" ? <SidebarSeason theme={season} motion={seasonalMotion} /> : null}
       <div className="hidden h-16 shrink-0 items-center gap-2 border-b px-4 md:flex rail:justify-center rail:px-0">
         <button
           type="button"

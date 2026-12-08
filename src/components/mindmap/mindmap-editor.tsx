@@ -6,12 +6,15 @@ import { EditorView } from "@codemirror/view";
 import {
   BookOpen,
   CircleAlert,
+  Copy,
   CornerDownLeft,
+  Download,
   Expand,
   Flag,
   LoaderCircle,
   Lock,
   Minus,
+  MoreHorizontal,
   Network,
   Palette,
   Pencil,
@@ -26,9 +29,9 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Popover, PopoverContent, PopoverTrigger, toast } from "@/components/kit";
 import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
-import { mindmapView, type MindmapView } from "@/lib/mindmap/draw";
+import { drawMapLayout, mindmapView, type MindmapView } from "@/lib/mindmap/draw";
 import { addChild, addSibling, deleteNode, lockedReason, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
-import type { LaidNode, MapLayout } from "@/lib/mindmap/layout";
+import { MAP_PAPER, type LaidNode, type MapLayout } from "@/lib/mindmap/layout";
 import { NODE_COLORS, NODE_SHAPES, type NodeShape } from "@/lib/mindmap/orbit";
 import { EXAMPLES, REFERENCE } from "@/lib/mindmap/reference";
 import { cn } from "@/lib/utils";
@@ -133,6 +136,7 @@ export function MindmapEditor({
             },
           ),
           EditorState.readOnly.of(readOnlyRef.current),
+          EditorView.editable.of(!readOnlyRef.current),
           EditorView.contentAttributes.of({ "aria-label": "Mind map code", "data-testid": "mindmap-code" }),
         ],
       }),
@@ -308,6 +312,39 @@ export function MindmapEditor({
 
   const close = () => onDone(codeRef.current);
 
+  /** The map as a PNG, at twice its size, on its paper. */
+  const downloadImage = () => {
+    if (!layout) return;
+    const b = layout.bounds;
+    const scale = Math.min(2, 8000 / Math.max(b.w, b.h));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(b.w * scale);
+    canvas.height = Math.ceil(b.h * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = MAP_PAPER;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(scale, 0, 0, scale, -b.x * scale, -b.y * scale);
+    drawMapLayout(ctx, layout);
+    canvas.toBlob((blob) => {
+      if (!blob) return void toast.error("Couldn't make the picture.");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(layout.root.node.label || "Mind map").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "Mind map"}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, "image/png");
+  };
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(codeRef.current);
+      toast.success("Code copied.", { id: "mindmap-copy" });
+    } catch {
+      toast.error("Couldn't copy: select the code and copy it instead.");
+    }
+  };
+
   /** A goal the tutor plans from this map's branches; the map is kept first, then the goal opens. */
   const makeGoal = async () => {
     if (aiLocked) return onLocked();
@@ -348,7 +385,7 @@ export function MindmapEditor({
           onKeyDown={(e) => e.stopPropagation()}
           data-testid="mindmap-editor"
         >
-          <header className="flex items-center gap-3 border-b border-black/5 px-3 py-2.5 sm:px-5">
+          <header className="flex items-center gap-2 border-b px-3 py-2.5 sm:gap-3 sm:px-5">
             <Network className="size-5 shrink-0 text-green" aria-hidden />
             <div className="min-w-0 flex-1">
               <DialogPrimitive.Title className="headline truncate text-[22px] leading-tight" data-testid="mindmap-title">
@@ -404,14 +441,66 @@ export function MindmapEditor({
               </Menu>
             ) : null}
             {!readOnly ? (
-              <Button size="sm" variant="ghost" onClick={() => void makeGoal()} disabled={planning} title="The tutor plans steps to learn what's on this map" data-testid="mindmap-goal" data-locked={aiLocked || undefined}>
-                {planning ? <LoaderCircle className="animate-spin" /> : <Flag />} <span className="max-sm:hidden">{planning ? "Planning" : "Make it a goal"}</span>
+              <Button size="sm" variant="ghost" className="max-sm:hidden" onClick={() => void makeGoal()} disabled={planning} title="The tutor plans steps to learn what's on this map" data-testid="mindmap-goal" data-locked={aiLocked || undefined}>
+                {planning ? <LoaderCircle className="animate-spin" /> : <Flag />} {planning ? "Planning" : "Make it a goal"}
                 {aiLocked ? <Lock className="size-3.5 opacity-60" /> : null}
               </Button>
             ) : null}
-            <Button size="sm" variant={showRef ? "secondary" : "ghost"} onClick={() => setShowRef((s) => !s)} aria-pressed={showRef} data-testid="mindmap-reference-toggle">
-              <BookOpen /> <span className="max-sm:hidden">Reference</span>
+            <Button size="icon-sm" variant="ghost" className="max-sm:hidden" onClick={() => void copyCode()} aria-label="Copy the code" title="Copy the code" data-testid="mindmap-copy">
+              <Copy />
             </Button>
+            <Button size="icon-sm" variant="ghost" className="max-sm:hidden" onClick={downloadImage} disabled={!layout} aria-label="Download the map as a picture" title="Download the map as a picture" data-testid="mindmap-download">
+              <Download />
+            </Button>
+            <Button size="sm" variant={showRef ? "secondary" : "ghost"} className="max-sm:hidden" onClick={() => setShowRef((s) => !s)} aria-pressed={showRef} data-testid="mindmap-reference-toggle">
+              <BookOpen /> Reference
+            </Button>
+            {/* Phones: the same, in one menu. */}
+            <Menu>
+              <MenuTrigger asChild>
+                <Button size="icon-sm" variant="ghost" className="sm:hidden" aria-label="More" data-testid="mindmap-more">
+                  <MoreHorizontal />
+                </Button>
+              </MenuTrigger>
+              <MenuContent align="end" className="w-56">
+                {!readOnly ? (
+                  <MenuItem onSelect={() => void makeGoal()} disabled={planning}>
+                    <Flag /> Make it a goal
+                  </MenuItem>
+                ) : null}
+                <MenuItem onSelect={() => void copyCode()}>
+                  <Copy /> Copy the code
+                </MenuItem>
+                <MenuItem onSelect={downloadImage} disabled={!layout}>
+                  <Download /> Download as a picture
+                </MenuItem>
+                <MenuItem
+                  onSelect={() => {
+                    setPane("code");
+                    setShowRef(true);
+                  }}
+                >
+                  <BookOpen /> Reference
+                </MenuItem>
+                {!readOnly ? (
+                  <>
+                    <MenuLabel>Start from an example</MenuLabel>
+                    {EXAMPLES.map((ex) => (
+                      <MenuItem
+                        key={ex.name}
+                        onSelect={() => {
+                          replaceCode(ex.code, { from: 0 });
+                          setSelected(null);
+                          requestAnimationFrame(() => mapRef.current?.fit());
+                        }}
+                      >
+                        {ex.name}
+                      </MenuItem>
+                    ))}
+                  </>
+                ) : null}
+              </MenuContent>
+            </Menu>
             <Button size="sm" onClick={close} data-testid="mindmap-done">
               Done
             </Button>
@@ -455,7 +544,11 @@ export function MindmapEditor({
             </section>
 
             {/* The map. */}
-            <section aria-label="Map" className={cn("relative min-h-0 min-w-0 flex-1 bg-white [background-image:radial-gradient(var(--dot)_1px,transparent_1px)] [background-size:22px_22px]", pane === "code" && "max-md:hidden")}>
+            <section
+              aria-label="Map"
+              // The map's own paper, in either theme: its colours are made for it (as on the canvas).
+              className={cn("relative min-h-0 min-w-0 flex-1 bg-[#fbfaf7] [background-image:radial-gradient(#ddd8cf_1px,transparent_1px)] [background-size:22px_22px]", pane === "code" && "max-md:hidden")}
+            >
               <MapView
                 ref={mapRef}
                 layout={layout}
