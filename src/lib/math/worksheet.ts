@@ -58,6 +58,8 @@ export function isProblem(tex: string): boolean {
   const t = tex.trim();
   if (!t || /^\\begin\{(array|aligned|gathered)\}/.test(t)) return false;
   if (isLabel(t)) return false;
+  // A group or subgroup's name, as the subgroup lattice labels them: D_{4}, ⟨r, s⟩, {e}, ℤ₂ × ℤ₄.
+  if (/^(\\langle .* \\rangle|\\\{.*\\\}|(\\mathbb\{Z\}|[A-Z])_\{\d+\}(\^\{\\times\})?( \\times \\mathbb\{Z\}_\{\d+\})?)$/.test(t)) return false;
   const result = /^\\?[A-Za-z]+\s*=\s*(.+)$/.exec(t);
   return !(result && isLabel(result[1]));
 }
