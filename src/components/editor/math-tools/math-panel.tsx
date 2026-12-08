@@ -3,6 +3,8 @@
 import { SidePanel, Tab, TabList, Tabs } from "@/components/kit";
 import type { CanvasElement, TheoremElement } from "@/lib/canvas/schema";
 import { useAiAllowance } from "../ai-allowance";
+import { CircuitTool } from "./circuit-tool";
+import { ForceTool } from "./force-tool";
 import { GroupTool } from "./group-tool";
 import { MatrixTool } from "./matrix-tool";
 import { PermTool } from "./perm-tool";
@@ -13,13 +15,14 @@ import { TriangleTool } from "./triangle-tool";
 import { TrigTool } from "./trig-tool";
 import { WorksheetTool } from "./worksheet-tool";
 
-export type MathTab = "triangle" | "trig" | "matrix" | "group" | "perm" | "theorem" | "proof" | "worksheet";
+export type MathTab = "triangle" | "trig" | "matrix" | "group" | "perm" | "circuit" | "force" | "theorem" | "proof" | "worksheet";
 
 /**
  * Math tools beside the canvas (members only): a triangle solver, exact
  * trig values on the unit circle, matrices (row reduction with every step,
  * determinants, inverses, eigenvalues), a group explorer (Cayley tables and
- * graphs, subgroups, cosets, the lattice), permutations, numbered
+ * graphs, subgroups, cosets, the lattice), permutations, DC circuits,
+ * free-body diagrams, numbered
  * definition / theorem / proof cards, a two-column proof
  * builder the AI can check, and worksheets. Results go on the canvas as figures made of
  * ordinary elements. Non-modal, like the chemistry panel.
@@ -60,7 +63,7 @@ export function MathPanel({
       onOpenChange={onOpenChange}
       modal={false}
       title="Math tools"
-      description="Solve triangles, find exact trig values, work with matrices, groups and permutations, write theorems and proofs and make worksheets. Everything can go on the canvas."
+      description="Solve triangles, find exact trig values, work with matrices, groups and permutations, solve circuits and forces, write theorems and proofs and make worksheets. Everything can go on the canvas."
       className="overflow-y-auto sm:max-w-[680px]"
       onInteractOutside={(e) => e.preventDefault()}
       data-scrollable
@@ -73,6 +76,8 @@ export function MathPanel({
           <Tab value="matrix">Matrices</Tab>
           <Tab value="group">Groups</Tab>
           <Tab value="perm">Permutations</Tab>
+          <Tab value="circuit">Circuits</Tab>
+          <Tab value="force">Forces</Tab>
           <Tab value="theorem">Theorems</Tab>
           <Tab value="proof">Proofs</Tab>
           <Tab value="worksheet">Worksheet</Tab>
@@ -91,6 +96,12 @@ export function MathPanel({
         </Kept>
         <Kept value="perm" tab={tab}>
           <PermTool place={place} canInsert={canInsert} />
+        </Kept>
+        <Kept value="circuit" tab={tab}>
+          <CircuitTool place={place} canInsert={canInsert} />
+        </Kept>
+        <Kept value="force" tab={tab}>
+          <ForceTool place={place} canInsert={canInsert} />
         </Kept>
         <Kept value="theorem" tab={tab}>
           <TheoremTool
