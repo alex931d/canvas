@@ -4,7 +4,7 @@
 //   npm run test:unit
 import { contourSegments, derivativeAt, fmtNum, integrate, niceLevels, riemann, solveODE } from "../src/lib/math/calculus";
 import { compileVars, ExprError, stripLhs } from "../src/lib/math/expr";
-import { compileFn, drawGraph, fitYRange, fnError, fnLabel, fnOfX, graphPointAt } from "../src/lib/canvas/graph-render";
+import { compileFn, drawGraph, fitYRange, fnError, fnLabel, fnOfX, graphPointAt, is3d } from "../src/lib/canvas/graph-render";
 import { charPoly, det, eigenvalues, eigenvectors, Frac, inverse, matrixTex, multiply, nullSpace, parseFrac, parseMatrix, polyTex, rank, rref, type Matrix } from "../src/lib/math/linalg";
 import { compose, cycleText, cycleType, invert, order, parsePerm, power, sign, transpositions, twoLineTex, type Perm } from "../src/lib/math/perm";
 import {
@@ -169,6 +169,14 @@ const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math
     drew = false;
     console.log(e);
   }
+  try {
+    drawGraph(ctx, { ...base, params: undefined, fns: [fn({ expr: "sin(x) cos(y)", kind: "surface" }), fn({ expr: "1/(x^2+y^2)", kind: "surface" })], view: { yaw: 30, pitch: 40 } });
+  } catch (e) {
+    drew = false;
+    console.log(e);
+  }
+  check("surfaces are 3D", is3d({ fns: [fn({ expr: "x", kind: "surface" })] }) && !is3d(base) && fnLabel(fn({ expr: "x y", kind: "surface" })) === "z = x y");
+  check("schema takes a 3D view", graphElementSchema.safeParse({ ...base, view: { yaw: 10, pitch: 30 } }).success && !graphElementSchema.safeParse({ ...base, view: { yaw: 10, pitch: 120 } }).success);
   check("draws every kind", drew && calls.filter((c) => c === "stroke").length > 10);
   const p = graphPointAt(base, 240, 180);
   check("graphPointAt centre", !!p && near(p.x, 0, 1e-9) && near(p.y, 0, 1e-9), p);

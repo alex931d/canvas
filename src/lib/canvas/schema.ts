@@ -129,7 +129,7 @@ export const mathElementSchema = z.object({
 const range = z.number().finite().min(-1e6).max(1e6);
 
 /** What a graph line plots. Older graphs have no kind: they're all "y". */
-export const GRAPH_KINDS = ["y", "param", "polar", "xy", "slope", "vector"] as const;
+export const GRAPH_KINDS = ["y", "param", "polar", "xy", "slope", "vector", "surface"] as const;
 export type GraphKind = (typeof GRAPH_KINDS)[number];
 
 export const graphFunctionSchema = z.object({
@@ -192,6 +192,8 @@ export const graphElementSchema = z.object({
   yMin: range,
   yMax: range,
   grid: z.boolean(),
+  /** For surfaces: how the 3D view is turned (degrees round the z axis) and tilted (degrees above the floor). */
+  view: z.object({ yaw: z.number().min(-720).max(720), pitch: z.number().min(0).max(90) }).optional(),
 });
 
 /** An animated GIF, kept byte-for-byte as uploaded so it keeps animating. */

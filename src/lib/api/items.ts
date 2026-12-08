@@ -117,6 +117,8 @@ export const itemSchema = z.discriminatedUnion("type", [
       .max(6),
     /** Slider constants the functions can use, like { name: "a", value: 1, min: -5, max: 5 }. */
     params: z.array(graphParamSchema).max(5).optional(),
+    /** For 3D surfaces: degrees turned round z, and tilted above the floor. */
+    view: z.object({ yaw: z.number().min(-720).max(720), pitch: z.number().min(0).max(90) }).optional(),
     xRange: z.tuple([num, num]).optional(),
     yRange: z.tuple([num, num]).optional(),
     w: z.number().min(120).max(4000).optional(),
@@ -359,7 +361,9 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
       }
       const [xMin, xMax] = item.xRange ?? [-10, 10];
       if (!(xMax > xMin)) throw new ItemError(index, "xRange must go from low to high, like [-10, 10].");
-      const [yMin, yMax] = item.yRange ?? (compiled.length ? autoRange(compiled, xMin, xMax) : [xMin * 0.75, xMax * 0.75]);
+      const surface = fns.some((f) => f.kind === "surface");
+      // A surface's window is x by y: square by default.
+      const [yMin, yMax] = item.yRange ?? (surface ? [xMin, xMax] : compiled.length ? autoRange(compiled, xMin, xMax) : [xMin * 0.75, xMax * 0.75]);
       if (!(yMax > yMin)) throw new ItemError(index, "yRange must go from low to high, like [-5, 5].");
       return {
         elements: [
@@ -372,6 +376,7 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
             h: item.h ?? 360,
             fns,
             ...(params ? { params } : {}),
+            ...(surface ? { view: item.view ?? { yaw: -35, pitch: 28 } } : {}),
             xMin,
             xMax,
             yMin,
@@ -518,6 +523,7 @@ export function describeElement(el: CanvasElement) {
           return Object.keys(rest).length === 1 ? f.expr : { ...rest, color };
         }),
         ...(el.params?.length ? { params: el.params } : {}),
+        ...(el.view ? { view: el.view } : {}),
         xRange: [el.xMin, el.xMax],
         yRange: [el.yMin, el.yMax],
       };

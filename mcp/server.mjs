@@ -121,10 +121,10 @@ const item = z.discriminatedUnion("type", [
               expr: z.string(),
               expr2: z.string().optional().describe("param: y(t); vector: the y part Q(x, y)"),
               kind: z
-                .enum(["y", "param", "polar", "xy", "slope", "vector"])
+                .enum(["y", "param", "polar", "xy", "slope", "vector", "surface"])
                 .optional()
                 .describe(
-                  "Default y (y = f(x)). param: x = expr(t), y = expr2(t). polar: r = f(θ). xy: an equation like \"x^2 + y^2 = 25\" or f(x, y) as contour lines. slope: dy/dx = f(x, y). vector: F = (expr, expr2).",
+                  "Default y (y = f(x)). param: x = expr(t), y = expr2(t). polar: r = f(θ). xy: an equation like \"x^2 + y^2 = 25\" or f(x, y) as contour lines. slope: dy/dx = f(x, y). vector: F = (expr, expr2). surface: z = f(x, y), drawn in 3D over the x and y ranges.",
                 ),
               color: hex.optional(),
               tMin: z.number().optional(),
@@ -147,6 +147,10 @@ const item = z.discriminatedUnion("type", [
         .max(5)
         .optional()
         .describe("Slider constants the functions can use"),
+      view: z
+        .object({ yaw: z.number(), pitch: z.number().min(0).max(90) })
+        .optional()
+        .describe("For surfaces: degrees turned round the z axis, and tilted above the floor (default -35, 28)"),
       xRange: z.tuple([z.number(), z.number()]).optional().describe("Default [-10, 10]"),
       yRange: z.tuple([z.number(), z.number()]).optional().describe("Default: fitted to the functions"),
       w: z.number().optional().describe("Default 480"),
