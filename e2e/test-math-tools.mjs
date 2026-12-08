@@ -170,6 +170,21 @@ check("and the subgroup lattice", lattice.filter((e) => e.type === "math").lengt
 const latticeMap = await added(id, async () => page.click("[data-testid=group-add-lattice-map]"));
 check("or as a Hasse-diagram mind map", latticeMap.length === 1 && latticeMap[0].type === "mindmap" && /layout = "hasse"/.test(latticeMap[0].source) && /\\langle/.test(latticeMap[0].source));
 
+// ------------------------------------------------------------ circuits and forces
+await tab("Circuits");
+check("a circuit's node voltages, exactly", await waitFor(async () => /b: 9\/2 V ≈ 4\.5 V/.test(await textOf("[data-testid=circuit-voltages]"))), await textOf("[data-testid=circuit-voltages]"));
+check("and each part's current and power", /R1\s+9\/2 V.*9\/4 A/s.test(await textOf("[data-testid=circuit-parts]")), await textOf("[data-testid=circuit-parts]"));
+const circ = await added(id, async () => page.click("[data-testid=circuit-add]"));
+check("the solved diagram goes on the canvas", circ.filter((e) => e.type === "line").length > 20 && circ.some((e) => e.type === "text" && /^b: /.test(e.text)));
+await fill("[data-testid=circuit-input]", "V1 a 0 5\nV2 a 0 6");
+check("a circuit with no single answer is explained", await waitFor(async () => /no single answer/.test(await panelText())));
+await tab("Forces");
+check("a block on a slope is in equilibrium", await waitFor(async () => /^In equilibrium/.test(await textOf("[data-testid=force-summary]"))), await textOf("[data-testid=force-summary]"));
+await (await button("Pulled at an angle")).click();
+check("pulled, it isn't, and has an acceleration", await waitFor(async () => /Not in equilibrium/.test(await textOf("[data-testid=force-summary]")) && /a = /.test(await textOf("[data-testid=force-summary]"))));
+const fbd = await added(id, async () => page.click("[data-testid=force-add]"));
+check("the free-body diagram goes on the canvas", fbd.some((e) => e.type === "rect") && fbd.filter((e) => e.type === "line" && e.arrow).length >= 5);
+
 // ------------------------------------------------------------ theorem cards
 await tab("Theorems");
 await (await button("Theorem: mean value")).click();
