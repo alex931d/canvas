@@ -4,7 +4,7 @@ import { AiError, askAi, parseJsonReply } from "./chat";
 
 /*
  * The AI tutor for goals: it turns "learn pre-calculus" (or a photo of
- * homework, or a deck of flashcards) into a short path of steps, and later
+ * homework, a deck of flashcards, or a mind map) into a short path of steps, and later
  * looks at how the tests on those steps went and says what to do next.
  */
 
@@ -13,7 +13,8 @@ const MATH = "Write math in LaTeX between $…$, and chemistry as \\ce{H2O}.";
 export type GoalMaterial =
   | { kind: "text" }
   | { kind: "homework"; image: string; text?: string }
-  | { kind: "flashcards"; deck: string; cards: { front: string; back: string }[] };
+  | { kind: "flashcards"; deck: string; cards: { front: string; back: string }[] }
+  | { kind: "mindmap"; title: string; outline: string };
 
 export type PlannedStep = { title: string; detail: string };
 
@@ -23,7 +24,9 @@ export async function planGoal(input: { title: string; why: string | null; targe
       ? "They gave you a photo of their homework. Read it carefully: work out what topics it practises, and where they went wrong if they wrote answers. Build the path around what they need to learn for it, weakest parts first."
       : input.material.kind === "flashcards"
         ? `They gave you their flashcard deck "${input.material.deck}". Build the path around what the cards cover, grouping them into topics, so they understand the ideas behind the cards, not just the answers.`
-        : "Build the path from what they wrote.";
+        : input.material.kind === "mindmap"
+          ? `They gave you their mind map of "${input.material.title}". Build the path around its branches, in an order that makes sense to learn them, covering what the map covers.`
+          : "Build the path from what they wrote.";
   const system = `You are a warm, practical tutor inside Studiables, a study app. A student set a learning goal. ${from}
 
 Split it into between 4 and 8 steps, in the order to learn them. Each step is one topic small enough to learn in a few study sessions and to be tested on with a short quiz. Give each step a short title (a few words) and a detail: one or two sentences on exactly what to know or be able to do, specific enough to write test questions from.
@@ -42,6 +45,7 @@ Reply with JSON only: {"title": "the goal, tidied into a few words", "steps": [{
           .map((c) => `Q: ${c.front.slice(0, 200)} | A: ${c.back.slice(0, 200)}`)
           .join("\n")}`
       : "",
+    input.material.kind === "mindmap" ? `Mind map:\n${input.material.outline.slice(0, 6000)}` : "",
     input.material.kind === "homework" && input.material.text ? `Typed text on the page:\n${input.material.text.slice(0, 2000)}` : "",
   ]
     .filter(Boolean)

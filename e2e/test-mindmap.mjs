@@ -1,0 +1,323 @@
+// Mind maps, end to end: a new one from the dock opens the editor with
+// Orbit code beside the live map; typing redraws the map and mistakes are
+// shown on their line; working on the map (adding a child or a sibling,
+// renaming, recolouring, deleting, moving with the keys) rewrites the code,
+// and undo in the code undoes it; nodes a loop made send you to the code;
+// examples and the reference; closing keeps the map on the canvas, sized
+// to it, and double-clicking opens it again. The AI makes a mind map of a
+// framed topic (beside the frame) and changes a map when asked (members),
+// and the REST API takes and gives Orbit code.
+// Run against `npm start` with the mock AI (see README).
+import puppeteer from "puppeteer-core";
+import nextEnv from "@next/env";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+nextEnv.loadEnvConfig(process.cwd());
+const { BASE, signUp, sql, sleep } = await import("./helpers.mjs");
+const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
+const SHOTS = process.env.SHOTS; // a folder to save screenshots in, if set
+
+let failures = 0;
+function check(label, cond, extra = "") {
+  console.log(`${cond ? "PASS" : "FAIL"}  ${label}${extra ? `  (${extra})` : ""}`);
+  if (!cond) failures++;
+}
+async function waitFor(fn, timeout = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    if (await fn()) return true;
+    await sleep(120);
+  }
+  return false;
+}
+const lastAi = () => JSON.parse(readFileSync("/tmp/mock-ai-study.json", "utf8"));
+const shot = async (name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--no-sandbox"], defaultViewport: { width: 1440, height: 900 } });
+const page = await browser.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+
+const me = await signUp(page, { name: "Priya Patel" });
+const token = `stb_${randomBytes(24).toString("base64url")}`;
+sql(`insert into api_tokens (user_id, name, token_hash, prefix) values ('${me.id}', 'test', '${createHash("sha256").update(token).digest("hex")}', '${token.slice(0, 10)}')`);
+const api = (method, path, body) =>
+  fetch(`${BASE}/api/v1${path}`, { method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+const { id } = await api("POST", "/drawings", { title: "Biology" });
+const elements = () => JSON.parse(sql(`select data->'elements' from drawings where id='${id}'`) || "[]");
+const maps = () => elements().filter((e) => e.type === "mindmap");
+
+await page.goto(`${BASE}/drawings/${id}`, { waitUntil: "load" });
+await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15_000 });
+await sleep(600);
+
+/** The code in the editor. */
+const code = () => page.$eval("[data-testid=mindmap-code]", (n) => n.cmView?.view?.state.doc.toString() ?? [...n.querySelectorAll(".cm-line")].map((l) => l.textContent).join("\n"));
+const title = () => page.$eval("[data-testid=mindmap-title]", (n) => n.textContent);
+const status = () => page.$eval("[data-testid=mindmap-editor] header p", (n) => n.textContent);
+const tap = (sel) => page.$eval(sel, (b) => b.click());
+const noEditor = () => waitFor(async () => !(await page.$("[data-testid=mindmap-editor]")));
+
+// ------------------------------------------------------------ a new mind map
+await page.keyboard.press("n");
+await page.waitForSelector("[data-testid=mindmap-editor]", { timeout: 10_000 });
+if (process.env.DEBUG) {
+  await sleep(3000);
+  await shot("debug");
+  console.log(await page.$eval("[data-testid=mindmap-editor]", (n) => n.innerHTML.slice(0, 2500)));
+}
+await page.waitForSelector("[data-testid=mindmap-code] .cm-line");
+check("N (Mind map) puts a map on the canvas and opens the editor", maps().length === 1 || (await waitFor(async () => maps().length === 1)));
+check("it starts from a small example", /map "My topic" do/.test(await code()) && (await title()) === "My topic", await code());
+check("the header counts its nodes", /5 nodes/.test(await status()), await status());
+await shot("mindmap-new");
+
+// Typing redraws the map.
+await page.click("[data-testid=mindmap-code]");
+await page.keyboard.down("Control");
+await page.keyboard.press("a");
+await page.keyboard.up("Control");
+await page.keyboard.press("Backspace");
+await page.keyboard.type('map "Cells" do\nnode "Organelles" do\nnode "Nucleus"\nnode "Ribosome"\nend\nnode "Membrane"\n', { delay: 3 });
+await sleep(400);
+check("and blocks indent themselves", /\n  node "Organelles" do\n    node "Nucleus"\n    node "Ribosome"\n  end\n  node "Membrane"\n/.test(await code()), await code());
+check("a block left open is a mistake, shown with its line", await waitFor(async () => !!(await page.$("[data-testid=mindmap-error]"))));
+check("and the map stays, faded, until it's fixed", /Line \d+ has a mistake/.test(await status()));
+await page.keyboard.type("end");
+check("closing it fixes it, and the map is redrawn from the code", await waitFor(async () => !(await page.$("[data-testid=mindmap-error]")) && /5 nodes/.test(await status())), `${await status()} ${await code()}`);
+check("the title is the map's centre", (await title()) === "Cells");
+await shot("mindmap-typed");
+
+// ------------------------------------------------------------ working on the map
+/** Where a node is drawn, on the page. */
+async function nodePoint(label) {
+  return page.evaluate((label) => {
+    const b = [...document.querySelectorAll("[data-node-key]")].find((n) => n.textContent.trim() === label);
+    if (!b) return null;
+    const [x, y, w, h] = b.dataset.box.split(",").map(Number);
+    const r = document.querySelector("[data-testid=mindmap-view]").getBoundingClientRect();
+    return { x: r.x + x + w / 2, y: r.y + y + h / 2 };
+  }, label);
+}
+const labels = () => page.$$eval("[data-node-key]", (bs) => bs.map((b) => b.textContent.trim()));
+const selectedLabel = () => page.$eval("[data-node-key][aria-pressed=true]", (b) => b.textContent.trim()).catch(() => null);
+async function clickNode(label) {
+  const p = await nodePoint(label);
+  if (!p) throw new Error(`no node ${label}`);
+  await page.mouse.click(p.x, p.y);
+  await sleep(150);
+}
+const undo = async () => {
+  await page.keyboard.down("Control");
+  await page.keyboard.press("z");
+  await page.keyboard.up("Control");
+};
+
+await clickNode("Membrane");
+check("clicking a node selects it, with its bar above", (await selectedLabel()) === "Membrane" && !!(await page.$("[data-testid=mindmap-node-bar]")));
+check("and shows its line in the code", await page.$eval(".cm-activeLine", (n) => n.textContent.includes('node "Membrane"')).catch(() => false));
+await page.keyboard.press("Tab");
+await page.waitForSelector("[data-testid=mindmap-rename-input]");
+check("Tab adds a child and asks for its name", (await code()).includes('node "Membrane" do\n    node "New idea"\n  end'), await code());
+await page.keyboard.type("Phospholipids");
+await page.keyboard.press("Enter");
+await sleep(200);
+check("typing names it, in the code", (await code()).includes('node "Membrane" do\n    node "Phospholipids"\n  end') && (await labels()).includes("Phospholipids"), await code());
+check("and the new node stays selected", (await selectedLabel()) === "Phospholipids");
+await page.keyboard.press("Enter");
+await page.waitForSelector("[data-testid=mindmap-rename-input]");
+await page.keyboard.type('Proteins "channels"');
+await page.keyboard.press("Enter");
+await sleep(200);
+check("Enter adds one below, quotes escaped", (await code()).includes('    node "Phospholipids"\n    node "Proteins \\"channels\\""\n'), await code());
+await page.keyboard.press("ArrowRight");
+check("arrow keys move along the branch", (await selectedLabel()) === "Membrane", await selectedLabel());
+await page.keyboard.press("ArrowRight");
+check("both ways", (await selectedLabel()) === "Cells", await selectedLabel());
+
+// Rename by double-clicking.
+await tap("[data-testid=mindmap-fit]");
+await sleep(100);
+const nuc = await nodePoint("Nucleus");
+if (process.env.DEBUG) await page.evaluate(() => { window.__seen = []; document.querySelector("[data-testid=mindmap-view]").addEventListener("dblclick", (e) => window.__seen.push("dbl@" + e.clientX + "," + e.clientY)); new MutationObserver(() => { const i = document.querySelector("[data-testid=mindmap-rename-input]"); window.__seen.push(!!i); }).observe(document.body, { subtree: true, childList: true }); });
+await page.mouse.click(nuc.x, nuc.y, { count: 2 });
+if (process.env.DEBUG) {
+  await sleep(300);
+  await shot("debug-dbl");
+  console.log("nuc", nuc, await nodePoint("Nucleus"), await selectedLabel(), await page.evaluate(() => JSON.stringify(window.__seen) + document.activeElement?.outerHTML.slice(0, 80)));
+}
+await page.waitForSelector("[data-testid=mindmap-rename-input]");
+await page.$eval("[data-testid=mindmap-rename-input]", (i) => i.select());
+await page.keyboard.type("Nucleus (DNA)");
+await page.keyboard.press("Enter");
+await sleep(200);
+check("double-clicking a node renames it", (await code()).includes('node "Nucleus (DNA)"') && !(await code()).includes('node "Nucleus"\n'), await code());
+
+// Colour and shape.
+await clickNode("Organelles");
+await tap("[data-testid=mindmap-style]");
+await page.waitForSelector("[data-testid=mindmap-color-purple]");
+await tap("[data-testid=mindmap-color-purple]");
+await sleep(200);
+check("a colour is written as an option", (await code()).includes('node "Organelles" { color = "purple" } do'), await code());
+await page.$$eval("[data-map-overlay] button", (bs) => bs.find((b) => b.textContent === "Box")?.click());
+await sleep(200);
+check("and a shape joins it", (await code()).includes('node "Organelles" { color = "purple", shape = "box" } do'), await code());
+await page.keyboard.press("Escape");
+await sleep(100);
+
+// Delete, and undo.
+await clickNode("Ribosome");
+await page.keyboard.press("Delete");
+await sleep(200);
+check("Delete removes a node and its line", !(await code()).includes("Ribosome") && !(await labels()).includes("Ribosome"));
+check("and selects its parent", (await selectedLabel()) === "Organelles", await selectedLabel());
+await undo();
+check("Ctrl+Z on the map undoes it, in the code", await waitFor(async () => (await code()).includes('    node "Ribosome"\n')));
+await shot("mindmap-edited");
+
+// Nodes a loop makes are changed in the code.
+await page.evaluate(() => {
+  const line = [...document.querySelectorAll(".cm-line")].find((l) => l.textContent.includes('"Ribosome"'));
+  const r = line.getBoundingClientRect();
+  window.__at = { x: r.right - 20, y: r.y + r.height / 2 };
+});
+let at = await page.evaluate(() => window.__at);
+await page.mouse.click(at.x, at.y);
+await page.keyboard.press("End");
+await page.keyboard.type('\nfor i = 1, 3 do node("Step " .. i) end');
+await sleep(500);
+if (process.env.DEBUG) {
+  console.log("LOOP", JSON.stringify(await code()));
+  console.log("LINES", await page.$$eval("[data-testid=mindmap-code] .cm-line", (ls) => ls.map((l) => l.textContent).join("\n")));
+  await shot("debug-loop");
+}
+await clickNode("Step 2");
+check("a node made by a loop says so instead of offering edits", /Made by a loop/.test(await page.$eval("[data-testid=mindmap-node-bar]", (n) => n.textContent)));
+await page.keyboard.press("Delete");
+await sleep(150);
+check("and the keys leave it alone", (await labels()).includes("Step 2"));
+
+// Clicking in the code selects that node on the map.
+await page.evaluate(() => {
+  const line = [...document.querySelectorAll(".cm-line")].find((l) => l.textContent.includes('"Membrane"'));
+  const r = line.getBoundingClientRect();
+  window.__at = { x: r.x + 60, y: r.y + r.height / 2 };
+});
+at = await page.evaluate(() => window.__at);
+await page.mouse.click(at.x, at.y);
+await sleep(150);
+check("putting the cursor in a node's code selects it on the map", (await selectedLabel()) === "Membrane", await selectedLabel());
+
+// Examples and the reference.
+await tap("[data-testid=mindmap-reference-toggle]");
+check("the reference explains the language", /color = "blue"/.test(await page.$eval("[data-testid=mindmap-reference]", (n) => n.textContent)));
+await tap("[data-testid=mindmap-reference-toggle]");
+const mine = await code();
+await page.click("[data-testid=mindmap-examples]");
+await page.waitForSelector("[data-ui=menu]");
+await page.$$eval("[data-ui=menu] [role=menuitem]", (items) => items.find((i) => /Derivative/.test(i.textContent)).click());
+await sleep(300);
+check("an example replaces the code", (await title()) === "Derivatives" && (await labels()).includes("Chain rule"));
+await page.click("[data-testid=mindmap-code]");
+await undo();
+check("and undo brings yours back", await waitFor(async () => (await code()) === mine));
+
+// ------------------------------------------------------------ back on the canvas
+await tap("[data-testid=mindmap-done]");
+await noEditor();
+check("Done closes the editor and keeps the code", await waitFor(async () => maps()[0]?.source === mine), maps()[0]?.source);
+const kept = maps()[0];
+check("the map is drawn on the canvas, as tall as its map needs", kept.h > 50 && kept.w > 100, `${kept.w}x${kept.h}`);
+await shot("mindmap-canvas");
+const boardBox = await page.$eval("[data-testid=board]", (n) => n.getBoundingClientRect().toJSON());
+await page.mouse.click(boardBox.x + boardBox.width / 2, boardBox.y + boardBox.height / 2, { count: 2 });
+check("double-clicking it opens the editor again", await waitFor(async () => !!(await page.$("[data-testid=mindmap-code] .cm-line"))));
+check("with its code", (await code()) === mine);
+await page.keyboard.press("Escape");
+await noEditor();
+check("Escape closes it too", !(await page.$("[data-testid=mindmap-editor]")));
+
+// ------------------------------------------------------------ the AI
+const aiUses = () => Number(sql(`select coalesce(sum(calls), 0) from ai_usage where user_id='${me.id}'`) || 0);
+const added = await api("POST", `/drawings/${id}/items`, {
+  items: [{ type: "math", latex: "2x + 3 = 11" }, { type: "math", latex: "2x = 8" }, { type: "math", latex: "x = 4" }],
+  place: { x: 2000, y: 0 },
+});
+const g = added.group;
+await api("POST", `/drawings/${id}/items`, { items: [{ type: "slide", title: "Linear equations", w: g.w + 160, h: g.h + 160 }], place: { x: g.x - 80, y: g.y - 80 } });
+const frame = elements().find((e) => e.type === "frame");
+await page.waitForFunction(() => document.querySelector("[data-testid=study-button]"));
+await sleep(800);
+await page.click("[data-testid=study-button]");
+await page.waitForSelector("[data-testid=study-no-frame]");
+await page.$$eval("[data-testid=study-no-frame] button", (bs) => bs.find((b) => /Linear equations/.test(b.textContent))?.click());
+await page.waitForSelector("[data-testid=mindmap-frame]");
+check("a frame's bar offers Mind map", true);
+const before = aiUses();
+await tap("[data-testid=mindmap-frame]");
+await page.keyboard.press("Escape");
+check("the AI makes a mind map of the frame, beside it", await waitFor(async () => maps().length === 2, 10_000));
+const made = maps().find((m) => m.id !== kept.id);
+const sent = lastAi();
+check("from a picture of the frame and its words", sent.picture && /2x \+ 3 = 11/.test(sent.user) && /Orbit/.test(sent.system));
+check("placed to the frame's right, as tall as it at least", made.x > frame.x + frame.w && made.y === frame.y && made.h >= frame.h - 1, JSON.stringify({ made: [made.x, made.y, made.w, made.h], frame: [frame.x, frame.y, frame.w, frame.h] }));
+check("its code is the AI's", /map "Solving equations"/.test(made.source));
+check("one AI use", aiUses() === before + 1, `${before} -> ${aiUses()}`);
+check("a note says what it made, with a way to open it", await waitFor(async () => /Mind map: Solving equations/.test(await page.evaluate(() => document.body.innerText))));
+await shot("mindmap-from-frame");
+await page.$$eval("button", (bs) => bs.find((b) => b.textContent === "Open")?.click());
+await page.waitForSelector("[data-testid=mindmap-code] .cm-line");
+check("Open opens it in the editor", (await title()) === "Solving equations");
+check("with all its nodes", (await labels()).length === 8, (await labels()).join());
+
+// Asking the AI to change it.
+await page.click("[data-testid=mindmap-ask] input");
+await page.keyboard.type("add a branch about checking units");
+await page.keyboard.press("Enter");
+check("the AI changes the map when asked", await waitFor(async () => (await labels()).includes("AI: add a branch about checking units"), 10_000), (await labels()).join());
+check("given the code and the request", /The mind map's code now:\nmap|-- Made by the AI/.test(lastAi().user) && /checking units/.test(lastAi().user));
+await page.click("[data-testid=mindmap-code]");
+await undo();
+check("and undo takes it back", await waitFor(async () => !(await labels()).includes("AI: add a branch about checking units")));
+await shot("mindmap-ai-editor");
+
+// A goal from the map.
+await tap("[data-testid=mindmap-goal]");
+check("Make it a goal plans one from the map, and opens it", await waitFor(() => /\/goals\/[0-9a-f-]{36}$/.test(page.url()), 15_000), page.url());
+const goalId = page.url().split("/").pop();
+check("from the map's branches", /Mind map:\n- Solving equations\n  - Undo operations/.test(lastAi().user) && /mind map of "Solving equations"/.test(lastAi().system), lastAi().user.slice(0, 200));
+check("kept as a goal from a mind map, linked to the drawing", sql(`select source || ' ' || coalesce(drawing_id::text, '') from goals where id='${goalId}'`) === `mindmap ${id}`, sql(`select source, drawing_id from goals where id='${goalId}'`));
+check("and the map was kept on the way", maps().find((m) => m.id === made.id)?.source === made.source);
+
+// A mistake the AI makes is shown to it once to fix.
+const fixed = await page.evaluate(async (id) => {
+  const r = await fetch(`/api/drawings/${id}/mindmaps`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request: "MISTAKE please" }) });
+  return r.json();
+}, id);
+check("code the AI gets wrong goes back to it once, and comes back fixed", fixed.code === 'map "Fixed map" do\n  node "Fixed"\nend\n', JSON.stringify(fixed));
+check("asking for nothing is refused", (await page.evaluate(async (id) => (await fetch(`/api/drawings/${id}/mindmaps`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).status, id)) === 400);
+
+// ------------------------------------------------------------ the REST API
+const viaApi = await api("POST", `/drawings/${id}/items`, { items: [{ type: "mindmap", code: 'map "Forces" do\n  node "Push"\n  node "Pull"\nend' }], place: { x: 0, y: 2000 } });
+const apiMap = elements().find((e) => e.id === viaApi.added?.[0]?.ids?.[0]);
+check("the API puts a mind map from Orbit code", apiMap?.type === "mindmap" && /Forces/.test(apiMap.source) && apiMap.w > 100, JSON.stringify(viaApi).slice(0, 200));
+const read = await api("GET", `/drawings/${id}`);
+check("and reads it back as code", (read.elements ?? read.drawing?.elements ?? []).some((e) => e.type === "mindmap" && /Forces/.test(e.code ?? "")), JSON.stringify(read).slice(0, 300));
+const bad = await api("POST", `/drawings/${id}/items`, { items: [{ type: "mindmap", code: 'map "Oops" do\n  node "A"' }] });
+check("code with a mistake is refused, with its line", /items\[0\]: The mind map's code has a mistake on line \d/.test(bad.error ?? ""), bad.error);
+
+// ------------------------------------------------------------ without the membership
+const other = await (await browser.createBrowserContext()).newPage();
+const free = await signUp(other, { name: "Sam Free", member: false });
+const ask = (drawingId) =>
+  other.evaluate(async (id) => (await fetch(`/api/drawings/${id}/mindmaps`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ request: "cells" }) })).status, drawingId);
+check("someone else's drawing isn't found", (await ask(id)) === 404);
+// Their own drawing, on the server (as a lapsed member's would be).
+const own = sql(`insert into drawings (user_id, title, data) values ('${free.id}', 'Mine', '{"version":2,"background":"#ffffff","elements":[]}') returning id`);
+check("without the membership, the AI says so", (await ask(own.trim())) === 402 || (await ask(own.trim())) === 403, String(await ask(own.trim())));
+
+console.log(errors.length ? `page errors: ${errors.join(" | ")}` : "no page errors");
+await browser.close();
+process.exit(failures ? 1 : 0);
