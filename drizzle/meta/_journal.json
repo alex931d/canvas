@@ -162,6 +162,13 @@
       "when": 1796674368241,
       "tag": "0022_study_space_goals",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796739650725,
+      "tag": "0023_workspace_progress_sharing",
+      "breakpoints": true
     }
   ]
 }

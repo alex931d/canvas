@@ -146,6 +146,21 @@ export async function leaveWorkspace(workspaceId: string): Promise<WorkspaceResu
   redirect("/workspaces");
 }
 
+/** Whether the workspace may see your goals' progress and test scores. Yours to choose, whatever your role. */
+export async function setProgressSharing(workspaceId: string, share: boolean): Promise<WorkspaceResult> {
+  const user = await signedInMember();
+  if (!user) return SIGNED_OUT;
+  if (!idSchema.safeParse(workspaceId).success) return NOT_FOUND;
+  if (!(await roleIn(workspaceId, user.id))) return NOT_FOUND;
+  if (!(await limiters.workspacesByUser.consume(user.id)).ok) return TOO_FAST;
+  await db
+    .update(workspaceMembers)
+    .set({ shareProgress: share === true })
+    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, user.id)));
+  refresh();
+  return { ok: true };
+}
+
 // ------------------------------------------------------------ people
 
 export async function setWorkspaceMemberRole(workspaceId: string, userId: string, role: string): Promise<WorkspaceResult> {
