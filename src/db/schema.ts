@@ -674,6 +674,8 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: text("role").$type<WorkspaceRole>().notNull(),
+    /** They let the workspace see their goals' progress and test scores (off until they turn it on). */
+    shareProgress: boolean("share_progress").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.userId] }), index("workspace_members_user_id_idx").on(t.userId)],
