@@ -169,10 +169,14 @@ await sleep(100);
 
 // Delete, and undo.
 await clickNode("Ribosome");
+// The colour popover may still be closing: make sure the map has the node and the keys.
+await waitFor(async () => (await selectedLabel()) === "Ribosome" && (await page.evaluate(() => !document.querySelector("[data-radix-popper-content-wrapper]"))));
+await page.focus("[data-testid=mindmap-view]");
 await page.keyboard.press("Delete");
 await sleep(200);
 check("Delete removes a node and its line", !(await code()).includes("Ribosome") && !(await labels()).includes("Ribosome"));
-check("and selects its parent", (await selectedLabel()) === "Organelles", await selectedLabel());
+const parentOk = await waitFor(async () => (await selectedLabel()) === "Organelles", 3000);
+check("and selects its parent", parentOk, await selectedLabel());
 await undo();
 check("Ctrl+Z on the map undoes it, in the code", await waitFor(async () => (await code()).includes('    node "Ribosome"\n')));
 await shot("mindmap-edited");
@@ -223,6 +227,18 @@ check("an example replaces the code", (await title()) === "Derivatives" && (awai
 await page.click("[data-testid=mindmap-code]");
 await undo();
 check("and undo brings yours back", await waitFor(async () => (await code()) === mine));
+
+// Downloading the map as a picture.
+await page.evaluate(() => {
+  window.__downloads = [];
+  HTMLAnchorElement.prototype.click = function () {
+    window.__downloads.push({ name: this.download, href: this.href });
+  };
+});
+await tap("[data-testid=mindmap-download]");
+const dl = await waitFor(() => page.evaluate(() => window.__downloads.length > 0));
+const got = await page.evaluate(() => window.__downloads[0]);
+check("Download saves the map as a picture named after it", dl && got.name === "Cells.png" && got.href.startsWith("blob:"), JSON.stringify(got));
 
 // ------------------------------------------------------------ back on the canvas
 await tap("[data-testid=mindmap-done]");
@@ -307,6 +323,38 @@ const read = await api("GET", `/drawings/${id}`);
 check("and reads it back as code", (read.elements ?? read.drawing?.elements ?? []).some((e) => e.type === "mindmap" && /Forces/.test(e.code ?? "")), JSON.stringify(read).slice(0, 300));
 const bad = await api("POST", `/drawings/${id}/items`, { items: [{ type: "mindmap", code: 'map "Oops" do\n  node "A"' }] });
 check("code with a mistake is refused, with its line", /items\[0\]: The mind map's code has a mistake on line \d/.test(bad.error ?? ""), bad.error);
+
+// ------------------------------------------------------------ people who can only look
+const viewer = await (await browser.createBrowserContext()).newPage();
+const watcher = await signUp(viewer, { name: "Vic Viewer" });
+sql(`insert into drawing_members (drawing_id, user_id, role) values ('${id}', '${watcher.id}', 'viewer')`);
+await viewer.goto(`${BASE}/drawings/${id}`, { waitUntil: "load" });
+await viewer.waitForSelector("[data-testid=board]", { timeout: 15_000 });
+await sleep(1200);
+// The first mind map (Cells) is in the middle of the canvas's content: zoom to fit, then find it on screen.
+const vbox = await viewer.$eval("[data-testid=board]", (n) => n.getBoundingClientRect().toJSON());
+await viewer.keyboard.press("Shift+1").catch(() => {});
+await sleep(600);
+const opened = await (async () => {
+  // Try points over the board until the editor opens (the map's position depends on the fit).
+  for (let fy = 0.2; fy <= 0.8; fy += 0.1)
+    for (let fx = 0.1; fx <= 0.9; fx += 0.1) {
+      await viewer.mouse.click(vbox.x + vbox.width * fx, vbox.y + vbox.height * fy, { count: 2 });
+      if (await viewer.waitForSelector("[data-testid=mindmap-editor]", { timeout: 250 }).catch(() => null)) return true;
+    }
+  return false;
+})();
+check("someone who can only view can open a mind map", opened);
+if (opened) {
+  await viewer.waitForSelector("[data-testid=mindmap-code] .cm-line");
+  check(
+    "to read it, without the tools to change it",
+    /You can look but not change it/.test(await viewer.$eval("[data-testid=mindmap-editor] header", (n) => n.textContent)) &&
+      !(await viewer.$("[data-testid=mindmap-ask]")) &&
+      (await viewer.$eval("[data-testid=mindmap-code]", (n) => n.getAttribute("contenteditable"))) === "false",
+  );
+}
+await viewer.browserContext().close();
 
 // ------------------------------------------------------------ without the membership
 const other = await (await browser.createBrowserContext()).newPage();

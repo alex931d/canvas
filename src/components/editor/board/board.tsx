@@ -33,7 +33,7 @@ import {
   type Rect,
 } from "@/lib/canvas/geometry";
 import type { AssetCache } from "@/lib/canvas/images";
-import { mindmapSize } from "@/lib/mindmap/draw";
+import { clearMindmapCache, mindmapSize } from "@/lib/mindmap/draw";
 import {
   addColumn,
   findCard,
@@ -553,6 +553,8 @@ export function Board({
   useEffect(() => {
     const onFonts = () => {
       resetTextMetrics();
+      // Mind maps were laid out with the fallback font's widths: lay them out again.
+      clearMindmapCache();
       schedulePaint();
     };
     void document.fonts?.ready.then(onFonts);
@@ -1576,7 +1578,14 @@ export function Board({
   };
 
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (readOnly || (tool !== "select" && tool !== "text")) return;
+    if (readOnly) {
+      // Viewers can open a mind map to read it and its code (nothing else opens for them).
+      const { sx, sy } = eventPoint(e);
+      const hit = hitTestAll(elementsRef.current, screenToWorld(sx, sy), hitTolerance());
+      if (hit?.type === "mindmap") onOpenMindmap?.(hit.id);
+      return;
+    }
+    if (tool !== "select" && tool !== "text") return;
     const { sx, sy } = eventPoint(e);
     const p = screenToWorld(sx, sy);
     const hit = tool === "select" ? hitAt(p) : hitTestAll(elementsRef.current, p, hitTolerance());

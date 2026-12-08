@@ -234,7 +234,12 @@ export function orbitExtensions(onChange: (code: string) => void, onCursor: (pos
     EditorView.lineWrapping,
     EditorView.updateListener.of((u) => {
       if (u.docChanged) onChange(u.state.doc.toString());
-      if (u.selectionSet && u.view.hasFocus) onCursor(u.state.selection.main.head, u.state.doc.toString());
+      // Only the person moving the cursor (clicking, typing, arrow keys) picks a node: not the
+      // selection the map itself sets, or its edits.
+      const byHand = u.transactions.some(
+        (tr) => !tr.isUserEvent("input.map") && (tr.isUserEvent("select") || tr.isUserEvent("input") || tr.isUserEvent("delete") || tr.isUserEvent("move")),
+      );
+      if (u.selectionSet && u.view.hasFocus && byHand) onCursor(u.state.selection.main.head, u.state.doc.toString());
     }),
   ];
 }
