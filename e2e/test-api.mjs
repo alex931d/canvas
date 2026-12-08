@@ -191,6 +191,27 @@ check("and so is a function that can't be graphed", badGraph.status === 422 && /
 const badShape = await api("POST", `/drawings/${id}/items`, { token, body: { items: [{ type: "hexagon" }] } });
 check("an item the API doesn't know gets a 422 listing the problem", badShape.status === 422 && badShape.json?.issues?.length > 0);
 check("and nothing half-made is added", elements(id).length === count);
+const calcGraph = await api("POST", `/drawings/${id}/items`, {
+  token,
+  body: {
+    items: [
+      {
+        type: "graph",
+        params: [{ name: "k", value: 1, min: 0, max: 3 }],
+        functions: [
+          { expr: "k x^2", tangent: 1, area: { a: 0, b: 2, rule: "mid", n: 4 } },
+          { kind: "slope", expr: "x - y", seeds: [{ x: 0, y: 1 }] },
+          { kind: "param", expr: "cos t", expr2: "sin t" },
+        ],
+        x: 3000,
+        y: 3000,
+      },
+    ],
+  },
+});
+check("graphs take calculus extras, other kinds and sliders", calcGraph.status === 201, JSON.stringify(calcGraph.json).slice(0, 200));
+const noSlider = await api("POST", `/drawings/${id}/items`, { token, body: { items: [{ type: "graph", functions: ["k x"] }] } });
+check("and a letter with no slider is an error", noSlider.status === 422, noSlider.json?.error);
 const notJson = await api("POST", `/drawings/${id}/items`, { token, body: "{nope" });
 check("a body that isn't JSON: 400", notJson.status === 400);
 
