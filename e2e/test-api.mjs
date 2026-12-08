@@ -210,6 +210,12 @@ const calcGraph = await api("POST", `/drawings/${id}/items`, {
   },
 });
 check("graphs take calculus extras, other kinds and sliders", calcGraph.status === 201, JSON.stringify(calcGraph.json).slice(0, 200));
+const thmItem = await api("POST", `/drawings/${id}/items`, {
+  token,
+  body: { items: [{ type: "theorem", kind: "theorem", title: "Lagrange", body: "If $H \\le G$ then $|H|$ divides $|G|$." }], place: { x: 5000, y: 5000 } },
+});
+check("theorem cards can be added", thmItem.status === 201, JSON.stringify(thmItem.json).slice(0, 200));
+check("and are listed with their words", elements(id).some((e) => e.type === "theorem" && e.title === "Lagrange" && e.h > 50));
 const noSlider = await api("POST", `/drawings/${id}/items`, { token, body: { items: [{ type: "graph", functions: ["k x"] }] } });
 check("and a letter with no slider is an error", noSlider.status === 422, noSlider.json?.error);
 const notJson = await api("POST", `/drawings/${id}/items`, { token, body: "{nope" });
@@ -310,7 +316,7 @@ check(
 );
 const addTool = (await claude.listTools()).tools.find((t) => t.name === "add_to_drawing");
 const itemTypes = addTool.inputSchema.properties.items.items.anyOf?.map((s) => s.properties.type.const) ?? addTool.inputSchema.properties.items.items.oneOf?.map((s) => s.properties.type.const);
-check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide,mindmap", itemTypes?.join());
+check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide,mindmap,theorem", itemTypes?.join());
 check("and it tells Claude how to use it", /add_to_drawing/.test(claude.getInstructions() ?? "") && /LaTeX/.test(claude.getInstructions() ?? ""));
 const createdByClaude = await claude.callTool({ name: "create_drawing", arguments: { title: "Made by Claude" } });
 const claudeDrawing = JSON.parse(text(createdByClaude).split("\n\n").slice(1).join("\n\n"));

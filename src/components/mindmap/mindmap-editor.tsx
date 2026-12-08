@@ -26,9 +26,10 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Popover, PopoverContent, PopoverTrigger, toast } from "@/components/kit";
 import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
+import { subscribeMath } from "@/lib/math/layout";
 import { drawMapLayout, mindmapView, type MindmapView } from "@/lib/mindmap/draw";
 import { addChild, addSibling, deleteNode, lockedReason, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
 import { MAP_PAPER, type LaidNode, type MapLayout } from "@/lib/mindmap/layout";
@@ -88,7 +89,11 @@ export function MindmapEditor({
 }) {
   const [code, setCode] = useState(source);
   const codeRef = useRef(source);
-  const view = useMemo<MindmapView>(() => mindmapView(code), [code]);
+  // Equations in labels are typeset in the background: lay out again when they're ready.
+  const [mathTick, setMathTick] = useState(0);
+  useEffect(() => subscribeMath(() => setMathTick((t) => t + 1)), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- mathTick re-runs the layout with the new sizes
+  const view = useMemo<MindmapView>(() => mindmapView(code), [code, mathTick]);
   // While the code has a mistake, the last map that worked stays up.
   const [lastGood, setLastGood] = useState<MapLayout | null>(null);
   if (view.ok && lastGood !== view.layout) setLastGood(view.layout);

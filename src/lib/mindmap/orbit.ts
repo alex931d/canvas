@@ -152,7 +152,9 @@ function lex(src: string): Tok[] {
         if (ch === "\\") {
           const nx = src[i + 1];
           const map: Record<string, string> = { n: "\n", t: "\t", "\\": "\\", '"': '"', "'": "'", r: "" };
-          if (nx !== undefined && nx in map) {
+          // Inside $math$, a LaTeX command like \theta or \neq keeps its backslash.
+          const inMath = (out.match(/\$/g)?.length ?? 0) % 2 === 1 && /[a-zA-Z]{2}/.test(src.slice(i + 1, i + 3));
+          if (nx !== undefined && nx in map && !inMath) {
             out += map[nx];
             i += 2;
             continue;
@@ -783,7 +785,10 @@ export type MapNode = {
   runs: number;
 };
 export type MapLink = { from: MapNode; to: MapNode; label: string | null; color: string | null; at: Pos };
-export type MindMap = { root: MapNode; links: MapLink[]; nodes: MapNode[]; output: string[] };
+/** How the map is laid out: branches either side (a mind map), a tree growing down, or a Hasse diagram. */
+export const MAP_LAYOUTS = ["mind", "tree", "hasse"] as const;
+export type MapLayoutKind = (typeof MAP_LAYOUTS)[number];
+export type MindMap = { root: MapNode; links: MapLink[]; nodes: MapNode[]; output: string[]; layout: MapLayoutKind };
 
 export const LIMITS = { nodes: 600, steps: 300_000, depth: 120, label: 300, output: 200 };
 
@@ -799,6 +804,7 @@ class Interp {
   output: string[] = [];
   runs = new Map<number, number>();
   globals = new Scope(null);
+  layout: MapLayoutKind = "mind";
 
   constructor() {
     this.installStdlib();
@@ -1165,8 +1171,13 @@ class Interp {
         case "bold":
           n.bold = truthy(v);
           break;
+        case "layout":
+          if (n.depth !== 0) this.err("Only the map has a layout: put it in map \"…\" { layout = \"tree\" }", at);
+          if (typeof v !== "string" || !(MAP_LAYOUTS as readonly string[]).includes(v)) this.err('layout is "mind", "tree" or "hasse"', at);
+          this.layout = v as MapLayoutKind;
+          break;
         default:
-          this.err(`A node has no option “${toStr(k as Value)}”: use color, shape, note, id, side or bold`, at);
+          this.err(`A ${n.depth === 0 ? "map" : "node"} has no option “${toStr(k as Value)}”: use color, shape, note, id, side or bold${n.depth === 0 ? ", or layout" : ""}`, at);
       }
     }
   }
@@ -1416,7 +1427,7 @@ export function run(src: string): RunResult {
       }
       return { from, to, label: l.label === null ? null : toStr(l.label).slice(0, LIMITS.label), color, at: l.at };
     });
-    return { ok: true, map: { root, links, nodes: it.nodes, output: it.output } };
+    return { ok: true, map: { root, links, nodes: it.nodes, output: it.output, layout: it.layout } };
   } catch (e) {
     if (e instanceof OrbitError) return { ok: false, error: e };
     if (e instanceof RangeError) return { ok: false, error: new OrbitError("This code goes too deep (a function calling itself?)", 0, 1, 1, 1) };
