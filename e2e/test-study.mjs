@@ -208,6 +208,26 @@ check(
 );
 check("with the slider moved", calc?.params?.[0]?.name === "a" && calc.params[0].value > 1.2, JSON.stringify(calc?.params));
 
+// a 3D surface, turned by dragging
+await page.mouse.click(b.x + 810, b.y + 300, { count: 2 });
+await page.waitForSelector("[aria-label='Function 1']", { timeout: 4000 });
+await page.select("[aria-label='Kind of line 1']", "surface");
+await page.click("[aria-label='Function 1']");
+await selectAll();
+await page.keyboard.type("sin(x) cos(y)");
+check("a surface shows the 3D view controls", !!(await page.waitForSelector("[data-testid=graph-view]", { timeout: 3000 }).catch(() => null)));
+const box3d = await (await page.$("[role=dialog][aria-label=Graph]")).boundingBox();
+const dragX = box3d.x > b.x + 820 ? b.x + 700 : b.x + 940;
+await page.mouse.move(dragX, b.y + 260);
+await page.mouse.down();
+for (let i = 1; i <= 8; i++) await page.mouse.move(dragX + i * 10, b.y + 260 + i * 3);
+await page.mouse.up();
+check("dragging the graph turns it, and the editor stays open", !!(await page.$("[role=dialog][aria-label=Graph]")));
+await (await button("Done")).click();
+await synced();
+const surf = elements(id).find((e) => e.type === "graph");
+check("the surface and its view are saved", surf?.fns[0].kind === "surface" && surf.view && Math.abs(surf.view.yaw - -35) > 20, JSON.stringify({ fns: surf?.fns[0], view: surf?.view }));
+
 // ------------------------------------------------------------ chemistry panel
 await page.click("button[aria-label=Chemistry]");
 const panel = "[data-ui=side-panel]";
