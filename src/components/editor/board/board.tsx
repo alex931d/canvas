@@ -33,6 +33,7 @@ import {
   type Rect,
 } from "@/lib/canvas/geometry";
 import type { AssetCache } from "@/lib/canvas/images";
+import { mindmapSize } from "@/lib/mindmap/draw";
 import {
   addColumn,
   findCard,
@@ -134,10 +135,13 @@ export function Board({
   onAskAi,
   askAiLocked = false,
   onTracePicture,
+  onNewMindmap,
   onOpenFrame,
   onPresentFrame,
   onSummariseFrame,
   onTestFrame,
+  onMindmapFrame,
+  onOpenMindmap,
   studyLocked = false,
   onSaveFlashcard,
   onDraft,
@@ -177,6 +181,8 @@ export function Board({
   askAiLocked?: boolean;
   /** Open "Trace a picture" (the U key). */
   onTracePicture?: () => void;
+  /** The Mind map key: a new mind map, in its editor. */
+  onNewMindmap?: () => void;
   /** A frame's title was double-clicked: show it in the slides panel. */
   onOpenFrame?: (id: string) => void;
   /** Present the slides, starting from this frame. */
@@ -185,6 +191,10 @@ export function Board({
   onSummariseFrame?: (id: string) => void;
   /** Be tested by the AI on what's in a frame. */
   onTestFrame?: (id: string) => void;
+  /** Have the AI make a mind map of what's in a frame. */
+  onMindmapFrame?: (id: string) => void;
+  /** Open a mind map's code and map side by side. */
+  onOpenMindmap?: (id: string) => void;
   /** Summaries and tests are part of the membership and this person isn't a member. */
   studyLocked?: boolean;
   /** Keep a flashcard on the canvas in the study deck too. */
@@ -1037,6 +1047,28 @@ export function Board({
     return ids;
   };
 
+  const insertMindmap = (source: string, opts: { beside?: string } = {}): string | null => {
+    if (readOnly) return null;
+    const z = camRef.current.z;
+    const natural = mindmapSize(source, Math.min(900, viewport.w * 0.7));
+    const w = round1(natural.w / z);
+    const h = round1(natural.h / z);
+    const frame = opts.beside ? elementsRef.current.find((e): e is FrameElement => e.id === opts.beside && e.type === "frame") : undefined;
+    if (!frame) return insertFigure([{ type: "mindmap", x: 0, y: 0, w, h, source } as FigurePart])[0] ?? null;
+    // Beside the frame it was made from, scaled to the frame's height if that's bigger.
+    const k = Math.max(1, frame.h / h);
+    const el: CanvasElement = { id: newId(), type: "mindmap", x: round1(frame.x + frame.w + 60 / z), y: frame.y, w: round1(w * k), h: round1(h * k), source };
+    dispatch({ type: "add", elements: [el] });
+    setSelected([el.id]);
+    setLassoRegion(null);
+    setTool("select");
+    const c = camRef.current;
+    const view = { x: c.x, y: c.y, w: viewport.w / c.z, h: viewport.h / c.z };
+    const placed = elementBounds(el);
+    if (!rectContainsRect(view, placed)) zoomToRect(padRect(unionRects([elementBounds(frame), placed])!, 40), c.z, 0);
+    return el.id;
+  };
+
   /** A picture of a frame and the words in it, for summaries and tests. */
   const captureFrame = (id: string): ChatCapture | null => {
     const frame = elementsRef.current.find((el) => el.id === id);
@@ -1054,6 +1086,7 @@ export function Board({
 
   useImperativeHandle(ref, () => ({
     insertFlashcards,
+    insertMindmap,
     captureFrame,
     goToFrame,
     frameSelection,
@@ -1542,6 +1575,7 @@ export function Board({
     const hit = tool === "select" ? hitAt(p) : hitTestAll(elementsRef.current, p, hitTolerance());
     if (hit?.type === "frame") onOpenFrame?.(hit.id);
     else if (hit?.type === "flashcard") flipCard(hit);
+    else if (hit?.type === "mindmap") onOpenMindmap?.(hit.id);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -1643,6 +1677,7 @@ export function Board({
         break;
       case "action":
         if (command.action === "media") fileInputRef.current?.click();
+        else if (command.action === "mindmap") onNewMindmap?.();
         else onTracePicture?.();
         break;
     }
@@ -1867,6 +1902,7 @@ export function Board({
           onRenameFrame={onOpenFrame}
           onSummarise={onSummariseFrame}
           onTest={onTestFrame}
+          onMindmap={onMindmapFrame}
           studyLocked={studyLocked}
           onFlip={flipCard}
           onSaveCard={onSaveFlashcard}
@@ -1877,6 +1913,7 @@ export function Board({
             else if (el.type === "math") openEquation({ x: el.x, y: el.y }, el);
             else if (el.type === "graph") openGraph(el);
             else if (el.type === "flashcard") setCardEdit(el.id);
+            else if (el.type === "mindmap") onOpenMindmap?.(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}

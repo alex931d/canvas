@@ -226,6 +226,23 @@ export const flashcardElementSchema = z.object({
   color,
 });
 
+/** Most Orbit code a mind map can hold. */
+export const MINDMAP_SOURCE_MAX = 20_000;
+
+/**
+ * A mind map, written in Orbit (src/lib/mindmap/orbit.ts) and drawn fitted
+ * into its box. Double-clicking opens the code and map side by side.
+ */
+export const mindmapElementSchema = z.object({
+  id,
+  type: z.literal("mindmap"),
+  x: coord,
+  y: coord,
+  w: z.number().min(40).max(1e5),
+  h: z.number().min(30).max(1e5),
+  source: z.string().max(MINDMAP_SOURCE_MAX),
+});
+
 /** How a drawing's frames are presented (drawings.presentation; set in the Slides panel). */
 export const presentationSchema = z.object({
   /** fade: one slide fades into the next; swipe: slides slide in from the side; journey: the camera flies across the canvas. */
@@ -259,6 +276,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   kanbanElementSchema,
   frameElementSchema,
   flashcardElementSchema,
+  mindmapElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -299,6 +317,7 @@ export type KanbanColumn = z.infer<typeof kanbanColumnSchema>;
 export type KanbanElement = z.infer<typeof kanbanElementSchema>;
 export type FrameElement = z.infer<typeof frameElementSchema>;
 export type FlashcardElement = z.infer<typeof flashcardElementSchema>;
+export type MindmapElement = z.infer<typeof mindmapElementSchema>;
 export type ShapeElement = RectElement | EllipseElement;
 export type DrawingData = z.infer<typeof drawingDataSchema>;
 

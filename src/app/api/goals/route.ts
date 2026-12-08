@@ -7,6 +7,8 @@ import { planGoal, type GoalMaterial } from "@/lib/ai/goals";
 import { getCurrentSession } from "@/lib/auth/session";
 import { limiters } from "@/lib/auth/rate-limit";
 import { membershipRequiredResponse } from "@/lib/billing/membership";
+import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
+import { mindmapOutline } from "@/lib/mindmap/outline";
 import { withAiAllowance } from "@/lib/billing/ai-quota";
 import { IMAGE_DATA_URL } from "@/lib/study/route-access";
 
@@ -16,7 +18,7 @@ import { IMAGE_DATA_URL } from "@/lib/study/route-access";
  *   GET   -> { goals: [{ id, title, steps: [{ id, title, status }] }] } (active ones)
  *   POST  { title, why?, level?, targetDate?, courseId?, source } -> { id }
  *         source: { kind: "text" } | { kind: "homework", image, text?, drawingId? }
- *               | { kind: "flashcards", deck }
+ *               | { kind: "flashcards", deck } | { kind: "mindmap", code, drawingId? }
  *         The tutor splits it into steps (one AI use).
  *
  * Members only.
@@ -39,6 +41,7 @@ const bodySchema = z.object({
       drawingId: z.uuid().optional(),
     }),
     z.object({ kind: z.literal("flashcards"), deck: z.string().trim().min(1).max(200) }),
+    z.object({ kind: z.literal("mindmap"), code: z.string().min(1).max(MINDMAP_SOURCE_MAX), drawingId: z.uuid().optional() }),
   ]),
 });
 
@@ -100,12 +103,17 @@ export async function POST(request: Request) {
     if (!c) return Response.json({ error: "Course not found." }, { status: 404 });
   }
   let drawingId: string | null = null;
-  if (b.source.kind === "homework" && b.source.drawingId) {
+  if ((b.source.kind === "homework" || b.source.kind === "mindmap") && b.source.drawingId) {
     const [d] = await db.select({ id: drawings.id }).from(drawings).where(and(eq(drawings.id, b.source.drawingId), eq(drawings.userId, user.id)));
     drawingId = d?.id ?? null;
   }
   let material: GoalMaterial = { kind: "text" };
   if (b.source.kind === "homework") material = { kind: "homework", image: b.source.image, text: b.source.text };
+  if (b.source.kind === "mindmap") {
+    const map = mindmapOutline(b.source.code);
+    if (!map) return Response.json({ error: "Fix the mistake in the mind map's code first." }, { status: 400 });
+    material = { kind: "mindmap", ...map };
+  }
   if (b.source.kind === "flashcards") {
     const cards = await db
       .select({ front: flashcards.front, back: flashcards.back })

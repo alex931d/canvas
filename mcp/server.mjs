@@ -197,6 +197,18 @@ const item = z.discriminatedUnion("type", [
       ...at,
     })
     .describe("A slide frame for presenting: put it around content to make a slide"),
+  z
+    .object({
+      type: z.literal("mindmap"),
+      code: z
+        .string()
+        .describe(
+          'Orbit code (like Lua): map "Topic" do node "Idea" { color = "blue", note = "detail" } do node "Sub-idea" end link("Idea", "Other", "words") end. Colours: red, orange, gold, green, teal, blue, purple, pink, grey. Loops, functions and tables work as in Lua.',
+        ),
+      w: z.number().optional().describe("Default: the map's own size"),
+      ...at,
+    })
+    .describe("A mind map, written in Orbit code; the student can open it beside its code to edit"),
 ]);
 
 const drawingId = z.string().describe("The drawing's id, from list_drawings or create_drawing");
@@ -211,7 +223,7 @@ const server = new McpServer(
 - Find a drawing with list_drawings, or make one with create_drawing. Call read_drawing before changing a drawing someone has worked on.
 - add_to_drawing puts items on a drawing. The items form a group placed below what's already there (or "right", or at {x, y}). Inside the group, items stack top to bottom; give an item x and y (relative to the group's top-left) to lay it out yourself, as in a diagram.
 - Coordinates are canvas units: about a pixel at 100% zoom, y grows downward. A comfortable column is about 900 wide. Text is 28 by default, equations 36, headings 44–64.
-- Write equations as "math" (LaTeX) and chemistry as "chem" (mhchem), never as plain text. Graph functions of x with "graph". Use "note" for short asides, "todo" for checklists, "slide" frames for presentations.
+- Write equations as "math" (LaTeX) and chemistry as "chem" (mhchem), never as plain text. Graph functions of x with "graph". Use "note" for short asides, "todo" for checklists, "slide" frames for presentations, "mindmap" (Orbit code) for mind maps of a topic.
 - Changes appear live for anyone with the drawing open. Share the drawing's url with the user when you're done.`,
   },
 );

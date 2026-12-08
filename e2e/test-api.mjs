@@ -289,7 +289,7 @@ check(
 );
 const addTool = (await assistant.listTools()).tools.find((t) => t.name === "add_to_drawing");
 const itemTypes = addTool.inputSchema.properties.items.items.anyOf?.map((s) => s.properties.type.const) ?? addTool.inputSchema.properties.items.items.oneOf?.map((s) => s.properties.type.const);
-check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide", itemTypes?.join());
+check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide,mindmap", itemTypes?.join());
 check("and it tells AI assistant how to use it", /add_to_drawing/.test(assistant.getInstructions() ?? "") && /LaTeX/.test(assistant.getInstructions() ?? ""));
 const createdByAI assistant = await assistant.callTool({ name: "create_drawing", arguments: { title: "Made by AI assistant" } });
 const assistantDrawing = JSON.parse(text(createdByAI assistant).split("\n\n").slice(1).join("\n\n"));
