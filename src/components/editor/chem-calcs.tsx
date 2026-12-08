@@ -114,7 +114,7 @@ export function AmountsTool({ place, canInsert }: { place: Place; canInsert: boo
             <ErrorLine>{result.error}</ErrorLine>
           ) : result?.ok ? (
             <>
-              <div className="rounded-xl bg-grey-900 p-5 text-white">
+              <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
                 <p className="text-sm text-grey-300">Limiting reagent</p>
                 <p className="mt-1 text-2xl font-bold" data-testid="stoich-limiting">
                   {speciesToText({ ...result.limiting.species, state: null })}
@@ -265,7 +265,7 @@ export function GasTool({ place, canInsert }: { place: Place; canInsert: boolean
         <ErrorLine>{result.error}</ErrorLine>
       ) : (
         <>
-          <div className="rounded-xl bg-grey-900 p-5 text-white">
+          <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
             <p className="text-sm text-grey-300">{result.key.replace(/(\d)/, " $1")}</p>
             <p className="mt-1 text-[32px] leading-tight font-bold tabular-nums" data-testid="gas-answer">
               {g(result.value)} <span className="text-lg font-semibold text-grey-300">{result.unit === "C" || result.unit === "F" ? `°${result.unit}` : result.unit === "m3" ? "m³" : result.unit}</span>
@@ -405,7 +405,7 @@ export function SolutionsTool({ place, canInsert }: { place: Place; canInsert: b
         <ErrorLine>{result.error}</ErrorLine>
       ) : (
         <>
-          <div className="rounded-xl bg-grey-900 p-5 text-white">
+          <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
             {mode === "ph" && result.extra ? (
               <>
                 <p className="text-sm text-grey-300">pH</p>

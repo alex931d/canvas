@@ -92,7 +92,7 @@ export function AddButton({ onClick, disabled, children = "Add to canvas", testI
 /** The dark result card the chemistry tools use too. */
 export function ResultCard({ label, children, testId }: { label: React.ReactNode; children: React.ReactNode; testId?: string }) {
   return (
-    <div className="rounded-xl bg-grey-900 p-5 text-white" data-testid={testId}>
+    <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white" data-testid={testId}>
       <p className="text-sm text-grey-300">{label}</p>
       <div className="mt-1 text-2xl leading-snug font-bold break-words">{children}</div>
     </div>

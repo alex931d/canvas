@@ -28,25 +28,26 @@
  * kit in src/components/kit uses the named palette directly.
  */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
 
-  --background: #f8f4f0; /* beige 100 */
-  --foreground: #201f24; /* grey 900 */
+  --background: #f6f5f1; /* beige 100 */
+  --foreground: #18181b; /* grey 900 */
   --card: #ffffff;
-  --card-foreground: #201f24;
+  --card-foreground: #18181b;
   --popover: #ffffff;
-  --popover-foreground: #201f24;
-  --primary: #201f24;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
   --primary-foreground: #ffffff;
-  --secondary: #f8f4f0;
-  --secondary-foreground: #201f24;
-  --muted: #f2f2f2; /* grey 100 */
-  --muted-foreground: #696868; /* grey 500 */
-  --accent: #f8f4f0;
-  --accent-foreground: #201f24;
+  --secondary: #f6f5f1;
+  --secondary-foreground: #18181b;
+  --muted: #efeee9;
+  --muted-foreground: #6b6a70; /* grey 500 */
+  --accent: #efeee9;
+  --accent-foreground: #18181b;
   --destructive: #c94736; /* red */
-  --border: #f2f2f2;
-  --input: #98908b; /* beige 500 */
+  /* Hairlines round boxes, windows and toolbars: the outlined look. */
+  --border: #e2e0da;
+  --input: #d3d0c9;
   --ring: #277c78;
 
   --success: #277c78; /* green */
@@ -61,34 +62,34 @@
  */
 .dark {
   color-scheme: dark;
-  --dot: #3a3936;
-  --skeleton-shine: #353533;
-  --background: #191919;
-  --foreground: #ebeae7;
-  --card: #202020;
-  --card-foreground: #ebeae7;
-  --popover: #262626;
-  --popover-foreground: #ebeae7;
-  --primary: #ebeae7;
-  --primary-foreground: #191919;
-  --secondary: #262626;
-  --secondary-foreground: #ebeae7;
-  --muted: #2a2a2a;
-  --muted-foreground: #9b9a97;
-  --accent: #2a2a2a;
-  --accent-foreground: #ebeae7;
-  --border: #2e2e2e;
-  --input: #4a4945;
+  --dot: #2c2c30;
+  --skeleton-shine: #2a2a2e;
+  --background: #131315;
+  --foreground: #ececea;
+  --card: #1b1b1e;
+  --card-foreground: #ececea;
+  --popover: #1f1f22;
+  --popover-foreground: #ececea;
+  --primary: #e8e6e1;
+  --primary-foreground: #18181b;
+  --secondary: #1f1f22;
+  --secondary-foreground: #ececea;
+  --muted: #232327;
+  --muted-foreground: #9a9a9f;
+  --accent: #232327;
+  --accent-foreground: #ececea;
+  --border: #2a2a2e;
+  --input: #36363b;
   --ring: #4fb3ad;
 
-  --color-white: #202020;
+  --color-white: #1b1b1e;
   --color-black: #ffffff;
-  --color-beige-100: #191919;
-  --color-beige-500: #6f6a66;
-  --color-grey-900: #ebeae7;
-  --color-grey-500: #9b9a97;
-  --color-grey-300: #55544f;
-  --color-grey-100: #2c2c2b;
+  --color-beige-100: #131315;
+  --color-beige-500: #5f5f64;
+  --color-grey-900: #e8e6e1;
+  --color-grey-500: #9a9a9f;
+  --color-grey-300: #4a4a50;
+  --color-grey-100: #26262a;
   --color-green: #4fb3ad;
   --color-red: #e0705f;
   --color-gold: #d8c27a;
@@ -104,21 +105,21 @@
   --color-pastel-sky: #222f38;
   --color-pastel-mint: #1f312b;
 
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --shadow-float: 0 0 0 1px #2e2e33, 0 16px 40px -18px rgb(0 0 0 / 0.9);
 }
 /* Dark islands keep the light theme's dark look, a shade deeper in dark mode. */
 .ink-island {
   --island: #201f24;
 }
 .dark .ink-island {
-  --island: #121212;
+  --island: #0f0f11;
   --color-white: #ffffff;
   --color-black: #000000;
-  --color-grey-900: #121212;
-  --color-grey-500: #8d8c89;
+  --color-grey-900: #0f0f11;
+  --color-grey-500: #8d8d92;
   --color-grey-300: #b3b3b3;
   --color-grey-100: #2a2a2a;
-  --color-beige-100: #f8f4f0;
+  --color-beige-100: #f6f5f1;
 }
 /* Switching theme changes colours at once, not over each element's transition. */
 .theme-switching,
@@ -127,10 +128,13 @@
 }
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  /* Soft corners: 6px for small things, 10px for fields, 14px for cards. */
+  --radius-sm: 4px;
+  --radius-md: 6px;
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -156,12 +160,12 @@
 
 @theme {
   /* Named palette, used for chart-style accents and drawing colours. */
-  --color-beige-100: #f8f4f0;
-  --color-beige-500: #98908b;
-  --color-grey-900: #201f24;
-  --color-grey-500: #696868;
-  --color-grey-300: #b3b3b3;
-  --color-grey-100: #f2f2f2;
+  --color-beige-100: #f6f5f1;
+  --color-beige-500: #98958e;
+  --color-grey-900: #18181b;
+  --color-grey-500: #6b6a70;
+  --color-grey-300: #b4b3b0;
+  --color-grey-100: #efeee9;
   --color-green: #277c78;
   --color-sand: #f2cdac;
   --color-cyan: #82c9d7;
@@ -181,12 +185,51 @@
   --color-pastel-sky: #dfeaf2;
   --color-pastel-mint: #ddefe6;
 
-  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Headings: a book serif, set large and light. */
+  --font-serif: "EB Garamond Variable", "Iowan Old Style", Georgia, serif;
+  /* Labels, buttons, numbers: a small monospace. */
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
   --font-hand: "Caveat", "Comic Sans MS", cursive;
 
-  /* Panels floating over the canvas. */
-  --shadow-float: 0 1px 2px rgb(32 31 36 / 0.08), 0 8px 24px -8px rgb(32 31 36 / 0.18);
+  /* Panels floating over the canvas: a hairline, and only a breath of shadow. */
+  --shadow-float: 0 0 0 1px #e2e0da, 0 14px 36px -18px rgb(24 24 27 / 0.3);
+}
+
+/*
+ * The look: big book-serif headings, a plain sans for reading, and small
+ * spaced monospace for labels, buttons and numbers. A box is a card with a
+ * hairline edge and soft corners; its title is in the serif.
+ */
+@utility box {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background-color: var(--card);
+}
+@utility box-title {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 1.15;
+  font-weight: 450;
+  letter-spacing: -0.005em;
+}
+@utility headline {
+  font-family: var(--font-serif);
+  font-weight: 420;
+  letter-spacing: -0.015em;
+}
+/* A small label: monospace capitals, spaced out, quiet. */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.4;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+@utility box-rule {
+  border-bottom: 1px solid var(--border);
 }
 
 @layer base {
@@ -350,15 +393,26 @@
   }
 }
 
-/* The menu's active tab gets a striped edge in the season's colours. */
-[data-season="christmas"] a[aria-current="page"] {
-  border-image: repeating-linear-gradient(45deg, #d63b30 0 5px, #ffffff 5px 10px) 1;
+/* The menu's page you're on gets a small striped mark in the season's colours. */
+@media (min-width: 48rem) {
+  [data-season] a[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 9px;
+    bottom: 9px;
+    width: 3px;
+    border-radius: 3px;
+  }
 }
-[data-season="halloween"] a[aria-current="page"] {
-  border-image: repeating-linear-gradient(45deg, #ef8433 0 5px, #2b2133 5px 10px) 1;
+[data-season="christmas"] a[aria-current="page"]::before {
+  background: repeating-linear-gradient(45deg, #d63b30 0 4px, #ffffff 4px 8px);
 }
-[data-season="easter"] a[aria-current="page"] {
-  border-image: repeating-linear-gradient(45deg, #f6b8c8 0 5px, #fbe29a 5px 10px, #a9d4f2 10px 15px, #b9e3b5 15px 20px) 1;
+[data-season="halloween"] a[aria-current="page"]::before {
+  background: repeating-linear-gradient(45deg, #ef8433 0 4px, #2b2133 4px 8px);
+}
+[data-season="easter"] a[aria-current="page"]::before {
+  background: repeating-linear-gradient(45deg, #f6b8c8 0 4px, #fbe29a 4px 8px, #a9d4f2 8px 12px, #b9e3b5 12px 16px);
 }
 
 /* ------------------------------------------------------------ component kit (src/components/kit) */

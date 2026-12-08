@@ -87,7 +87,7 @@ const FEATURES: {
 /** A browser window around a recording, like the app in a tab. */
 export function Window({ children }: { children: React.ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-xl bg-white shadow-float ring-1 ring-grey-900/10">
+    <div className="overflow-hidden box shadow-float">
       <div aria-hidden className="flex items-center gap-3 border-b border-grey-900/10 bg-beige-100 px-4 py-2.5">
         <span className="flex gap-1.5">
           <span className="size-2.5 rounded-full bg-grey-900/15" />

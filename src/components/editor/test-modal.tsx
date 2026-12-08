@@ -474,7 +474,7 @@ export function TestModal({
           <header className="flex items-center gap-4 border-b border-black/5 bg-beige-100/90 px-4 py-3 backdrop-blur sm:px-8">
             <GraduationCap className="size-5 shrink-0 text-green" aria-hidden />
             <div className="min-w-0 flex-1">
-              <DialogPrimitive.Title className="truncate text-base leading-tight font-bold sm:text-lg">
+              <DialogPrimitive.Title className="headline truncate text-[22px] leading-tight sm:text-[24px]">
                 {state?.title ?? `Test: ${topicTitle}`}
               </DialogPrimitive.Title>
               {state ? (
@@ -532,7 +532,7 @@ export function TestModal({
                     </p>
                   </div>
                 </div>
-                <div className="grid gap-5 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-black/5">
+                <div className="grid gap-5 box p-5">
                   <div className="grid gap-1.5">
                     <span className="text-xs font-bold text-grey-500">Questions: {settings.questions}</span>
                     <Slider min={3} max={15} value={settings.questions} onValueChange={(v) => setSettings((s) => ({ ...s, questions: v }))} aria-label="How many questions" />
@@ -613,7 +613,7 @@ export function TestModal({
           {phase === "starting" ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
               {picture ? (
-                <span className="relative block w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
+                <span className="relative block w-full max-w-md overflow-hidden rounded-xl border bg-card">
                   {/* eslint-disable-next-line @next/next/no-img-element -- a data URL of the frame */}
                   <img src={picture} alt="Your notes being read" className="block max-h-64 w-full object-contain" />
                   <span aria-hidden className="ai-scan absolute inset-0" />

@@ -270,59 +270,56 @@ function CourseMenu({ course }: { course: CourseSummary }) {
   );
 }
 
-export function CourseCard({ course }: { course: CourseSummary }) {
+/** A course: its cover inset at the top, its name in the serif, and its counts in monospace. Picking it shows only its notes. */
+export function CourseCard({ course, active = false }: { course: CourseSummary; active?: boolean }) {
   const share = course.steps ? course.mastered / course.steps : 0;
   return (
     <li
-      className="group relative overflow-hidden rounded-xl bg-card ring-1 ring-black/5 transition-shadow hover:shadow-float"
+      className={cn("group box relative overflow-hidden transition-colors hover:border-grey-300", active && "border-grey-900 hover:border-grey-900")}
       data-testid="course-card"
     >
       <Link
-        href={`/?course=${course.id}#notes`}
-        className="block outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        href={active ? "/#notes" : `/?course=${course.id}#notes`}
+        className="block outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        aria-current={active ? "true" : undefined}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- pixel-art cover */}
-        <img
-          src={coverUrl(course.cover, true)}
-          alt=""
-          className="pixelated block h-24 w-full object-cover"
-        />
-        <div className="grid gap-2 p-3.5">
-          <p className="flex items-center gap-2 font-bold">
-            <span aria-hidden>{course.icon}</span>
+        <div className="p-2 pb-0">
+          {/* eslint-disable-next-line @next/next/no-img-element -- pixel-art cover */}
+          <img src={coverUrl(course.cover, true)} alt="" className="pixelated block h-28 w-full rounded-lg object-cover dark:brightness-[0.82]" />
+        </div>
+        <div className="grid gap-3 p-4 pt-3.5">
+          <p className="headline flex items-center gap-2 text-[24px] leading-tight">
             <span className="truncate">{course.name}</span>
+            <span aria-hidden className="text-lg">
+              {course.icon}
+            </span>
           </p>
-          <dl className="grid gap-0.5 font-mono text-[11px] text-grey-500">
+          <dl className="grid gap-1 font-mono text-[11px] text-grey-500">
             <div className="flex justify-between">
               <dt>Notes</dt>
-              <dd className="text-grey-900">{course.drawings}</dd>
+              <dd className="text-grey-900 tabular-nums">{course.drawings}</dd>
             </div>
             <div className="flex justify-between">
               <dt>Goals</dt>
-              <dd className="text-grey-900">{course.goals}</dd>
+              <dd className="text-grey-900 tabular-nums">{course.goals}</dd>
             </div>
           </dl>
           <div
-            className="flex items-center gap-2"
+            className="flex items-center gap-3"
             role="meter"
             aria-label={`${course.name}: steps mastered`}
             aria-valuenow={Math.round(share * 100)}
             aria-valuemin={0}
             aria-valuemax={100}
           >
-            <span className="font-mono text-[11px] text-grey-500 tabular-nums">
-              {Math.round(share * 100)}%
+            <span className="h-1 flex-1 overflow-hidden rounded-full bg-grey-100">
+              <span className="block h-full rounded-full bg-green" style={{ width: `${Math.max(share * 100, share ? 6 : 0)}%` }} />
             </span>
-            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-grey-100">
-              <span
-                className="block h-full rounded-full bg-green"
-                style={{ width: `${Math.max(share * 100, share ? 6 : 0)}%` }}
-              />
-            </span>
+            <span className="font-mono text-[11px] text-grey-500 tabular-nums">{Math.round(share * 100)}%</span>
           </div>
         </div>
       </Link>
-      <div className="absolute top-2 right-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+      <div className="absolute top-3.5 right-3.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
         <CourseMenu course={course} />
       </div>
     </li>

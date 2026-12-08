@@ -335,8 +335,8 @@ check("and still chosen after a reload", await page.$eval("input[name=drawEffect
 
 // ------------------------------------------------------------ paying moves the browser's drawings
 await page.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
-await page.waitForSelector("xpath/.//button[normalize-space()='Start membership']", { timeout: 10_000 });
-await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("xpath/.//button[normalize-space()='Start membership']")]);
+await page.waitForSelector("xpath/.//button[normalize-space()='Continue to checkout']", { timeout: 10_000 });
+await Promise.all([page.waitForNavigation({ waitUntil: "networkidle0" }), page.click("xpath/.//button[normalize-space()='Continue to checkout']")]);
 await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("#pay")]);
 await page.waitForSelector("h1", { timeout: 10_000 });
 check("paying lands on the welcome", /You're a member/.test(await page.$eval("h1", (h) => h.textContent)));

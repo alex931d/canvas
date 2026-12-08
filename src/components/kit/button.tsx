@@ -3,33 +3,33 @@ import { Slot } from "radix-ui";
 import { cn } from "@/lib/utils";
 
 /*
- * Buttons in canvas's style: near-black for the main action, white with a
- * beige edge for the second one, plain for toolbars. Sizes are the app's own:
- * 32 and 36 px in the editor's bars, 44 px in headers and forms, 53 px for a
- * page's main action.
+ * Buttons are pills with monospace words: filled for the main action (ink
+ * on light pages, a pale pill on dark ones), a hairline pill for the rest,
+ * plain for toolbars. Sizes are the app's own: 32 and 36 px in the editor's
+ * bars, 44 px in headers and forms, 52 px for a page's main action.
  */
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "light" | "link";
 export type ButtonSize = "sm" | "md" | "lg" | "xl" | "icon-sm" | "icon-md" | "icon-lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-grey-900 text-white hover:bg-grey-900/85",
-  secondary: "bg-white text-grey-900 shadow-[inset_0_0_0_1px_rgb(152_144_139_/_0.45)] hover:bg-beige-100",
-  ghost: "text-grey-900 hover:bg-beige-100 aria-expanded:bg-beige-100",
+  primary: "bg-primary text-primary-foreground hover:bg-primary/85",
+  secondary: "border border-border bg-transparent text-grey-900 hover:border-grey-300 hover:bg-muted aria-expanded:bg-muted",
+  ghost: "text-grey-900 hover:bg-muted aria-expanded:bg-muted",
   danger: "bg-red text-white hover:bg-[#b13e2f]",
-  /** White: the editor's top bar on the beige page, and buttons on dark surfaces. */
-  light: "bg-white text-grey-900 hover:bg-white/90",
+  /** On a page or a dark surface: the same hairline pill, on the card colour. */
+  light: "border border-border bg-card text-grey-900 hover:border-grey-300 hover:bg-muted aria-expanded:bg-muted",
   link: "text-grey-900 underline underline-offset-4 hover:text-green",
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: "h-8 rounded-md px-3 text-xs",
-  md: "h-9 rounded-lg px-3.5 text-sm",
-  lg: "h-11 rounded-lg px-5 text-sm",
-  xl: "h-[53px] rounded-lg px-7 text-sm",
-  "icon-sm": "size-8 rounded-md",
-  "icon-md": "size-9 rounded-lg",
-  "icon-lg": "size-10 rounded-lg",
+  sm: "h-8 rounded-full px-3.5 text-xs",
+  md: "h-9 rounded-full px-4 text-[13px]",
+  lg: "h-11 rounded-full px-5.5 text-[13px]",
+  xl: "h-[52px] rounded-full px-9 text-sm",
+  "icon-sm": "size-8 rounded-full",
+  "icon-md": "size-9 rounded-full",
+  "icon-lg": "size-10 rounded-full",
 };
 
 export function buttonClasses({
@@ -44,7 +44,7 @@ export function buttonClasses({
   className?: string;
 } = {}) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center gap-2 font-bold whitespace-nowrap outline-none select-none",
+    "inline-flex shrink-0 items-center justify-center gap-2 font-mono font-medium tracking-[0.01em] whitespace-nowrap outline-none select-none",
     "transition-[background-color,color,box-shadow,translate] active:translate-y-px",
     "focus-visible:ring-[3px] focus-visible:ring-green/45",
     "disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45",

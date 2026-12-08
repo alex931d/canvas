@@ -54,7 +54,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/[token]">["params
   if (!drawing) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[32px] leading-tight font-bold">This invite link doesn&apos;t work</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">This invite link doesn&apos;t work</h1>
         <p className="text-muted-foreground">
           The owner may have turned off link sharing or made a new link. Ask them to send it again.
         </p>
@@ -79,7 +79,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/[token]">["params
   if (!(await getMembership(user.id)).isMember) {
     return (
       <div className="space-y-4">
-        <h1 className="text-[32px] leading-tight font-bold">{owner} shared a drawing with you</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px]">{owner} shared a drawing with you</h1>
         <p className="text-muted-foreground">
           Shared drawings are part of the membership, {MEMBERSHIP.price} {MEMBERSHIP.per}. Once you&apos;re a member,
           open this link again to {what}.
@@ -95,7 +95,7 @@ async function JoinCard({ params }: { params: PageProps<"/join/[token]">["params
     <div className="space-y-6">
       <div className="space-y-3">
         <p className="text-sm font-semibold text-green">{owner} shared a drawing with you</p>
-        <h1 className="text-[32px] leading-tight font-bold break-words">{drawing.title}</h1>
+        <h1 className="headline text-[40px] leading-[1.05] sm:text-[48px] break-words">{drawing.title}</h1>
         <p className="text-muted-foreground">You&apos;ll be able to {what}.</p>
       </div>
       <form action={joinDrawing.bind(null, token)}>

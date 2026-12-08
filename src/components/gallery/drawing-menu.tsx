@@ -66,7 +66,7 @@ export function DrawingMenu({
             variant="ghost"
             size="icon-sm"
             aria-label={`More actions for “${title}”`}
-            className="absolute right-0 bottom-1.5 text-grey-500"
+            className="absolute right-3 bottom-4 text-grey-500"
             disabled={pending}
           >
             <Ellipsis />

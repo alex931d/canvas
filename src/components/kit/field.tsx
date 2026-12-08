@@ -1,13 +1,13 @@
 import { cn } from "@/lib/utils";
 
-/** Text fields: white, a beige edge, and a dark edge with a soft teal ring when focused. */
+/** Text fields: a hairline box on the card colour, inked edge and a soft teal ring when focused. */
 
 const field = cn(
-  "w-full min-w-0 rounded-lg border border-beige-500 bg-white text-sm font-normal text-grey-900 outline-none",
+  "w-full min-w-0 rounded-lg border border-input bg-card text-sm font-normal text-grey-900 outline-none",
   "transition-[border-color,box-shadow] placeholder:text-grey-500/80",
   "focus-visible:border-grey-900 focus-visible:ring-[3px] focus-visible:ring-green/25",
   "aria-invalid:border-red aria-invalid:focus-visible:ring-red/20",
-  "disabled:cursor-not-allowed disabled:bg-beige-100 disabled:text-grey-500",
+  "disabled:cursor-not-allowed disabled:bg-muted disabled:text-grey-500",
 );
 
 export type FieldSize = "sm" | "md";
@@ -37,7 +37,7 @@ export function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
     <label
       data-ui="label"
-      className={cn("text-xs font-bold text-grey-500 select-none peer-disabled:opacity-50", className)}
+      className={cn("eyebrow select-none peer-disabled:opacity-50", className)}
       {...props}
     />
   );

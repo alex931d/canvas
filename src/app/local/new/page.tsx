@@ -55,7 +55,7 @@ export default function NewBrowserDrawingPage() {
   return (
     <main className="grid min-h-dvh place-items-center p-6">
       <div className="max-w-md rounded-xl bg-card p-8 text-center">
-        <h1 className="text-2xl font-bold">This browser can&rsquo;t save drawings</h1>
+        <h1 className="headline text-[32px] leading-tight">This browser can&rsquo;t save drawings</h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Its storage may be turned off (private windows in some browsers do that) or full. Try another window, or
           get the membership to keep drawings in an account.

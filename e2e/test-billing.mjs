@@ -81,11 +81,23 @@ await visitor.goto(BASE, { waitUntil: "networkidle0" });
 await clickAndWait(visitor, "header a[href='/pricing']");
 const visitorText = await text(visitor);
 check(
-  "Pricing on the landing page opens /pricing with both plans",
+  "Pricing on the landing page opens /pricing with free, monthly and annual",
   path(visitor) === "/pricing" &&
-    /\$5\s*a month/.test(visitorText) &&
+    /\$5\s*\/ month/.test(visitorText) &&
+    /\$48 billed yearly/.test(visitorText) &&
     /Drawing live with others/.test(visitorText) &&
-    /\$0\s*no account needed/.test(visitorText),
+    /no account needed/.test(visitorText),
+  visitorText.slice(0, 300),
+);
+check(
+  "annual is picked to start with, and says what's due",
+  (await visitor.$eval("[data-testid=plan-annual] input", (i) => i.checked)) &&
+    /Annual\s*\$48 due today/.test(await visitor.$eval("[data-testid=plan-summary]", (n) => n.textContent)),
+);
+await visitor.click("[data-testid=plan-monthly]");
+check(
+  "picking monthly changes it",
+  /Monthly\s*\$5 due today/.test(await visitor.$eval("[data-testid=plan-summary]", (n) => n.textContent)),
 );
 check(
   "visitors are asked to create an account, or log in and come back",
@@ -115,9 +127,9 @@ await page.type("#code", code);
 await page.click("form:has(#code) button[type=submit]");
 const landed = !!(await landsOn(page, "/pricing"));
 // The plan card's button streams in after the page itself.
-const startButton = await page.waitForSelector(button("Start membership"), { timeout: 10_000 }).catch(() => null);
+const startButton = await page.waitForSelector(button("Continue to checkout"), { timeout: 10_000 }).catch(() => null);
 check("confirming the email goes on to the pricing page", landed && !!startButton, path());
-check("it shows the $5 a month price", /\$5\s*a month/.test(await text()));
+check("it shows the $5 a month and $48 a year prices", /\$5\s*\/ month/.test(await text()) && /\$48 billed yearly/.test(await text()));
 check(
   "before checkout, it says starting a membership means agreeing to the terms",
   /By\s+starting a membership you agree to the\s+terms of service/.test(await text()) && !!(await page.$("a[href='/terms#membership']")),
@@ -144,8 +156,9 @@ const aiStatuses = await page.evaluate(() =>
 check("so do proof checks and worksheets", aiStatuses.join() === "402,402", aiStatuses.join());
 
 // ------------------------------------------------------------ leaving checkout without paying
-await clickAndWait(page, button("Start membership"));
-check("Start membership opens Stripe Checkout", page.url().startsWith(`${MOCK}/c/pay/cs_test_`), page.url());
+await clickAndWait(page, button("Continue to checkout"));
+check("Continue to checkout opens Stripe Checkout", page.url().startsWith(`${MOCK}/c/pay/cs_test_`), page.url());
+check("for the annual price, made in Stripe on the way", /US\$48\.00 per year/.test(await text()), (await text()).slice(0, 200));
 check(
   "a Stripe customer is linked to the account",
   /^cus_/.test(sql(`select stripe_customer_id from users where id = '${me.id}'`)),
@@ -160,7 +173,10 @@ check(
 check("and they still aren't a member", memberStatus(me.id) === "");
 
 // ------------------------------------------------------------ paying
-await clickAndWait(page, button("Start membership"));
+await page.waitForSelector("[data-testid=plan-monthly]");
+await page.click("[data-testid=plan-monthly]");
+await clickAndWait(page, button("Continue to checkout"));
+check("picking monthly checks out at the monthly price", /US\$5\.00 per month/.test(await text()));
 await clickAndWait(page, "#pay");
 check("paying returns to a confirmation", (await h1()) === "You're a member", await h1());
 check("the membership is stored before Stripe's webhook arrives", memberStatus(me.id) === "active");

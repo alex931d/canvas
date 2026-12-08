@@ -244,7 +244,7 @@ await page.type("[data-testid=tool-search] input", "stoichiometry");
 await sleep(200);
 await page.keyboard.press("Enter");
 await page.waitForSelector("[data-testid=molar-mass], [data-ui=side-panel] input[placeholder^='e.g.']", { timeout: 5000 }).catch(() => null);
-check("one side panel at a time", await waitFor(async () => !(await page.$("[data-testid=math-panel]")) && /Periodic table/.test(await panelText()), 4000));
+check("one side panel at a time", await waitFor(async () => !(await page.$("[data-testid=math-panel]")) && /Periodic table/i.test(await panelText()), 4000));
 await sleep(400);
 await tab("Amounts");
 check("finds the limiting reagent", await waitFor(async () => (await textOf("[data-testid=stoich-limiting]")) === "O₂"), await textOf("[data-testid=stoich-limiting]"));

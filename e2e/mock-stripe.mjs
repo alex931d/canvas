@@ -225,6 +225,12 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { object: "list", data, has_more: false, url: "/v1/prices" });
   }
 
+  if (req.method === "GET" && (m = path.match(/^\/v1\/prices\/([^/]+)$/))) {
+    // The app's own STRIPE_PRICE_ID (price_mock) stands for the monthly price.
+    const price = prices.get(m[1]) ?? { id: m[1], object: "price", active: true, currency: "usd", unit_amount: 500, recurring: { interval: "month" }, lookup_key: null, product: "prod_mock" };
+    return json(res, 200, price);
+  }
+
   if (req.method === "POST" && path === "/v1/prices") {
     if (params.transfer_lookup_key === "true")
       for (const p of prices.values()) if (p.lookup_key === params.lookup_key) p.lookup_key = null;
@@ -236,13 +242,17 @@ const server = http.createServer(async (req, res) => {
       unit_amount: Number(params.unit_amount),
       recurring: { interval: params.recurring?.interval },
       lookup_key: params.lookup_key ?? null,
-      product: newId("prod"),
+      product: params.product ?? newId("prod"),
     };
     prices.set(price.id, price);
     return json(res, 200, price);
   }
 
   // ------------------------------------------------------------ hosted checkout
+  const yearly = (session) => {
+    const items = Object.values(session.line_items ?? {});
+    return items.some((i) => prices.get(i?.price)?.recurring?.interval === "year");
+  };
   if ((m = path.match(/^\/c\/pay\/([^/]+)$/)) && req.method === "GET") {
     const session = sessions.get(m[1]);
     if (!session) return page(res, "Checkout expired", "");
@@ -250,7 +260,7 @@ const server = http.createServer(async (req, res) => {
     return page(
       res,
       "Subscribe to Studiables membership",
-      `<p>US$5.00 per month, for ${customer?.email ?? "you"}.</p>
+      `<p>${yearly(session) ? "US$48.00 per year" : "US$5.00 per month"}, for ${customer?.email ?? "you"}.</p>
        ${button(`/c/pay/${session.id}/complete`, "pay", "Subscribe")}
        <p><a id="back" href="${session.cancel_url}">Back to canvas</a></p>`,
     );

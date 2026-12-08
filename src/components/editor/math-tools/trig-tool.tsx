@@ -72,7 +72,7 @@ export function TrigTool({ place, canInsert }: { place: Place; canInsert: boolea
         <ErrorLine>{unit === "deg" ? "Type an angle in degrees, like 150." : "Type an angle in radians, like 5pi/6 or 2.5."}</ErrorLine>
       ) : (
         <>
-          <div className="rounded-xl bg-grey-900 p-5 text-white">
+          <div className="ink-island border border-white/10 rounded-xl bg-grey-900 p-5 text-white">
             <p className="text-sm text-grey-300">{answer.exact ? "Exact value" : "Not a special angle, so a decimal"}</p>
             <p className="mt-1 text-2xl" data-testid="trig-answer">
               <Tex latex={`\\${fn} ${shown} = ${answer.tex}`} />
