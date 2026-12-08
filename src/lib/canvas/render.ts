@@ -4,6 +4,7 @@ import type { Options as RoughOptions } from "roughjs/bin/core";
 import { drawMathLayout, mathEntry, texSource } from "@/lib/math/layout";
 import { contentBounds, elementBounds, measureText, normalizeRect, padRect, rectsIntersect, type Point, type Rect } from "./geometry";
 import { drawFlashcard } from "./flashcard-render";
+import { drawTheorem, theoremNumbers } from "./theorem-render";
 import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
@@ -59,6 +60,8 @@ export type RenderEnv = {
   activeFrameIds?: ReadonlySet<string> | null;
   /** How far a flashcard is through flipping (0–1), or null when it isn't flipping. */
   flashcardFlip?: ((id: string) => number | null) | null;
+  /** Definition and theorem cards' numbers in the drawing (drawScene fills this in). */
+  theoremNumbers?: ReadonlyMap<string, number> | null;
 };
 
 /**
@@ -312,6 +315,9 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
     case "mindmap":
       drawMindmap(ctx, el);
       break;
+    case "theorem":
+      drawTheorem(ctx, el, env.theoremNumbers?.get(el.id) ?? null);
+      break;
     case "frame":
       if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
       break;
@@ -453,6 +459,7 @@ export function drawScene(
   skip?: ReadonlySet<string>,
   fx?: (el: CanvasElement) => FxState | undefined,
 ) {
+  if (!env.theoremNumbers && elements.some((e) => e.type === "theorem")) env = { ...env, theoremNumbers: theoremNumbers(elements) };
   // Frames last: only an outline and a title, kept clear of pixel erasers and never hidden by what's in them.
   for (const pass of [false, true]) {
     for (const el of elements) {

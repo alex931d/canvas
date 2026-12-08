@@ -19,6 +19,9 @@ export const REFERENCE: RefSection[] = [
       { code: 'node "Nucleus"', says: "A branch with no children." },
       { code: 'node "Organelles" do … end', says: "A branch with children inside." },
       { code: '-- a comment', says: "Notes to yourself: not drawn." },
+      { code: 'map "Calculus" { layout = "tree" } do', says: "A tree growing down instead of branches either side." },
+      { code: 'map "Divisors of 12" { layout = "hasse" }', says: "A Hasse diagram: links become lines too, and rows go by level." },
+      { code: 'node "Area $\\pi r^2$"', says: "Math between $ signs is typeset, written in LaTeX." },
     ],
   },
   {
@@ -100,6 +103,37 @@ end
 `,
   },
   {
+    name: "Divisors of 12 (a Hasse diagram)",
+    code: `-- Each node sits under its parent and under anything linked down to it.
+map "12" { layout = "hasse" } do
+  node "6" do
+    node "3" do node "1" end
+    node "2"
+  end
+  node "4"
+  link("4", "2")
+  link("2", "1")
+end
+`,
+  },
+  {
+    name: "Calculus as a tree, with math",
+    code: `map "Calculus" { layout = "tree" } do
+  node "Limits" { color = "blue" } do
+    node "$\\lim_{x \\to a} f(x)$"
+  end
+  node "Derivatives" { color = "purple" } do
+    node "Power rule" { note = "slope of xⁿ" } do
+      node "$\\frac{d}{dx} x^n = n x^{n-1}$"
+    end
+  end
+  node "Integrals" { color = "teal" } do
+    node "$\\int_a^b f(x)\\,dx = F(b) - F(a)$"
+  end
+end
+`,
+  },
+  {
     name: "Essay plan (with a function)",
     code: `local function point(title, evidence, link)
   node(title, { shape = "box" }) do
@@ -145,5 +179,6 @@ Rules:
 - Options go in braces right after the label: color (${COLORS}, or "#rrggbb"), shape (${SHAPES}), note (a short line under the label), side ("left" or "right", top-level branches only), bold (true), id (a name for links).
 - link(a, b) or link(a, b, "words") draws a dashed arrow between two nodes, found by id or by label (labels used in links must be unique).
 - It's Lua underneath: local variables, tables like { "a", "b" }, for i, v in ipairs(t) do … end, for i = 1, n do … end, if … then … end, local function f(x) … end, .. to join text. node(expr) takes any expression as the label, and node(label, { … }) takes options.
+- The map can take { layout = "tree" } (a tree growing down) or { layout = "hasse" } (a Hasse diagram of a partial order: the map is the top element, each node sits below its parent, and link(upper, lower) adds more covering lines, drawn plain). Use the default mind map unless a tree or a lattice fits better.
 - Comments start with --. Don't use any other syntax or library functions than these, standard math/string/table, and print.
-- Write math and science readably in plain Unicode: x², √x, π, θ, →, H₂O, Δ. No LaTeX, no $ signs.`;
+- Write simple math and science in plain Unicode: x², √x, π, θ, →, H₂O, Δ. For real formulas, put LaTeX between $ signs inside a label, like node "$\\int_0^1 x^2\\,dx = \\frac{1}{3}$" (LaTeX commands keep their backslashes inside $…$). Keep math labels short.`;

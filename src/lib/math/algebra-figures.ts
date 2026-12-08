@@ -141,3 +141,37 @@ export async function latticeFigure(g: Group, subs: Subgroup[], ink: string, mea
   parts.push(figText(`Subgroups of ${g.name}${subs.some((s) => !s.normal) ? " (blue: not normal)" : ""}; small numbers are orders`, { x: r1(left), y: r1(rowGap * 0.55) }, 14, FIGURE_COLORS.muted));
   return parts;
 }
+
+/** An Orbit string literal. */
+const orbitStr = (s: string) => `"${s.replace(/\\(?=[nt"'\\r])/g, "\\\\").replace(/"/g, '\\"')}"`;
+
+/**
+ * The subgroup lattice as Orbit code for a Hasse-diagram mind map: the whole
+ * group on top, each subgroup under one of the subgroups it is maximal in,
+ * and links for the rest. Subgroups that aren't normal are blue.
+ */
+export function latticeOrbit(g: Group, subs: Subgroup[]): string {
+  const edges = latticeEdges(subs);
+  const top = subs.length - 1;
+  const uppers = subs.map((_, i) => edges.filter(([a]) => a === i).map(([, b]) => b));
+  // Each subgroup hangs under its first cover, the rest are links.
+  const parent = subs.map((_, i) => (i === top ? -1 : uppers[i][0] ?? top));
+  const label = (i: number) => `$${subgroupTex(g, subs[i])}$`;
+  const lines: string[] = [`-- Subgroups of ${g.name}: each sits under the subgroups it is a maximal subgroup of.`];
+  const write = (i: number, indent: string) => {
+    const kids = subs.map((_, j) => j).filter((j) => parent[j] === i);
+    const opts = [`id = "h${i}"`, `note = "order ${subs[i].els.length}"`, ...(subs[i].normal ? [] : ['color = "blue"'])].join(", ");
+    const head = i === top ? `map ${orbitStr(label(i))} { layout = "hasse", ${opts} }` : `node ${orbitStr(label(i))} { ${opts} }`;
+    if (!kids.length && i !== top) {
+      lines.push(`${indent}${head}`);
+      return;
+    }
+    lines.push(`${indent}${head} do`);
+    for (const k of kids) write(k, `${indent}  `);
+    if (i === top)
+      for (const [a, b] of edges) if (parent[a] !== b) lines.push(`  link("h${b}", "h${a}")`);
+    lines.push(`${indent}end`);
+  };
+  write(top, "");
+  return `${lines.join("\n")}\n`;
+}
