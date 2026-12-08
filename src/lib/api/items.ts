@@ -6,13 +6,16 @@ import { contentBounds, elementBounds, measureText, translateElement, type Rect 
 import { kanbanMinWidth } from "@/lib/canvas/kanban";
 import {
   elementSchema,
+  graphFunctionSchema,
+  graphParamSchema,
+  type GraphFunction,
   type CanvasElement,
   type FrameElement,
   type KanbanElement,
   type MathElement,
   type TextElement,
 } from "@/lib/canvas/schema";
-import { compiledOrError, ExprError } from "@/lib/math/expr";
+import { fnError, fnOfX, kindOf } from "@/lib/canvas/graph-render";
 import { mindmapSize } from "@/lib/mindmap/draw";
 import { run as runOrbit } from "@/lib/mindmap/orbit";
 import { errorMessage, texSource, typesetMath } from "@/lib/math/layout";
@@ -107,9 +110,11 @@ export const itemSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("graph"),
     functions: z
-      .array(z.union([z.string().trim().min(1).max(200), z.object({ expr: z.string().trim().min(1).max(200), color: hex })]))
+      .array(z.union([z.string().trim().min(1).max(200), graphFunctionSchema.extend({ color: hex.optional() })]))
       .min(1)
       .max(6),
+    /** Slider constants the functions can use, like { name: "a", value: 1, min: -5, max: 5 }. */
+    params: z.array(graphParamSchema).max(5).optional(),
     xRange: z.tuple([num, num]).optional(),
     yRange: z.tuple([num, num]).optional(),
     w: z.number().min(120).max(4000).optional(),
@@ -328,19 +333,39 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
         positioned: true,
       };
     case "graph": {
-      const fns = item.functions.map((f, i) => (typeof f === "string" ? { expr: f, color: GRAPH_COLORS[i % GRAPH_COLORS.length] } : f));
-      const compiled = fns.map((f) => {
-        const c = compiledOrError(f.expr);
-        if (c instanceof ExprError) throw new ItemError(index, `“${f.expr}” can't be graphed: ${c.message}`);
-        return c;
-      });
+      const fns: GraphFunction[] = item.functions.map((f, i) =>
+        typeof f === "string" ? { expr: f, color: GRAPH_COLORS[i % GRAPH_COLORS.length] } : { ...f, color: f.color ?? GRAPH_COLORS[i % GRAPH_COLORS.length] },
+      );
+      const params = item.params?.length ? item.params : undefined;
+      if (params && new Set(params.map((p) => p.name)).size !== params.length) throw new ItemError(index, "Each slider needs its own name.");
+      for (const p of params ?? []) if (!(p.max > p.min)) throw new ItemError(index, `Slider ${p.name} must go from low to high.`);
+      const compiled: ((x: number) => number)[] = [];
+      for (const f of fns) {
+        const err = fnError({ params }, f);
+        if (err) throw new ItemError(index, `“${f.expr}” can't be graphed: ${err}`);
+        if (kindOf(f) === "y") compiled.push(fnOfX({ params }, f) as (x: number) => number);
+      }
       const [xMin, xMax] = item.xRange ?? [-10, 10];
       if (!(xMax > xMin)) throw new ItemError(index, "xRange must go from low to high, like [-10, 10].");
-      const [yMin, yMax] = item.yRange ?? autoRange(compiled, xMin, xMax);
+      const [yMin, yMax] = item.yRange ?? (compiled.length ? autoRange(compiled, xMin, xMax) : [xMin * 0.75, xMax * 0.75]);
       if (!(yMax > yMin)) throw new ItemError(index, "yRange must go from low to high, like [-5, 5].");
       return {
         elements: [
-          { id: id(), type: "graph", x, y, w: item.w ?? 480, h: item.h ?? 360, fns, xMin, xMax, yMin, yMax, grid: item.grid ?? true },
+          {
+            id: id(),
+            type: "graph",
+            x,
+            y,
+            w: item.w ?? 480,
+            h: item.h ?? 360,
+            fns,
+            ...(params ? { params } : {}),
+            xMin,
+            xMax,
+            yMin,
+            yMax,
+            grid: item.grid ?? true,
+          },
         ],
         positioned,
       };
@@ -467,7 +492,16 @@ export function describeElement(el: CanvasElement) {
         ? { ...base, type: "chem", formula: el.source, size: el.size, color: el.color }
         : { ...base, latex: el.source, size: el.size, color: el.color };
     case "graph":
-      return { ...base, functions: el.fns.map((f) => f.expr), xRange: [el.xMin, el.xMax], yRange: [el.yMin, el.yMax] };
+      return {
+        ...base,
+        functions: el.fns.map((f) => {
+          const { color, ...rest } = f;
+          return Object.keys(rest).length === 1 ? f.expr : { ...rest, color };
+        }),
+        ...(el.params?.length ? { params: el.params } : {}),
+        xRange: [el.xMin, el.xMax],
+        yRange: [el.yMin, el.yMax],
+      };
     case "kanban":
       return { ...base, type: "todo", title: el.title, columns: el.columns.map((c) => ({ title: c.title, cards: c.cards.map((k) => k.text) })) };
     case "frame":

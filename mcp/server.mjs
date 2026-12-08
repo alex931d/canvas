@@ -114,10 +114,39 @@ const item = z.discriminatedUnion("type", [
     .object({
       type: z.literal("graph"),
       functions: z
-        .array(z.union([z.string(), z.object({ expr: z.string(), color: hex })]))
+        .array(
+          z.union([
+            z.string(),
+            z.object({
+              expr: z.string(),
+              expr2: z.string().optional().describe("param: y(t); vector: the y part Q(x, y)"),
+              kind: z
+                .enum(["y", "param", "polar", "xy", "slope", "vector"])
+                .optional()
+                .describe(
+                  "Default y (y = f(x)). param: x = expr(t), y = expr2(t). polar: r = f(θ). xy: an equation like \"x^2 + y^2 = 25\" or f(x, y) as contour lines. slope: dy/dx = f(x, y). vector: F = (expr, expr2).",
+                ),
+              color: hex.optional(),
+              tMin: z.number().optional(),
+              tMax: z.number().optional().describe("param/polar: the range of t (default 0 to 2π)"),
+              tangent: z.number().optional().describe("y: draw the tangent line at this x, with its slope"),
+              derivative: z.boolean().optional().describe("y: draw f′(x) dashed"),
+              area: z
+                .object({ a: z.number(), b: z.number(), rule: z.enum(["exact", "left", "right", "mid", "trap"]), n: z.number().int().min(1).max(200) })
+                .optional()
+                .describe("y: shade the area from a to b, exactly or as a Riemann sum with n pieces"),
+              seeds: z.array(z.object({ x: z.number(), y: z.number() })).max(8).optional().describe("slope: solution curves through these points"),
+            }),
+          ]),
+        )
         .min(1)
         .max(6)
-        .describe("Functions of x, e.g. \"x^2 - 1\", \"sin(2x)\", \"e^(-x)\", \"abs(x)\", \"sqrt(x)\", \"ln(x)\""),
+        .describe("Functions of x, e.g. \"x^2 - 1\", \"sin(2x)\", \"e^(-x)\", \"abs(x)\", \"sqrt(x)\", \"ln(x)\"; or objects for other kinds and calculus extras"),
+      params: z
+        .array(z.object({ name: z.enum(["a", "b", "c", "d", "h", "k", "m", "n", "p", "q", "s", "u", "v", "w"]), value: z.number(), min: z.number(), max: z.number() }))
+        .max(5)
+        .optional()
+        .describe("Slider constants the functions can use"),
       xRange: z.tuple([z.number(), z.number()]).optional().describe("Default [-10, 10]"),
       yRange: z.tuple([z.number(), z.number()]).optional().describe("Default: fitted to the functions"),
       w: z.number().optional().describe("Default 480"),
@@ -125,7 +154,7 @@ const item = z.discriminatedUnion("type", [
       grid: z.boolean().optional(),
       ...at,
     })
-    .describe("A plot of functions of x"),
+    .describe("A plot: functions of x, parametric and polar curves, equations and contours, slope and vector fields"),
   z
     .object({
       type: z.literal("note"),

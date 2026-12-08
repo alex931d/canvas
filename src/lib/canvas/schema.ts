@@ -126,13 +126,55 @@ export const mathElementSchema = z.object({
   h: z.number().positive().max(1e6),
 });
 
+const range = z.number().finite().min(-1e6).max(1e6);
+
+/** What a graph line plots. Older graphs have no kind: they're all "y". */
+export const GRAPH_KINDS = ["y", "param", "polar", "xy", "slope", "vector"] as const;
+export type GraphKind = (typeof GRAPH_KINDS)[number];
+
 export const graphFunctionSchema = z.object({
-  /** A function of x as typed ("x^2 - 1", "sin(2x)"); see src/lib/math/expr.ts. */
+  /**
+   * As typed (see src/lib/math/expr.ts), by kind:
+   *   y       y = f(x)                      "x^2 - 1", "sin(2x)"
+   *   param   x = expr(t), y = expr2(t)     "cos t", "sin t"
+   *   polar   r = f(θ)                      "1 + cos θ"
+   *   xy      an equation in x and y ("x^2 + y^2 = 25"), or f(x, y) drawn as contour lines
+   *   slope   dy/dx = f(x, y): a slope field, with solutions through `seeds`
+   *   vector  F(x, y) = (expr, expr2): a vector field
+   * Slider constants (`params`) can be used in any of them.
+   */
   expr: z.string().trim().min(1).max(200),
+  expr2: z.string().trim().max(200).optional(),
+  kind: z.enum(GRAPH_KINDS).optional(),
   color,
+  /** param and polar: the range of t or θ. */
+  tMin: range.optional(),
+  tMax: range.optional(),
+  /** y: a tangent line (and its slope) at this x. */
+  tangent: range.nullable().optional(),
+  /** y: draw f′(x) too, dashed. */
+  derivative: z.boolean().optional(),
+  /** y: the area under the curve from a to b, exactly or as a Riemann sum of n pieces. */
+  area: z
+    .object({
+      a: range,
+      b: range,
+      rule: z.enum(["exact", "left", "right", "mid", "trap"]),
+      n: z.number().int().min(1).max(200),
+    })
+    .nullable()
+    .optional(),
+  /** slope: starting points of solution curves. */
+  seeds: z.array(z.object({ x: range, y: range })).max(8).optional(),
 });
 
-const range = z.number().finite().min(-1e6).max(1e6);
+/** A slider constant usable in a graph's expressions ("a", "k"…). */
+export const graphParamSchema = z.object({
+  name: z.enum(["a", "b", "c", "d", "h", "k", "m", "n", "p", "q", "s", "u", "v", "w"]),
+  value: range,
+  min: range,
+  max: range,
+});
 
 /** A plot of up to six functions of x on a grid. */
 export const graphElementSchema = z.object({
@@ -143,6 +185,8 @@ export const graphElementSchema = z.object({
   w: z.number().min(40).max(1e5),
   h: z.number().min(40).max(1e5),
   fns: z.array(graphFunctionSchema).min(1).max(6),
+  /** Slider constants for the expressions. */
+  params: z.array(graphParamSchema).max(5).optional(),
   xMin: range,
   xMax: range,
   yMin: range,
@@ -308,6 +352,7 @@ export type ImageElement = z.infer<typeof imageElementSchema>;
 export type MathElement = z.infer<typeof mathElementSchema>;
 export type GraphElement = z.infer<typeof graphElementSchema>;
 export type GraphFunction = z.infer<typeof graphFunctionSchema>;
+export type GraphParam = z.infer<typeof graphParamSchema>;
 export type GifElement = z.infer<typeof gifElementSchema>;
 export type VideoElement = z.infer<typeof videoElementSchema>;
 export type MediaElement = GifElement | VideoElement;
