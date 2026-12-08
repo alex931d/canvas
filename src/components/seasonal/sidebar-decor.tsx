@@ -1,18 +1,17 @@
 "use client";
 
 import type { Theme } from "@/lib/seasons";
-import { CandyCanePair, EasterEgg, JackOLantern } from "./art";
-import { HangingLights } from "./hanging-lights";
+import { EasterEgg, JackOLantern } from "./art";
 import { Particles } from "./particles";
 import { useReducedMotion } from "./season-context";
 import { Bats } from "./site-decor";
 
 /**
- * The menu's seasonal layer: a piece of art by the wordmark, and snow, bats
- * or petals inside the dark sidebar (on wider screens, where it's a
- * sidebar; on phones it's a bottom bar and only the active tab's striped
- * edge shows, from globals.css). `motion` is off in the editor, so nothing
- * moves next to the drawing.
+ * The menu's seasonal layer: a piece of art by the wordmark, and bats or
+ * petals inside the sidebar (on wider screens, where it's a sidebar; on
+ * phones it's a bottom bar and only the current page's striped mark shows,
+ * from globals.css). Christmas leaves the menu alone. `motion` is off in
+ * the editor, so nothing moves next to the drawing.
  */
 export function SidebarSeason({ theme, motion }: { theme: Theme; motion: boolean }) {
   const reduced = useReducedMotion();
@@ -23,11 +22,7 @@ export function SidebarSeason({ theme, motion }: { theme: Theme; motion: boolean
       data-season-decor={theme}
       className="pointer-events-none absolute inset-0 hidden overflow-hidden rounded-[inherit] md:block"
     >
-      {theme === "christmas" ? (
-        <HangingLights size={0.9} sag={9} spacing={28} swag={130} glow still={!moving} className="absolute inset-x-0 top-0" />
-      ) : null}
       <span className="absolute top-7 right-5 rail:hidden short:top-4">
-        {theme === "christmas" ? <CandyCanePair className="h-12 w-auto" /> : null}
         {theme === "halloween" ? <JackOLantern className="h-9 w-auto" /> : null}
         {theme === "easter" ? (
           <span className="flex items-end">

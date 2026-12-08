@@ -299,7 +299,8 @@ try {
 
   // ================================================================= the menu
   await adminPage.goto(BASE, { waitUntil: "networkidle0" });
-  await adminPage.waitForSelector("aside[data-season=christmas] [data-season-decor]", { timeout: 10_000 }).catch(() => {});
+  await adminPage.waitForSelector("aside[data-season=christmas]", { timeout: 10_000 }).catch(() => {});
+  await sleep(500);
   const menu = await adminPage.evaluate(() => {
     // Next.js keeps recently visited pages in the document, hidden: look at the one on screen.
     const aside = [...document.querySelectorAll("aside")].find((a) => a.checkVisibility());
@@ -313,8 +314,8 @@ try {
     };
   });
   check(
-    "the menu gets candy canes, a string of lights and a candy-striped mark, and no snow",
-    menu.season === "christmas" && menu.art >= 1 && menu.snow === 0 && menu.lights >= 6 && /repeating-linear-gradient/.test(menu.edge),
+    "Christmas leaves the menu alone: no candy canes, lights, stripes or snow",
+    menu.season === "christmas" && menu.art === 0 && menu.snow === 0 && menu.lights === 0 && !/repeating-linear-gradient/.test(menu.edge),
     JSON.stringify({ ...menu, edge: menu.edge.slice(0, 40) }),
   );
 
