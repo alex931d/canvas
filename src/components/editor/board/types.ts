@@ -60,6 +60,11 @@ export type BoardHandle = {
   insertMath: (value: Pick<MathElement, "syntax" | "source">) => Promise<void>;
   /** Bring a frame into view and select it, in the part of the board not covered on the right. */
   goToFrame: (id: string, coveredRight?: number) => void;
+  /**
+   * A mind map of this Orbit code: beside a frame (made from it by the AI),
+   * or in the middle of the view. Selected. Returns its id.
+   */
+  insertMindmap: (source: string, opts?: { beside?: string }) => string | null;
   /** A new frame around what's selected (or the view), in the frame tool's shape. Returns its id. */
   frameSelection: () => string | null;
 };

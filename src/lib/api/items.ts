@@ -13,6 +13,8 @@ import {
   type TextElement,
 } from "@/lib/canvas/schema";
 import { compiledOrError, ExprError } from "@/lib/math/expr";
+import { mindmapSize } from "@/lib/mindmap/draw";
+import { run as runOrbit } from "@/lib/mindmap/orbit";
 import { errorMessage, texSource, typesetMath } from "@/lib/math/layout";
 
 /**
@@ -139,6 +141,13 @@ export const itemSchema = z.discriminatedUnion("type", [
     ...at,
   }),
   z.object({
+    type: z.literal("mindmap"),
+    /** Orbit code: map "Title" do node "Idea" … end (see the mind map editor's reference). */
+    code: z.string().trim().min(1).max(20_000),
+    w: z.number().min(120).max(8000).optional(),
+    ...at,
+  }),
+  z.object({
     type: z.literal("slide"),
     title: z.string().trim().min(1).max(80),
     w: z.number().min(100).max(20_000).optional(),
@@ -180,6 +189,12 @@ const seed = () => 1 + Math.floor(Math.random() * (2 ** 31 - 2));
 const sketch = (on: boolean | undefined) => (on ? { sketch: { seed: seed(), roughness: 1.2, fillStyle: "hachure" as const } } : {});
 
 type Built = { elements: CanvasElement[]; positioned: boolean };
+
+/** Orbit code that runs, or the first mistake in it, with its line. */
+function orbitOrThrow(index: number, code: string, list: "items" | "changes" = "items") {
+  const r = runOrbit(code);
+  if (!r.ok) throw new ItemError(index, `The mind map's code has a mistake on line ${r.error.line}: ${r.error.message}`, list);
+}
 
 async function typeset(index: number, source: string, syntax: "tex" | "chem", size: number, list: "items" | "changes" = "items") {
   try {
@@ -330,6 +345,13 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
         positioned,
       };
     }
+    case "mindmap": {
+      orbitOrThrow(index, item.code);
+      const natural = mindmapSize(item.code);
+      const w = item.w ?? natural.w;
+      const h = r1((natural.h * w) / natural.w);
+      return { elements: [{ id: id(), type: "mindmap", x, y, w, h, source: item.code }], positioned };
+    }
     case "note": {
       const w = item.w ?? 280;
       const size = item.size ?? 26;
@@ -452,6 +474,8 @@ export function describeElement(el: CanvasElement) {
       return { ...base, type: "slide", title: el.title, order: el.order };
     case "flashcard":
       return { ...base, front: el.front, back: el.back, side: el.side };
+    case "mindmap":
+      return { ...base, code: el.source };
     case "line":
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":
@@ -505,6 +529,11 @@ export async function patchElements(
       if (typeof fields.formula === "string") fields.source = fields.formula;
       delete fields.latex;
       delete fields.formula;
+    }
+    if (current.type === "mindmap" && typeof fields.code === "string") {
+      orbitOrThrow(i, fields.code, "changes");
+      fields.source = fields.code;
+      delete fields.code;
     }
     let next = { ...current, ...fields } as CanvasElement;
     if (next.type === "math" && current.type === "math" && (next.source !== current.source || next.size !== current.size || next.syntax !== current.syntax)) {

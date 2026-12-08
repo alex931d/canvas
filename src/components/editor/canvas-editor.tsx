@@ -69,8 +69,11 @@ import {
   type DrawingData,
   type FlashcardElement,
   type FrameElement,
+  type MindmapElement,
   type Presentation,
 } from "@/lib/canvas/schema";
+import { mindmapSize } from "@/lib/mindmap/draw";
+import { starterCode } from "@/lib/mindmap/orbit";
 import type { Role } from "@/lib/collab/access-types";
 import { CollabDoc, type HistoryAction } from "@/lib/collab/doc";
 import { peerColor, type Peer } from "@/lib/collab/peers";
@@ -91,6 +94,8 @@ const AiChatPanel = dynamic(() => import("./ai-chat-panel").then((m) => m.AiChat
 /** Summaries and tests, loaded the first time they're used (they bring KaTeX). */
 const StudyPanel = dynamic(() => import("./study-panel").then((m) => m.StudyPanel), { ssr: false });
 const TestModal = dynamic(() => import("./test-modal").then((m) => m.TestModal), { ssr: false });
+/** The mind map editor, loaded the first time it opens (it brings CodeMirror). */
+const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor").then((m) => m.MindmapEditor), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
 import { MathPanel, type MathTab } from "./math-tools/math-panel";
@@ -282,6 +287,9 @@ export function CanvasEditor({
   const [studyFrameId, setStudyFrameId] = useState<string | null>(null);
   /** The AI test window: keyed afresh for each test. */
   const [test, setTest] = useState<{ key: number; frameId: string; cards: StudyCardText[] } | null>(null);
+  /** The mind map open in its editor. */
+  const [mindmapId, setMindmapId] = useState<string | null>(null);
+  const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
   const testKey = useRef(0);
   const setChemOpen = (open: boolean) => {
     setChemOpenState(open);
@@ -405,7 +413,7 @@ export function CanvasEditor({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const traceInputRef = useRef<HTMLInputElement>(null);
   const [traceFile, setTraceFile] = useState<File | null>(null);
-  const closeTrace = useCallback(() => setTraceFile(null), []);
+  const closeTrace = useCallback(() => setTraceFile(null), [setTraceFile]);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
   const localMode = localStatus?.mode ?? "indexeddb";
@@ -835,12 +843,51 @@ export function CanvasEditor({
     setPresenting({ startId });
   }
 
-  /** Image or video, or Trace a picture: both start with picking a file. */
+  /** Image or video, or Trace a picture (both start with picking a file), or a new mind map. */
   function runAction(action: ActionId) {
     if (readOnly || !ready) return;
     if (action === "media") imageInputRef.current?.click();
-    else traceInputRef.current?.click();
+    else if (action === "mindmap") {
+      const newId = boardRef.current?.insertMindmap(starterCode());
+      if (newId) setMindmapId(newId);
+    } else traceInputRef.current?.click();
   }
+
+  /** The AI's mind map of a framed topic, put beside the frame. */
+  const mindmapFromFrame = async (frameId: string) => {
+    if (studyLocked) return void setUpgrade("study-ai");
+    const capture = boardRef.current?.captureFrame(frameId);
+    if (!capture) return;
+    toast.loading("Making a mind map of this frame…", { id: "mindmap-ai" });
+    try {
+      const res = await fetch(`/api/drawings/${id}/mindmaps`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: capture.dataUrl, text: capture.text }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { code?: string; title?: string; error?: string };
+      if (!res.ok || !body.code) throw new Error(body.error ?? "The AI couldn't make a mind map. Try again.");
+      noteAiCallsLeft(res);
+      const newId = boardRef.current?.insertMindmap(body.code, { beside: frameId });
+      toast.success(`Mind map: ${body.title ?? "done"}`, {
+        id: "mindmap-ai",
+        description: "Double-click it to change the map or its code.",
+        action: newId ? { label: "Open", onClick: () => setMindmapId(newId) } : undefined,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "The AI couldn't make a mind map.", { id: "mindmap-ai" });
+    }
+  };
+
+  /** The editor closed: keep its code, and the map's shape (same width). */
+  const finishMindmap = (code: string) => {
+    const el = elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap");
+    setMindmapId(null);
+    if (!el || readOnly || code === el.source) return;
+    const natural = mindmapSize(code);
+    const h = Math.round(((el.w * natural.h) / natural.w) * 10) / 10;
+    dispatch({ type: "update", elements: [{ ...el, source: code, h: Math.max(30, Math.min(1e5, h)) }] });
+  };
 
   // Everything the tool search finds: the tools this person can use, then commands.
   const registry = ToolRegistry.shared;
@@ -1373,6 +1420,9 @@ export function CanvasEditor({
             onPresentFrame={present}
             onSummariseFrame={(frameId) => openStudy(frameId)}
             onTestFrame={(frameId) => openTest(frameId)}
+            onMindmapFrame={(frameId) => void mindmapFromFrame(frameId)}
+            onOpenMindmap={setMindmapId}
+            onNewMindmap={() => runAction("mindmap")}
             studyLocked={studyLocked}
             onSaveFlashcard={(card) => void saveCardToDeck(card)}
             onDraft={onDraft}
@@ -1454,6 +1504,18 @@ export function CanvasEditor({
           onAddSummary={addSummaryToCanvas}
           onTest={(frameId, cards) => openTest(frameId, cards)}
           onResponse={noteAiCallsLeft}
+        />
+      ) : null}
+
+      {mindmapEl ? (
+        <MindmapEditor
+          key={mindmapEl.id}
+          source={mindmapEl.source}
+          readOnly={readOnly}
+          aiLocked={studyLocked}
+          drawingId={id}
+          onDone={finishMindmap}
+          onLocked={() => setUpgrade("study-ai")}
         />
       ) : null}
 
