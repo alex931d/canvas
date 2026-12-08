@@ -243,6 +243,23 @@ await page.click("[data-testid=goal-plan]");
 await page.waitForSelector("[data-testid=goal-title]:not(input)", { timeout: 15_000 });
 check("a goal from a flashcard deck: the tutor gets its cards", /Q: 2x \+ 3 = 11 \| A: x = 4/.test(lastStudy().user) && /Know my algebra cards/.test(await text(page, "[data-testid=goal-title]")));
 
+// ------------------------------------------------------------ a ready-made course track
+await home();
+await tap("[data-testid=new-goal]");
+await page.waitForSelector("[data-testid=goal-source-track]");
+await page.click("[data-testid=goal-source-track]");
+await page.click("[data-testid=goal-track-absalg]");
+const usesBeforeTrack = aiUses();
+await page.click("[data-testid=goal-plan]");
+await page.waitForSelector("[data-testid=goal-title]:not(input)", { timeout: 15_000 });
+check(
+  "a course track starts with its steps, using no AI",
+  /Abstract Algebra/.test(await text(page, "[data-testid=goal-title]")) &&
+    (await page.$$("[data-testid=goal-step]")).length === 12 &&
+    aiUses() === usesBeforeTrack &&
+    sql(`select source from goals where user_id='${me.id}' order by created_at desc limit 1`) === "track",
+);
+
 // ------------------------------------------------------------ a frame test counts towards a goal
 const token = `stb_${randomBytes(24).toString("base64url")}`;
 sql(`insert into api_tokens (user_id, name, token_hash, prefix) values ('${me.id}', 'test', '${createHash("sha256").update(token).digest("hex")}', '${token.slice(0, 10)}')`);
