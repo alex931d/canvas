@@ -4,6 +4,7 @@ import { Plus, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
 import { Button, Switch } from "@/components/kit";
 import { fitYRange, fnError, kindOf } from "@/lib/canvas/graph-render";
+import { DEFAULT_VIEW } from "@/lib/canvas/surface-render";
 import type { GraphElement, GraphFunction, GraphKind, GraphParam } from "@/lib/canvas/schema";
 import { GRAPH_COLORS } from "./tools";
 
@@ -17,7 +18,11 @@ import { GRAPH_COLORS } from "./tools";
  * solution through that point (the board calls `addSeed`).
  */
 
-export type GraphEditorHandle = { addSeed: (p: { x: number; y: number }) => boolean };
+export type GraphEditorHandle = {
+  addSeed: (p: { x: number; y: number }) => boolean;
+  /** Turn a 3D view by a drag of (dx, dy) screen pixels. */
+  turn: (dx: number, dy: number) => void;
+};
 
 const KINDS: { kind: GraphKind; label: string; prefix: string; placeholder: string; prefix2?: string; placeholder2?: string }[] = [
   { kind: "y", label: "y = f(x)", prefix: "y =", placeholder: "sin(x)" },
@@ -26,6 +31,7 @@ const KINDS: { kind: GraphKind; label: string; prefix: string; placeholder: stri
   { kind: "xy", label: "Equation / contours", prefix: "", placeholder: "x^2 + y^2 = 25" },
   { kind: "slope", label: "Slope field", prefix: "dy/dx =", placeholder: "x - y" },
   { kind: "vector", label: "Vector field", prefix: "P =", placeholder: "-y", prefix2: "Q =", placeholder2: "x" },
+  { kind: "surface", label: "3D surface z = f(x, y)", prefix: "z =", placeholder: "sin(x) cos(y)" },
 ];
 
 const PARAM_NAMES = ["a", "b", "c", "d", "h", "k", "m", "n", "p", "q", "s", "u", "v", "w"] as const;
@@ -55,6 +61,7 @@ type Draft = {
   yMin: string;
   yMax: string;
   grid: boolean;
+  view: { yaw: number; pitch: number };
 };
 
 const fnDraft = (f: GraphFunction): FnDraft => ({
@@ -82,6 +89,7 @@ const toDraft = (el: GraphElement): Draft => ({
   yMin: String(el.yMin),
   yMax: String(el.yMax),
   grid: el.grid,
+  view: el.view ?? DEFAULT_VIEW,
 });
 
 function rangeError(min: string, max: string, axis: string): string | null {
@@ -149,6 +157,8 @@ function apply(base: GraphElement, d: Draft): GraphElement | null {
   };
   if (d.params.length) next.params = d.params;
   else delete next.params;
+  if (fns.some((f) => f.kind === "surface")) next.view = { yaw: Math.round(d.view.yaw * 10) / 10, pitch: Math.round(d.view.pitch * 10) / 10 };
+  else delete next.view;
   return next;
 }
 
@@ -195,6 +205,12 @@ export function GraphEditor({
       const seeds = [...d.fns[i].seeds, { x: round(p.x), y: round(p.y) }].slice(-8);
       update({ ...d, fns: d.fns.map((f, j) => (j === i ? { ...f, seeds } : f)) });
       return true;
+    },
+    turn: (dx, dy) => {
+      const d = draftRef.current;
+      const yaw = ((((d.view.yaw + dx * 0.5 + 180) % 360) + 360) % 360) - 180;
+      const pitch = Math.max(0, Math.min(90, d.view.pitch + dy * 0.4));
+      update({ ...d, view: { yaw, pitch } });
     },
   }));
 
@@ -259,7 +275,16 @@ export function GraphEditor({
                 <select
                   aria-label={`Kind of line ${i + 1}`}
                   value={fn.kind}
-                  onChange={(e) => setFn(i, { kind: e.target.value as GraphKind })}
+                  onChange={(e) => {
+                    const kind = e.target.value as GraphKind;
+                    const first3d = kind === "surface" && !draft.fns.some((f) => f.kind === "surface");
+                    // A surface's window is x by y: start it square.
+                    update({
+                      ...draft,
+                      ...(first3d ? { yMin: draft.xMin, yMax: draft.xMax } : {}),
+                      fns: draft.fns.map((f, j) => (j === i ? { ...f, kind } : f)),
+                    });
+                  }}
                   className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
                 >
                   {KINDS.map((k) => (
@@ -488,10 +513,45 @@ export function GraphEditor({
       </fieldset>
       {xError || yError ? <p className="text-xs text-red">{xError ?? yError}</p> : null}
 
+      {draft.fns.some((f) => f.kind === "surface") ? (
+        <div className="flex flex-col gap-2 text-sm" data-testid="graph-view">
+          <p className="text-sm font-bold">3D view</p>
+          <label className="flex items-center gap-2">
+            <span className="w-10 text-muted-foreground">Turn</span>
+            <input
+              type="range"
+              aria-label="Turn"
+              min={-180}
+              max={180}
+              step={1}
+              value={draft.view.yaw}
+              onChange={(e) => update({ ...draft, view: { ...draft.view, yaw: Number(e.target.value) } })}
+              className="min-w-0 flex-1 accent-primary"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <span className="w-10 text-muted-foreground">Tilt</span>
+            <input
+              type="range"
+              aria-label="Tilt"
+              min={0}
+              max={90}
+              step={1}
+              value={draft.view.pitch}
+              onChange={(e) => update({ ...draft, view: { ...draft.view, pitch: Number(e.target.value) } })}
+              className="min-w-0 flex-1 accent-primary"
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">Or drag the graph to turn it. x and y set the window; z fits the surface. Only surfaces are drawn in 3D.</p>
+        </div>
+      ) : null}
+
       <div className="flex items-center gap-3">
-        <Button variant="secondary" size="sm" onClick={fit} disabled={!result}>
-          Fit y to the curves
-        </Button>
+        {draft.fns.some((f) => f.kind !== "surface") ? (
+          <Button variant="secondary" size="sm" onClick={fit} disabled={!result}>
+            Fit y to the curves
+          </Button>
+        ) : null}
         <label className="ml-auto flex items-center gap-2 text-sm">
           <Switch checked={draft.grid} onCheckedChange={(grid) => update({ ...draft, grid })} aria-label="Grid" />
           Grid

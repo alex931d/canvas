@@ -1,6 +1,10 @@
 import { contourSegments, derivativeAt, fmtNum, integrate, niceLevels, riemann, solveODE, type F1, type F2 } from "@/lib/math/calculus";
 import { compiledVarsOrError, ExprError, formatTick, niceStep, stripLhs, type CompiledVars } from "@/lib/math/expr";
 import type { GraphElement, GraphFunction, GraphKind } from "./schema";
+import { drawSurface, type SurfaceFn } from "./surface-render";
+
+/** A graph with a surface in it is drawn in 3D. */
+export const is3d = (el: Pick<GraphElement, "fns">) => el.fns.some((f) => f.kind === "surface");
 
 /**
  * Draws a graph element: grid, axes with labels, and each line by its kind:
@@ -108,6 +112,8 @@ export function fnLabel(fn: GraphFunction): string {
       return `dy/dx = ${e}`;
     case "vector":
       return `F = ⟨${e}, ${stripLhs(fn.expr2 ?? "")}⟩`;
+    case "surface":
+      return `z = ${e}`;
     default:
       return `y = ${e}`;
   }
@@ -203,6 +209,23 @@ export function drawGraph(ctx: Ctx, el: GraphElement) {
   const pad = font * 0.6;
   const plot = { x: x + pad, y: y + pad, w: w - pad * 2, h: h - pad * 2 };
   if (plot.w <= 0 || plot.h <= 0) return;
+
+  if (is3d(el)) {
+    // Surfaces: a 3D view of every z = f(x, y), and a legend.
+    const fns: SurfaceFn[] = [];
+    for (const fn of el.fns) {
+      if (kindOf(fn) !== "surface" || fnError(el, fn)) continue;
+      fns.push({ f: fnOfXY(el, fn) as F2, color: fn.color, label: fnLabel(fn) });
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    if (fns.length) drawSurface(ctx, el, fns, font, plot);
+    ctx.restore();
+    drawLegend(ctx, el, plot, font, []);
+    return;
+  }
   const px = (vx: number) => plot.x + ((vx - xMin) / (xMax - xMin)) * plot.w;
   const py = (vy: number) => plot.y + ((yMax - vy) / (yMax - yMin)) * plot.h;
 
@@ -543,7 +566,10 @@ export function drawGraph(ctx: Ctx, el: GraphElement) {
   }
   ctx.restore();
 
-  // Legend
+  drawLegend(ctx, el, plot, font, notes);
+}
+
+function drawLegend(ctx: Ctx, el: GraphElement, plot: { x: number; y: number; w: number; h: number }, font: number, notes: { text: string; color: string }[]) {
   ctx.font = `600 ${font * 0.82}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
