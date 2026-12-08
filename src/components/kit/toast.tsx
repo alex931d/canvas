@@ -99,11 +99,11 @@ function ToastCard({ item }: { item: Item }) {
       onPointerLeave={() => (held.current = false)}
       onFocus={() => (held.current = true)}
       onBlur={() => (held.current = false)}
-      className="ink-island kit-toast pointer-events-auto flex w-full items-start gap-3 rounded-xl bg-grey-900 py-3 pr-2 pl-4 text-sm text-white shadow-float"
+      className="ink-island kit-toast pointer-events-auto flex w-full items-start gap-3 rounded-xl border border-white/10 bg-grey-900 py-3 pr-2 pl-4 text-sm text-white"
     >
       {ICONS[item.kind] ? <span className="mt-px">{ICONS[item.kind]}</span> : null}
       <div className="min-w-0 flex-1 py-px leading-snug">
-        <p className="font-bold">{item.message}</p>
+        <p className="font-semibold">{item.message}</p>
         {item.description ? <p className="mt-0.5 text-grey-300">{item.description}</p> : null}
       </div>
       {item.action ? (
@@ -113,7 +113,7 @@ function ToastCard({ item }: { item: Item }) {
             item.action!.onClick();
             dismiss(item.id);
           }}
-          className="h-8 shrink-0 rounded-md bg-white px-3 text-xs font-bold text-grey-900 outline-none hover:bg-white/90 focus-visible:ring-[3px] focus-visible:ring-green/60"
+          className="h-8 shrink-0 rounded-full border border-white/25 px-3.5 font-mono text-xs font-medium text-white outline-none hover:bg-white/10 focus-visible:ring-[3px] focus-visible:ring-green/60"
         >
           {item.action.label}
         </button>

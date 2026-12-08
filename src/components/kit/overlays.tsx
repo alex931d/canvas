@@ -19,7 +19,8 @@ import { Kbd } from "./bits";
  * .kit-slide-*) and the smaller APIs are canvas's own.
  */
 
-const surface = "rounded-xl bg-white text-grey-900 shadow-float ring-1 ring-beige-500/25";
+/** Popovers and menus: a hairline-bordered pane (the shadow token carries the hairline). */
+const surface = "rounded-lg bg-popover text-grey-900 shadow-float";
 
 // ------------------------------------------------------------------ tooltip
 
@@ -56,7 +57,7 @@ export function Tip({
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className="ink-island kit-pop kit-instant-out z-[60] flex max-w-72 items-center gap-1.5 rounded-lg bg-grey-900 px-2.5 py-1.5 text-xs leading-snug font-bold text-white"
+          className="ink-island kit-pop kit-instant-out z-[60] flex max-w-72 items-center gap-1.5 rounded-md bg-grey-900 px-2.5 py-1.5 text-xs leading-snug font-medium text-white"
         >
           {content}
           {shortcut ? (
@@ -137,8 +138,8 @@ export function MenuItem({
     <MenuPrimitive.Item
       data-ui="menu-item"
       className={cn(
-        "relative flex h-9 cursor-default items-center gap-2.5 rounded-lg px-2.5 text-sm font-medium outline-none select-none",
-        "data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-beige-100",
+        "relative flex h-9 cursor-default items-center gap-2.5 rounded-md px-2.5 text-sm outline-none select-none",
+        "data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[highlighted]:bg-muted",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         tone === "danger" ? "text-red [&_svg]:text-red" : "[&_svg]:text-grey-500",
         className,
@@ -154,11 +155,11 @@ export function MenuShortcut({ className, ...props }: React.ComponentProps<"span
 }
 
 export function MenuLabel({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Label>) {
-  return <MenuPrimitive.Label className={cn("px-2.5 py-2 text-sm", className)} {...props} />;
+  return <MenuPrimitive.Label className={cn("eyebrow px-2.5 pt-2 pb-1.5", className)} {...props} />;
 }
 
 export function MenuSeparator({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Separator>) {
-  return <MenuPrimitive.Separator className={cn("-mx-1.5 my-1.5 h-px bg-beige-500/25", className)} {...props} />;
+  return <MenuPrimitive.Separator className={cn("-mx-1.5 my-1.5 h-px bg-border", className)} {...props} />;
 }
 
 // ------------------------------------------------------------------ dialog
@@ -220,14 +221,14 @@ export function DialogContent({
         // Without a description, say so (Radix otherwise expects one).
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
-          "kit-pop fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-2xl bg-white p-6 shadow-float outline-none sm:p-7",
+          "kit-pop fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 overflow-y-auto rounded-xl border bg-card p-6 shadow-float outline-none sm:p-7",
           DIALOG_WIDTHS[size],
           className,
         )}
         {...props}
       >
-        <div className={cn("grid gap-1.5 pr-10", titleHidden && "sr-only")}>
-          <DialogPrimitive.Title className="text-xl leading-tight font-bold">{title}</DialogPrimitive.Title>
+        <div className={cn("box-rule grid gap-1.5 pr-10 pb-3.5", titleHidden && "sr-only")}>
+          <DialogPrimitive.Title className="box-title">{title}</DialogPrimitive.Title>
           {description ? (
             <DialogPrimitive.Description className="text-sm leading-relaxed text-grey-500">
               {description}
@@ -281,10 +282,10 @@ export function ConfirmDialog({
         <AlertPrimitive.Overlay className="kit-fade fixed inset-0 z-50 bg-[rgb(12_12_14/0.5)] backdrop-blur-[2px]" />
         <AlertPrimitive.Content
           data-ui="confirm"
-          className="kit-pop fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-2xl bg-white p-6 shadow-float outline-none sm:max-w-[420px] sm:p-7"
+          className="kit-pop fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-xl border bg-card p-6 shadow-float outline-none sm:max-w-[420px] sm:p-7"
         >
-          <div className="grid gap-1.5">
-            <AlertPrimitive.Title className="text-xl leading-tight font-bold">{title}</AlertPrimitive.Title>
+          <div className="box-rule grid gap-1.5 pb-3.5">
+            <AlertPrimitive.Title className="box-title">{title}</AlertPrimitive.Title>
             {description ? (
               <AlertPrimitive.Description className="text-sm leading-relaxed text-grey-500">
                 {description}
@@ -345,14 +346,14 @@ export function SidePanel({
         <DialogPrimitive.Content
           data-ui="side-panel"
           className={cn(
-            "fixed inset-y-0 z-50 flex h-full w-full flex-col bg-white shadow-float outline-none sm:max-w-sm",
-            side === "right" ? "kit-slide-right right-0" : "kit-slide-left left-0",
+            "fixed inset-y-0 z-50 flex h-full w-full flex-col bg-card outline-none sm:max-w-sm",
+            side === "right" ? "kit-slide-right right-0 border-l" : "kit-slide-left left-0 border-r",
             className,
           )}
           {...props}
         >
           {title ? (
-            <div className="grid gap-1.5 p-5 pr-14 pb-3">
+            <div className="box-rule mx-5 grid gap-1.5 pt-5 pr-9 pb-3.5 mb-2">
               <SidePanelTitle>{title}</SidePanelTitle>
               {description ? <SidePanelDescription>{description}</SidePanelDescription> : null}
             </div>
@@ -366,7 +367,7 @@ export function SidePanel({
 }
 
 export function SidePanelTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-xl leading-tight font-bold", className)} {...props} />;
+  return <DialogPrimitive.Title className={cn("box-title", className)} {...props} />;
 }
 
 export function SidePanelDescription({

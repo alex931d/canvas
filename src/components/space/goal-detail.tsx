@@ -218,7 +218,7 @@ export function GoalDetail({
           <p className="text-[11px] text-white/50">A check-in uses one AI use.</p>
         </section>
 
-        <section className="grid gap-3 rounded-2xl bg-card p-5" aria-label="Progress">
+        <section className="grid gap-3 box p-5" aria-label="Progress">
           <div className="flex items-baseline justify-between">
             <span className="font-mono text-3xl font-semibold tabular-nums">{Math.round(share * 100)}%</span>
             {goal.targetDate ? <span className="font-mono text-xs text-grey-500">{dueLabel(goal.targetDate)}</span> : null}

@@ -16,6 +16,7 @@ import { ThemePicker } from "@/components/theme-picker";
 import { COVERS, coverUrl, ICONS, type Space } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 import { CoverBanner, PageTitle } from "./page-header";
+import { TodayLabel } from "./widgets";
 
 /*
  * The dashboard's top: the cover, emoji, title and line, with a way to
@@ -234,39 +235,34 @@ export function SpaceHeader({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <header>
-      <CoverBanner src={coverUrl(space.cover, false, version)}>
-        <div className="absolute top-3 right-3 flex items-center gap-2 sm:top-4 sm:right-4">
-          <ThemePicker className="bg-white/80 backdrop-blur" size="sm" />
-          <Button
-            size="sm"
-            variant="secondary"
-            className="bg-white/85 backdrop-blur opacity-100 transition-opacity sm:opacity-0 sm:group-hover/cover:opacity-100 sm:focus-visible:opacity-100"
-            onClick={() => setOpen(true)}
-            data-testid="edit-space"
-          >
+    <header className="mx-auto w-full max-w-[1180px] px-4 pt-5 md:px-10 md:pt-7">
+      <div className="flex items-center justify-between gap-3">
+        <TodayLabel />
+        <div className="flex items-center gap-2">
+          <ThemePicker size="sm" />
+          <Button size="sm" variant="secondary" onClick={() => setOpen(true)} data-testid="edit-space">
             <Pencil /> Change cover
           </Button>
         </div>
-      </CoverBanner>
-      <div className="mx-auto w-full max-w-[1200px] px-4 md:px-10">
-        <PageTitle
-          icon={space.icon}
-          title={
-            <button
-              type="button"
-              className="text-left outline-none hover:opacity-80 focus-visible:underline"
-              onClick={() => setOpen(true)}
-              title="Change name"
-            >
-              {space.title}
-            </button>
-          }
-          titleTestId="space-title"
-          quote={space.quote || null}
-          actions={actions}
-        />
       </div>
+      <CoverBanner src={coverUrl(space.cover, false, version)} className="mt-4 h-[130px] rounded-xl border sm:h-[170px] lg:h-[190px]" />
+      <PageTitle
+        icon={space.icon}
+        title={
+          <button
+            type="button"
+            className="text-left outline-none hover:opacity-80 focus-visible:underline"
+            onClick={() => setOpen(true)}
+            title="Change name"
+          >
+            {space.title}
+          </button>
+        }
+        titleTestId="space-title"
+        quote={space.quote || null}
+        actions={actions}
+        className="pl-1"
+      />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           title="Your study space"

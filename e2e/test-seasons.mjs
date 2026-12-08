@@ -309,11 +309,11 @@ try {
       art: aside?.querySelectorAll("[data-season-decor] svg").length ?? 0,
       snow: Number(aside?.querySelector("canvas[data-particles-kind=snow]")?.dataset.particles ?? 0),
       lights: aside?.querySelectorAll("[data-season-lights] [data-bulb]").length ?? 0,
-      edge: active ? getComputedStyle(active).borderImageSource : "",
+      edge: active ? getComputedStyle(active, "::before").backgroundImage : "",
     };
   });
   check(
-    "the menu gets candy canes, a string of lights and a candy-striped tab, and no snow",
+    "the menu gets candy canes, a string of lights and a candy-striped mark, and no snow",
     menu.season === "christmas" && menu.art >= 1 && menu.snow === 0 && menu.lights >= 6 && /repeating-linear-gradient/.test(menu.edge),
     JSON.stringify({ ...menu, edge: menu.edge.slice(0, 40) }),
   );

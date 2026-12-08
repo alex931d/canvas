@@ -74,7 +74,7 @@ export function BrowserGallery({ member }: { member: boolean }) {
 
       {drawings.length === 0 ? (
         <section className="rounded-xl bg-card px-6 py-14 text-center">
-          <h2 className="text-xl font-bold">No drawings in this browser yet</h2>
+          <h2 className="headline text-[26px] leading-tight">No drawings in this browser yet</h2>
           <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
             Sketch, write equations, paste screenshots and plan with to-do boards. Everything saves in this browser as
             you go, no account needed.
@@ -86,7 +86,7 @@ export function BrowserGallery({ member }: { member: boolean }) {
       ) : (
         <section aria-label="Drawings in this browser" className="rounded-xl bg-card p-5 md:p-8" data-testid="browser-drawings">
           <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-xl font-bold">
+            <h2 className="headline flex items-center gap-2 text-[26px] leading-tight">
               <HardDrive className="size-5 text-grey-500" aria-hidden /> In this browser
             </h2>
             <p className="text-sm text-muted-foreground">Kept on this device only</p>

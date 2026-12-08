@@ -131,7 +131,7 @@ export function StoragePopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] p-6" data-testid="storage-panel">
-        <h2 className="text-xl font-bold">Where this drawing is saved</h2>
+        <h2 className="headline text-[26px] leading-tight">Where this drawing is saved</h2>
 
         <h3 className="mt-5 text-base font-bold">This browser</h3>
         <p className="mt-1 text-sm text-muted-foreground">{localSentence}</p>
@@ -231,7 +231,7 @@ export function BrowserSavePopover({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] p-6" data-testid="storage-panel">
-        <h2 className="text-xl font-bold">Saved in this browser</h2>
+        <h2 className="headline text-[26px] leading-tight">Saved in this browser</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           This drawing is kept on this device, in this browser only, and saves as you go. It isn&rsquo;t on our server,
           so it won&rsquo;t show up on your other devices, and clearing this site&rsquo;s data deletes it.

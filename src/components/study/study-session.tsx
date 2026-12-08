@@ -89,7 +89,7 @@ export function StudySession({ cards }: { cards: SessionCard[] }) {
   if (!card) {
     return (
       <section className="rounded-xl bg-card px-6 py-12 text-center" aria-live="polite">
-        <h2 className="text-2xl font-bold">Done for now</h2>
+        <h2 className="headline text-[30px] leading-tight">Done for now</h2>
         <p className="mx-auto mt-2 max-w-md text-muted-foreground">
           You went through {done.reviewed} {done.reviewed === 1 ? "card" : "cards"} and knew {done.remembered} of them.
           The ones you knew come back in a few days; the rest come back sooner.

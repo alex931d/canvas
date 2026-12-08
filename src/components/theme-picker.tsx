@@ -15,7 +15,7 @@ const ICONS: Record<ThemeChoice, typeof Sun> = { light: Sun, dark: Moon, system:
 export function ThemePicker({ className, size = "md" }: { className?: string; size?: "sm" | "md" }) {
   const choice = useThemeChoice();
   return (
-    <div role="radiogroup" aria-label="Theme" className={cn("inline-flex items-center gap-0.5 rounded-full bg-grey-100 p-0.5", className)} data-testid="theme-picker">
+    <div role="radiogroup" aria-label="Theme" className={cn("inline-flex items-center gap-0.5 rounded-full border bg-card p-0.5", className)} data-testid="theme-picker">
       {THEME_CHOICES.map(({ value, label }) => {
         const Icon = ICONS[value];
         const on = choice === value;
@@ -32,7 +32,7 @@ export function ThemePicker({ className, size = "md" }: { className?: string; si
             className={cn(
               "grid place-items-center rounded-full text-grey-500 transition-colors outline-none hover:text-grey-900 focus-visible:ring-2 focus-visible:ring-ring",
               size === "sm" ? "size-7" : "size-8",
-              on && "bg-white text-grey-900 shadow-sm",
+              on && "bg-muted text-grey-900",
             )}
           >
             <Icon className={size === "sm" ? "size-3.5" : "size-4"} />

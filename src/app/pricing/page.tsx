@@ -4,9 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SignOutButton, StartMembershipButton } from "@/components/billing/membership-buttons";
 import {
-  DOT_GRID,
   INNER,
-  OUTER,
   SiteFooter,
   SiteHeader,
   linkFocus,
@@ -14,27 +12,26 @@ import {
 import { HeaderAccount } from "@/components/landing/header-account";
 import { MembershipFeatures } from "@/components/landing/membership-features";
 import { LocalDate } from "@/components/local-time";
-import { SeasonalBoardDecor, SeasonalEffects } from "@/components/seasonal/site-decor";
+import { SeasonalEffects } from "@/components/seasonal/site-decor";
 import { Button, Skeleton } from "@/components/kit";
 import { getCurrentSession, type SessionUser } from "@/lib/auth/session";
 import { getMembership, type Membership } from "@/lib/billing/membership";
-import { CENTS_A_DAY, FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
+import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_ANNUAL, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
-import { CoverBanner } from "@/components/space/page-header";
-import { coverUrl } from "@/lib/space/shared";
+import { ChosenSummary, PlanCard, PlanChoice } from "@/components/billing/plan-picker";
 import { cn } from "@/lib/utils";
 
 /**
- * The two plans, for everyone: free (no account, drawings in the browser)
- * and the membership. Visitors arrive from the landing page, and anyone
- * reaching for a member feature is sent here. The plans are static; what
- * the membership card offers depends on who's looking, so that part renders
- * per request.
+ * The plans, for everyone: free (no account, drawings in the browser) and
+ * the membership, paid monthly or once a year. Visitors arrive from the
+ * landing page, and anyone reaching for a member feature is sent here. The
+ * plans are static; the checkout part under them depends on who's looking,
+ * so it renders per request.
  */
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards, drawing together, and Claude drawing on your canvas.`,
+  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per} or ${MEMBERSHIP_ANNUAL.price} ${MEMBERSHIP_ANNUAL.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards, drawing together, and Claude drawing on your canvas.`,
 };
 
 type Viewer =
@@ -51,11 +48,11 @@ async function getViewer(): Promise<Viewer> {
   return { kind: membership.subscription ? "ended" : "new", user, membership };
 }
 
-const quietLink = cn(linkFocus, "font-bold text-white underline underline-offset-4 hover:text-grey-300");
+const quietLink = cn(linkFocus, "text-grey-900 underline underline-offset-4 hover:text-grey-500");
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <p role="status" className="rounded-lg border-l-4 border-cyan bg-white/10 px-4 py-3 text-sm leading-relaxed">
+    <p role="status" className="rounded-xl border bg-card px-4 py-3 text-sm leading-relaxed">
       {children}
     </p>
   );
@@ -63,9 +60,9 @@ function Notice({ children }: { children: React.ReactNode }) {
 
 function SignedInAs({ user }: { user: SessionUser }) {
   return (
-    <p className="text-center text-sm text-grey-300">
-      Signed in as <span className="font-bold text-white">{user.email}</span>.{" "}
-      <SignOutButton user={user} className="text-white" />
+    <p className="text-center text-sm text-grey-500">
+      Signed in as <span className="text-grey-900">{user.email}</span>.{" "}
+      <SignOutButton user={user} />
     </p>
   );
 }
@@ -80,10 +77,10 @@ async function PlanActions({ searchParams }: { searchParams: PageProps<"/pricing
     case "signed-out":
       return (
         <div className="grid gap-4">
-          <Button asChild variant="light" size="xl" full>
+          <Button asChild size="xl" full>
             <Link href="/signup">Create account</Link>
           </Button>
-          <p className="text-center text-sm text-grey-300">
+          <p className="text-center text-sm text-grey-500">
             Already have one?{" "}
             <Link href="/login?next=%2Fpricing" className={quietLink}>
               Log in
@@ -98,7 +95,7 @@ async function PlanActions({ searchParams }: { searchParams: PageProps<"/pricing
           <Notice>
             Confirm your email first: we sent a code to <strong>{viewer.user.email}</strong>.
           </Notice>
-          <Button asChild variant="light" size="xl" full>
+          <Button asChild size="xl" full>
             <Link href="/verify-email?next=%2Fpricing">Enter the code</Link>
           </Button>
           <SignedInAs user={viewer.user} />
@@ -122,10 +119,10 @@ async function PlanActions({ searchParams }: { searchParams: PageProps<"/pricing
               Renew within 30 days of it ending to keep what&apos;s in your account.
             </Notice>
           ) : null}
-          <StartMembershipButton label={ended ? "Renew membership" : "Start membership"} variant="light" />
-          <p className="text-center text-xs leading-relaxed text-grey-300">
-            You&apos;ll pay on Stripe&apos;s secure checkout page. Billed monthly in US dollars until you cancel. By
-            starting a membership you agree to the{" "}
+          <StartMembershipButton label={ended ? "Renew membership" : "Continue to checkout"} />
+          <p className="text-center text-xs leading-relaxed text-grey-500">
+            You&apos;ll pay on Stripe&apos;s secure checkout page, in US dollars. Monthly and annual memberships renew
+            until you cancel. By starting a membership you agree to the{" "}
             <Link href="/terms#membership" className={quietLink}>
               terms of service
             </Link>
@@ -142,7 +139,7 @@ async function PlanActions({ searchParams }: { searchParams: PageProps<"/pricing
             {viewer.membership.complimentary ? "Your membership is on the house." : "You're a member."} Everything above
             is yours.
           </Notice>
-          <Button asChild variant="light" size="xl" full>
+          <Button asChild size="xl" full>
             <Link href="/">Open your drawings</Link>
           </Button>
           <Link href="/membership" className={cn(quietLink, "justify-self-center text-sm")}>
@@ -156,8 +153,8 @@ async function PlanActions({ searchParams }: { searchParams: PageProps<"/pricing
 function ActionsSkeleton() {
   return (
     <div className="grid gap-4" aria-label="Loading">
-      <Skeleton className="h-[53px] w-full bg-white/15" />
-      <Skeleton className="mx-auto h-5 w-2/3 bg-white/10" />
+      <Skeleton className="h-[52px] w-full rounded-full" />
+      <Skeleton className="mx-auto h-5 w-2/3" />
     </div>
   );
 }
@@ -168,7 +165,7 @@ const STEPS = [
   { title: "Confirm your email", text: "Enter the 8-digit code we send you." },
   {
     title: "Start your membership",
-    text: `Pay ${MEMBERSHIP.price} on Stripe's checkout page. Drawings already in this browser move into your account.`,
+    text: `Pay ${MEMBERSHIP.price} a month or ${MEMBERSHIP_ANNUAL.price} a year on Stripe's checkout page. Drawings already in this browser move into your account.`,
   },
 ] as const;
 
@@ -189,21 +186,21 @@ function StepList({ done }: { done: number }) {
             key={step.title}
             aria-current={state === "next" ? "step" : undefined}
             className={cn(
-              "flex gap-4 rounded-xl bg-white p-5 sm:p-6",
-              state === "next" && "ring-2 ring-grey-900",
-              state === "later" && "bg-white/60",
+              "box flex gap-4 p-5 sm:p-6",
+              state === "next" && "border-grey-900",
+              state === "later" && "opacity-70",
             )}
           >
             <span
               className={cn(
-                "grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold",
-                state === "done" ? "bg-green text-white" : state === "next" ? "bg-grey-900 text-white" : "bg-beige-100",
+                "grid size-9 shrink-0 place-items-center rounded-full border font-mono text-sm",
+                state === "done" ? "border-green bg-green text-white" : state === "next" ? "border-grey-900 bg-grey-900 text-white" : "",
               )}
             >
               {state === "done" ? <Check className="size-4" aria-label="Done" /> : i + 1}
             </span>
             <span>
-              <span className="block font-bold">{step.title}</span>
+              <span className="headline block text-[22px] leading-tight">{step.title}</span>
               <span className="mt-1 block text-sm leading-relaxed text-grey-500">{step.text}</span>
             </span>
           </li>
@@ -232,11 +229,11 @@ const QUESTIONS = [
   },
   {
     q: "How do I pay?",
-    a: `By card on Stripe's checkout page. It's ${MEMBERSHIP.price} each month, in US dollars, and you can enter a promotion code there if you have one.`,
+    a: `By card on Stripe's checkout page, in US dollars: ${MEMBERSHIP.price} each month, or ${MEMBERSHIP_ANNUAL.price} once a year (${MEMBERSHIP_ANNUAL.monthly} a month, ${MEMBERSHIP_ANNUAL.saving} less). You can enter a promotion code there if you have one.`,
   },
   {
     q: "Can I cancel?",
-    a: "Yes, any time, from Manage billing on your membership page. You keep the membership until the end of the month you've paid for. After that, what's in your account is kept for 30 days and then deleted unless you renew; we email you when it ends and a week before. Move your drawings into your browser from the home page to keep them on the free plan.",
+    a: "Yes, any time, from Manage billing on your membership page. You keep the membership until the end of the month or year you've paid for. After that, what's in your account is kept for 30 days and then deleted unless you renew; we email you when it ends and a week before. Move your drawings into your browser from the home page to keep them on the free plan.",
   },
   {
     q: "What if a payment doesn't go through?",
@@ -265,119 +262,90 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
       />
 
       <main className="flex-1">
-        <section aria-labelledby="pricing-title" className={OUTER}>
-          <div className="relative mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white" style={DOT_GRID}>
-            <CoverBanner src={coverUrl("ocean")} className="h-[120px] sm:h-[170px]" />
-            <div className="px-5 pb-10 sm:px-12 sm:pb-14 xl:px-16 xl:pb-20">
-            <SeasonalBoardDecor />
-            <div aria-hidden className="relative z-10 -mt-10 mb-6 grid size-20 place-items-center rounded-2xl bg-white text-[44px] leading-none shadow-float">
-              🎟️
-            </div>
-            <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end xl:gap-16">
-              <div>
-                <h1
-                  id="pricing-title"
-                  className="font-mono text-[34px] leading-[1.08] font-semibold tracking-tight text-balance sm:text-[50px]"
-                >
-                  Draw for free. Join for the rest.
-                </h1>
-                <p className="mt-6 max-w-[36rem] border-l-[3px] border-grey-900 pl-4 text-lg leading-relaxed text-grey-500">
-                  Every drawing tool is free and needs no account: your drawings save in your browser. The membership
-                  keeps them in your account and adds math checks, chemistry, flashcards and drawing together.
-                </p>
-              </div>
+        <section aria-labelledby="pricing-title" className="pt-14 sm:pt-20">
+          <div className={cn(INNER, "relative")}>
+            <h1 id="pricing-title" className="headline text-[48px] leading-[1.02] text-balance sm:text-[68px]">
+              Studiables membership
+            </h1>
+            <p className="mt-4 max-w-4xl font-serif text-xl leading-snug text-grey-500 italic sm:text-2xl">
+              Every drawing tool is free and needs no account. The membership keeps your drawings in your account and adds
+              math checks, AI summaries, tests and mind maps, goals, chemistry, flashcards and drawing together. One plan;
+              choose how you&apos;d like to pay.
+            </p>
 
-              {/* The price, worked out by hand the way it would be on the canvas */}
-              <figure className="relative mx-6 mb-4 w-fit font-hand text-[34px] leading-[1.3] sm:text-[40px] lg:mr-8">
-                <svg
-                  aria-hidden
-                  viewBox="0 0 360 170"
-                  preserveAspectRatio="none"
-                  className="absolute -inset-x-6 -inset-y-4 h-[calc(100%+32px)] w-[calc(100%+48px)]"
-                  fill="none"
-                >
-                  <path
-                    d="M22 34 C 70 4, 290 0, 338 28 C 362 64, 356 128, 318 152 C 240 176, 82 172, 30 150 C 2 120, 0 64, 22 34 Z"
-                    stroke="#277c78"
-                    strokeWidth="2.5"
-                    strokeDasharray="9 8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <p className="relative text-grey-900">{MEMBERSHIP.price} ÷ 30 days</p>
-                <p className="relative text-grey-900">
-                  ≈ {CENTS_A_DAY}¢ a day <span className="text-green">✓</span>
-                </p>
-                <figcaption className="sr-only">
-                  {MEMBERSHIP.price} {MEMBERSHIP.per} works out at about {CENTS_A_DAY} cents a day.
-                </figcaption>
-              </figure>
-            </div>
-
-            <div className="mt-12 grid gap-4 lg:grid-cols-2 lg:gap-6">
-              {/* Free: the canvas itself, in this browser */}
-              <div
-                className="flex flex-col rounded-xl bg-white p-6 ring-1 ring-grey-900/10 sm:p-8"
-                data-testid="plan-free"
-              >
-                <h2 className="text-lg font-bold">Free</h2>
-                <p className="mt-3 flex items-baseline gap-2">
-                  <span className="text-[64px] leading-none font-extrabold tracking-[-0.03em]">$0</span>
-                  <span className="text-lg text-grey-500">no account needed</span>
-                </p>
-                <ul className="mt-6 space-y-3">
-                  {FREE_INCLUDES.map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <Check className="mt-0.5 size-5 shrink-0 text-green" aria-hidden />
-                      {item}
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-auto border-t border-grey-900/10 pt-6 max-lg:mt-8">
-                  <Button asChild variant="secondary" size="xl" full>
+            <PlanChoice>
+              <div className="mt-10 grid gap-4 md:grid-cols-3">
+                {/* Free: the canvas itself, in this browser */}
+                <div className="box grid content-start gap-1 p-6 sm:p-7" data-testid="plan-free">
+                  <h2 className="headline text-[28px] leading-tight">Free</h2>
+                  <p className="font-serif text-lg text-grey-500 italic">no account needed</p>
+                  <p className="mt-5 flex items-baseline gap-2">
+                    <span className="headline text-[48px] leading-none">$0</span>
+                    <span className="text-[15px] text-grey-500">for good</span>
+                  </p>
+                  <p className="text-[15px] text-grey-500">drawings stay in this browser</p>
+                  <Button asChild variant="secondary" size="lg" full className="mt-6">
                     <Link href="/local/new">Start drawing</Link>
                   </Button>
-                  <p className="mt-4 text-center text-sm leading-relaxed text-grey-500">
-                    Drawings stay on this device, in this browser.{" "}
-                    <Link href="/local" className={cn(linkFocus, "font-bold text-grey-900 underline underline-offset-4")}>
-                      Your drawings here
-                    </Link>
-                  </p>
                 </div>
+                <PlanCard plan="monthly" />
+                <PlanCard plan="annual" />
               </div>
 
-              {/* The membership: what it adds, and the next step for whoever is looking */}
-              <div className="rounded-xl bg-grey-900 p-6 text-white sm:p-8" data-testid="plan-member">
-                <h2 className="text-lg font-bold">Studiables membership</h2>
-                <p className="mt-3 flex items-baseline gap-2">
-                  <span className="text-[64px] leading-none font-extrabold tracking-[-0.03em]">{MEMBERSHIP.price}</span>
-                  <span className="text-lg text-grey-300">{MEMBERSHIP.per}</span>
-                </p>
-                <p className="mt-6 text-sm font-bold text-grey-300">Everything free, and</p>
-                <ul className="mt-3 space-y-3">
-                  {MEMBERSHIP_INCLUDES.map((item) => (
-                    <li key={item} className="flex items-start gap-3">
-                      <Check className="mt-0.5 size-5 shrink-0 text-cyan" aria-hidden />
+              <div className="mx-auto mt-8 grid w-full max-w-[440px] gap-4" data-testid="plan-member">
+                <ChosenSummary />
+                <Suspense fallback={<ActionsSkeleton />}>
+                  <PlanActions searchParams={searchParams} />
+                </Suspense>
+              </div>
+            </PlanChoice>
+
+            <p className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-1 text-[15px] text-grey-500">
+              <span>Cancel any time</span>
+              <span>Promotion codes welcome</span>
+              <span>Billed in US dollars</span>
+            </p>
+
+            <div className="mt-16 grid gap-4 lg:grid-cols-2">
+              <div className="box p-6 sm:p-8">
+                <p className="eyebrow">Free</p>
+                <h2 className="headline mt-2 text-[30px] leading-tight">The whole canvas</h2>
+                <ul className="mt-5 grid gap-3">
+                  {FREE_INCLUDES.map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-[15px]">
+                      <Check className="mt-0.5 size-4 shrink-0 text-green" aria-hidden />
                       {item}
                     </li>
                   ))}
                 </ul>
-                <div className="mt-8 border-t border-white/10 pt-6">
-                  <Suspense fallback={<ActionsSkeleton />}>
-                    <PlanActions searchParams={searchParams} />
-                  </Suspense>
-                </div>
+                <p className="mt-6 text-sm text-grey-500">
+                  Drawings stay on this device, in this browser.{" "}
+                  <Link href="/local" className={quietLink}>
+                    Your drawings here
+                  </Link>
+                </p>
               </div>
-            </div>
+              <div className="box p-6 sm:p-8" data-testid="membership-includes">
+                <p className="eyebrow">Membership · everything free, and</p>
+                <h2 className="headline mt-2 text-[30px] leading-tight">Your account, the AI and the tools</h2>
+                <ul className="mt-5 grid gap-3">
+                  {MEMBERSHIP_INCLUDES.map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-[15px]">
+                      <Check className="mt-0.5 size-4 shrink-0 text-green" aria-hidden />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </section>
 
         <MembershipFeatures />
 
-        <section aria-labelledby="steps-title" className={cn(OUTER, "py-20 sm:py-24")}>
+        <section aria-labelledby="steps-title" className="py-20 sm:py-24">
           <div className={INNER}>
-            <h2 id="steps-title" className="mb-8 text-[30px] leading-tight font-bold tracking-[-0.02em] sm:text-[34px]">
+            <h2 id="steps-title" className="headline mb-8 text-[36px] leading-tight sm:text-[44px]">
               Getting the membership
             </h2>
             <Suspense fallback={<StepList done={0} />}>
@@ -386,16 +354,16 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
           </div>
         </section>
 
-        <section aria-labelledby="questions-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
+        <section aria-labelledby="questions-title" className="pb-20 sm:pb-28">
           <div className={cn(INNER, "grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]")}>
-            <h2 id="questions-title" className="text-[30px] leading-tight font-bold tracking-[-0.02em] sm:text-[34px]">
+            <h2 id="questions-title" className="headline text-[36px] leading-tight sm:text-[44px]">
               Questions
             </h2>
             <dl className="grid gap-8 sm:grid-cols-2">
               {QUESTIONS.map(({ q, a }, i) => (
                 <Reveal key={q} delay={(i % 2) * 0.06}>
-                  <dt className="font-bold">{q}</dt>
-                  <dd className="mt-2 leading-relaxed text-grey-500">{a}</dd>
+                  <dt className="headline text-[22px] leading-tight">{q}</dt>
+                  <dd className="mt-2 text-[15px] leading-relaxed text-grey-500">{a}</dd>
                 </Reveal>
               ))}
             </dl>

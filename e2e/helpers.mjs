@@ -90,7 +90,7 @@ export async function signUp(
     await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
   } else {
     await page.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
-    await page.waitForSelector("xpath/.//button[normalize-space()='Start membership']", { timeout: 10_000 });
+    await page.waitForSelector("xpath/.//button[normalize-space()='Continue to checkout']", { timeout: 10_000 });
   }
   return { name, email, password, id };
 }

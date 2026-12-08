@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Camera,
   Check,
-  Flag,
   GalleryVerticalEnd,
   PenLine,
   Plus,
@@ -88,99 +87,90 @@ const firstSentence = (md: string) =>
     .split(/(?<=[.!?])\s/)[0]
     ?.slice(0, 160) ?? "";
 
-export function GoalCard({
-  goal,
-  course,
-}: {
-  goal: GoalView;
-  course?: CourseSummary;
-}) {
+/** How far a goal is: a thin bar and "3/6" in monospace. */
+function GoalMeter({ goal, className }: { goal: GoalView; className?: string }) {
   const { mastered, total, share } = goalProgress(goal);
+  return (
+    <span className={cn("flex items-center gap-3", className)}>
+      <span
+        className="h-1 flex-1 overflow-hidden rounded-full bg-grey-100"
+        role="meter"
+        aria-label={`${goal.title}: ${mastered} of ${total} steps mastered`}
+        aria-valuenow={Math.round(share * 100)}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <span className="goal-fill block h-full rounded-full bg-green" style={{ width: `${share * 100}%` }} />
+      </span>
+      <span className="w-12 shrink-0 text-right font-mono text-xs text-grey-500 tabular-nums">
+        {mastered}/{total}
+      </span>
+    </span>
+  );
+}
+
+/** A goal on the goals page: a card with its serif title, progress, the next step and the tutor's latest word. */
+export function GoalCard({ goal, course }: { goal: GoalView; course?: CourseSummary }) {
   const next = goal.steps.find((s) => s.status !== "mastered");
   return (
     <li data-testid="goal-card">
       <Link
         href={`/goals/${goal.id}`}
-        className="group grid gap-3 rounded-xl bg-beige-100/70 p-4 outline-none ring-1 ring-black/5 transition-shadow hover:shadow-float focus-visible:ring-2 focus-visible:ring-ring dark:bg-white"
+        className="group box grid h-full content-start gap-3 p-5 outline-none transition-colors hover:border-grey-300 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <div className="flex items-start justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-2 font-bold">
-            <Flag
-              className={cn(
-                "size-4 shrink-0",
-                goal.status === "done" ? "text-green" : "text-grey-500",
-              )}
-              aria-hidden
-            />
-            <span className="truncate">{goal.title}</span>
-          </p>
-          {goal.targetDate ? (
-            <span className="shrink-0 font-mono text-[11px] text-grey-500">
-              {dueLabel(goal.targetDate)}
-            </span>
-          ) : null}
+          <p className="eyebrow">{course ? `${course.icon} ${course.name}` : goal.status === "done" ? "Done" : "Goal"}</p>
+          {goal.targetDate ? <span className="eyebrow shrink-0">{dueLabel(goal.targetDate)}</span> : null}
         </div>
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-xs tabular-nums" aria-hidden>
-            {Math.round(share * 100)}%
-          </span>
-          <span
-            className="h-2 flex-1 overflow-hidden rounded-full bg-grey-100"
-            role="meter"
-            aria-label={`${goal.title}: ${mastered} of ${total} steps mastered`}
-            aria-valuenow={Math.round(share * 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <span
-              className="goal-fill block h-full rounded-full bg-green"
-              style={{ width: `${share * 100}%` }}
-            />
-          </span>
-          <span className="font-mono text-xs text-grey-500 tabular-nums">
-            {mastered}/{total}
-          </span>
-        </div>
+        <p className="headline text-[24px] leading-tight">{goal.title}</p>
+        <GoalMeter goal={goal} />
         <ol className="flex gap-1" aria-hidden>
           {goal.steps.map((s) => (
-            <li
-              key={s.id}
-              className={cn(
-                "h-1.5 flex-1 rounded-full",
-                STEP_STYLE[s.status].dot,
-              )}
-            />
+            <li key={s.id} className={cn("h-1 flex-1 rounded-full", STEP_STYLE[s.status].dot)} />
           ))}
         </ol>
         <p className="flex items-center gap-1.5 text-sm text-grey-500">
           {goal.status === "done" || !next ? (
             <>
-              <Check className="size-4 text-green" aria-hidden /> Every step
-              mastered
+              <Check className="size-4 text-green" aria-hidden /> Every step mastered
             </>
           ) : (
             <>
               <span className="shrink-0">Next:</span>
-              <span className="truncate font-bold text-grey-900">
-                {next.title}
-              </span>
-              <ArrowRight
-                className="ml-auto size-4 shrink-0 transition-transform group-hover:translate-x-0.5"
-                aria-hidden
-              />
+              <span className="truncate text-grey-900">{next.title}</span>
+              <ArrowRight className="ml-auto size-4 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
             </>
           )}
         </p>
         {goal.tutorNote ? (
-          <p className="line-clamp-2 border-l-2 border-green pl-3 text-xs leading-relaxed text-grey-500">
-            {firstSentence(goal.tutorNote)}
-          </p>
+          <p className="line-clamp-2 font-serif text-[15px] leading-snug text-grey-500 italic">{firstSentence(goal.tutorNote)}</p>
         ) : null}
-        {course ? (
-          <span className="justify-self-start rounded-full bg-white px-2 py-0.5 text-[11px] font-bold dark:bg-beige-100">
-            {course.icon} {course.name}
-          </span>
-        ) : null}
+      </Link>
+    </li>
+  );
+}
+
+/** A goal on the dashboard: one row of a list, like a table of contents. */
+export function GoalRow({ goal, course }: { goal: GoalView; course?: CourseSummary }) {
+  const next = goal.steps.find((s) => s.status !== "mastered");
+  return (
+    <li data-testid="goal-card">
+      <Link
+        href={`/goals/${goal.id}`}
+        className="group grid items-center gap-x-6 gap-y-1.5 px-2 py-4 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_220px]"
+      >
+        <span className="min-w-0">
+          <span className="headline block truncate text-[23px] leading-tight">{goal.title}</span>
+          {course || goal.targetDate ? (
+            <span className="eyebrow mt-1 block">
+              {[course ? `${course.icon} ${course.name}` : null, goal.targetDate ? dueLabel(goal.targetDate) : null].filter(Boolean).join(" · ")}
+            </span>
+          ) : null}
+        </span>
+        <span className="min-w-0 truncate text-[15px] text-grey-500">
+          {goal.status === "done" || !next ? "Every step mastered" : `Next: ${next.title}`}
+        </span>
+        <GoalMeter goal={goal} />
       </Link>
     </li>
   );

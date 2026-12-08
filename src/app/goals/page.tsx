@@ -30,9 +30,9 @@ async function Goals() {
       .limit(50),
   ]);
   const groups = [
-    { id: "active", title: "working on", goals: goals.filter((g) => g.status === "active") },
-    { id: "done", title: "done", goals: goals.filter((g) => g.status === "done") },
-    { id: "archived", title: "archived", goals: goals.filter((g) => g.status === "archived") },
+    { id: "active", title: "Working On", goals: goals.filter((g) => g.status === "active") },
+    { id: "done", title: "Done", goals: goals.filter((g) => g.status === "done") },
+    { id: "archived", title: "Archived", goals: goals.filter((g) => g.status === "archived") },
   ];
   return (
     <>
@@ -51,9 +51,9 @@ async function Goals() {
       </div>
       <div className="mx-auto mt-10 grid w-full max-w-[1100px] gap-10 px-4 pb-28 md:px-10 md:pb-12">
         {goals.length === 0 ? (
-          <div className="rounded-xl bg-pastel-lavender px-6 py-8" data-testid="goals-empty">
-            <p className="text-lg font-bold">No goals yet</p>
-            <p className="mt-1 max-w-xl text-sm text-grey-900/75">
+          <div className="box px-6 py-8" data-testid="goals-empty">
+            <p className="headline text-[26px]">No goals yet</p>
+            <p className="mt-1 max-w-xl text-[15px] text-grey-500">
               Tell the AI tutor what you want to learn: it makes a short path of steps. Take a test on each step, and a score of 80% or more marks it mastered.
             </p>
             <NewGoalButton courses={courses} decks={decks} className="mt-4" label="Set your first goal" />
@@ -79,7 +79,9 @@ async function Goals() {
 export default function GoalsPage() {
   return (
     <SpaceShell active="goals">
-      <CoverBanner src={coverUrl("lavender")} />
+<div className="mx-auto w-full max-w-[1100px] px-4 pt-6 md:px-10 md:pt-8">
+        <CoverBanner src={coverUrl("lavender")} className="h-[130px] rounded-xl border sm:h-[170px]" />
+      </div>
       <Suspense
         fallback={
           <div className="mx-auto w-full max-w-[1100px] px-4 md:px-10">

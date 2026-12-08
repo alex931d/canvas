@@ -45,12 +45,12 @@ export function ReferenceShell({
         }
       />
       <main className={cn(OUTER, "flex-1")}>
-        <div className="mx-auto max-w-[1392px] overflow-hidden rounded-xl bg-white pb-10 sm:pb-14 xl:pb-16">
+        <div className="mx-auto max-w-[1392px] overflow-hidden box pb-10 sm:pb-14 xl:pb-16">
           <CoverBanner src={coverUrl(cover)} className="h-[120px] sm:h-[160px] lg:h-[180px]" />
           <div className={cn(INNER, "max-w-[960px]")}>
             <div
               aria-hidden
-              className="relative z-10 -mt-10 mb-6 grid size-20 place-items-center rounded-2xl bg-white text-[44px] leading-none shadow-float"
+              className="relative z-10 -mt-10 mb-6 grid size-20 place-items-center rounded-xl border bg-card text-[44px] leading-none"
             >
               {icon}
             </div>
@@ -77,7 +77,7 @@ export function ReferenceShell({
                 </ol>
               </nav>
             ) : null}
-            <h1 className="font-mono text-[32px] leading-[1.1] font-semibold tracking-tight text-balance sm:text-[44px]">
+            <h1 className="headline text-[40px] leading-[1.05] text-balance sm:text-[56px]">
               {title}
             </h1>
             <div className="mt-5 max-w-[62ch] border-l-[3px] border-grey-900 pl-4 text-lg leading-relaxed text-pretty text-grey-900/80">
@@ -109,7 +109,7 @@ export function RefSection({
     <section aria-labelledby={`${id}-title`} className="mt-14 first:mt-0">
       <h2
         id={`${id}-title`}
-        className="font-mono text-xl leading-snug font-semibold tracking-tight sm:text-2xl"
+        className="headline text-[24px] leading-snug sm:text-[28px]"
       >
         {title}
       </h2>
