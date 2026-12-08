@@ -232,12 +232,22 @@ const item = z.discriminatedUnion("type", [
       code: z
         .string()
         .describe(
-          'Orbit code (like Lua): map "Topic" do node "Idea" { color = "blue", note = "detail" } do node "Sub-idea" end link("Idea", "Other", "words") end. Colours: red, orange, gold, green, teal, blue, purple, pink, grey. Loops, functions and tables work as in Lua.',
+          'Orbit code (like Lua): map "Topic" do node "Idea" { color = "blue", note = "detail" } do node "Sub-idea" end link("Idea", "Other", "words") end. Colours: red, orange, gold, green, teal, blue, purple, pink, grey. Loops, functions and tables work as in Lua. map "T" { layout = "tree" } grows down; { layout = "hasse" } draws a Hasse diagram (link(upper, lower) adds covers). $LaTeX$ in a label is typeset.',
         ),
       w: z.number().optional().describe("Default: the map's own size"),
       ...at,
     })
     .describe("A mind map, written in Orbit code; the student can open it beside its code to edit"),
+  z
+    .object({
+      type: z.literal("theorem"),
+      kind: z.enum(["definition", "theorem", "lemma", "proposition", "corollary", "example", "remark", "proof"]),
+      title: z.string().optional().describe('A name, like "Mean value theorem"'),
+      body: z.string().describe("The statement or proof: words with $inline$ and $$display$$ LaTeX"),
+      w: z.number().optional().describe("Default 560"),
+      ...at,
+    })
+    .describe("A definition, theorem or proof card, numbered automatically on the board (proofs end with ∎)"),
 ]);
 
 const drawingId = z.string().describe("The drawing's id, from list_drawings or create_drawing");

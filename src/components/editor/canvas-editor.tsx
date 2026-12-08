@@ -269,6 +269,7 @@ export function CanvasEditor({
   const [chemOpen, setChemOpenState] = useState(false);
   const [mathOpen, setMathOpenState] = useState(false);
   const [mathTab, setMathTab] = useState<MathTab>("triangle");
+  const [theoremEditId, setTheoremEditId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [slidesOpen, setSlidesOpenState] = useState(false);
   /** A frame to show in the slides panel (its title was double-clicked). */
@@ -969,7 +970,7 @@ export function CanvasEditor({
       label: "Math tools",
       hint: locked("math-tools") ? MEMBERS_HINT : "Triangles, trig, matrices, groups, permutations, proofs",
       words:
-        "geometry trigonometry triangle unit circle sin cos tan proof theorem matrix matrices determinant inverse eigenvalue eigenvector rref row reduce linear algebra system group cayley table subgroup coset lattice permutation cycle abstract algebra",
+        "geometry trigonometry triangle unit circle sin cos tan proof theorem definition lemma corollary matrix matrices determinant inverse eigenvalue eigenvector rref row reduce linear algebra system group cayley table subgroup coset lattice permutation cycle abstract algebra",
       Icon: Sigma,
       run: () => openMathTab(mathTab === "worksheet" ? "triangle" : mathTab),
     },
@@ -1423,6 +1424,10 @@ export function CanvasEditor({
             onTestFrame={(frameId) => openTest(frameId)}
             onMindmapFrame={(frameId) => void mindmapFromFrame(frameId)}
             onOpenMindmap={setMindmapId}
+            onOpenTheorem={(id) => {
+              setTheoremEditId(id);
+              openMathTab("theorem");
+            }}
             onNewMindmap={() => runAction("mindmap")}
             studyLocked={studyLocked}
             onSaveFlashcard={(card) => void saveCardToDeck(card)}
@@ -1455,6 +1460,9 @@ export function CanvasEditor({
         elements={elements}
         getSelection={() => selectionRef.current}
         title={title}
+        editTheoremId={theoremEditId}
+        onEditTheorem={setTheoremEditId}
+        onUpdate={(el) => doc.dispatch({ type: "update", elements: [el] })}
       />
 
       <ChemPanel

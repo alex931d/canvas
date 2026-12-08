@@ -4,7 +4,7 @@
 //   npm run test:unit
 import { colorOf, run, starterCode, type MapNode, type MindMap } from "../src/lib/mindmap/orbit";
 import { addChild, addSibling, deleteNode, quote, renameNode, setOption } from "../src/lib/mindmap/edit";
-import { layoutMap, nodeAt } from "../src/lib/mindmap/layout";
+import { layoutMap, mathSegments, nodeAt } from "../src/lib/mindmap/layout";
 import { EXAMPLES, ORBIT_GUIDE } from "../src/lib/mindmap/reference";
 
 let failed = 0;
@@ -187,8 +187,8 @@ for (const ex of EXAMPLES) check(`example runs: ${ex.name}`, run(ex.code).ok, !r
     const overlaps = l.nodes.some((a, i) => l.nodes.some((b, j) => j > i && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h));
     check(`no nodes overlap: ${ex.name}`, !overlaps);
     check(`all inside the bounds: ${ex.name}`, l.nodes.every((n) => n.x >= l.bounds.x && n.y >= l.bounds.y && n.x + n.w <= l.bounds.x + l.bounds.w && n.y + n.h <= l.bounds.y + l.bounds.h));
-    check(`branches on both sides: ${ex.name}`, l.root.children.some((c) => c.side === 1) && (l.root.children.length < 2 || l.root.children.some((c) => c.side === -1)));
-    check(`children outward of parents: ${ex.name}`, l.nodes.every((n) => !n.parent || n.parent.depth === 0 || (n.side === 1 ? n.x > n.parent.x + n.parent.w : n.x + n.w < n.parent.x)));
+    if (l.mode === "mind") check(`branches on both sides: ${ex.name}`, l.root.children.some((c) => c.side === 1) && (l.root.children.length < 2 || l.root.children.some((c) => c.side === -1)));
+    if (l.mode === "mind") check(`children outward of parents: ${ex.name}`, l.nodes.every((n) => !n.parent || n.parent.depth === 0 || (n.side === 1 ? n.x > n.parent.x + n.parent.w : n.x + n.w < n.parent.x)));
     const mid = { x: l.root.x + l.root.w / 2, y: l.root.y + l.root.h / 2 };
     check(`clicking the centre finds it: ${ex.name}`, nodeAt(l, mid)?.key === l.root.key);
   }
@@ -197,6 +197,34 @@ for (const ex of EXAMPLES) check(`example runs: ${ex.name}`, run(ex.code).ok, !r
   const one = layoutMap(map(`map "T" do\n  node "A" do\n    node "A1" { color = "red" } do node "A1a" end\n  end\nend`), measure);
   const byLabel = (s: string) => one.nodes.find((n) => n.node.label === s)!;
   check("children keep their branch colour", byLabel("A").color === "#3f6fc4" && byLabel("A1").color === "#c94736" && byLabel("A1a").color === "#c94736");
+}
+
+
+// ---------------------------------------------------------------- layouts and math
+{
+  const measure = (t: string) => t.length * 8;
+  const hasse = map(EXAMPLES.find((e) => e.name.startsWith("Divisors"))!.code);
+  check("hasse: layout option", hasse.layout === "hasse");
+  const lay = layoutMap(hasse, measure);
+  const y = (label: string) => lay.nodes.find((n) => n.node.label === label)!.y;
+  check("hasse: rows by level", y("12") < y("6") && y("6") === y("4") && y("4") < y("2") && y("3") === y("2") && y("2") < y("1"), lay.nodes.map((n) => [n.node.label, n.y]));
+  check("hasse: no bowed links", lay.mode === "hasse" && lay.links.length === 2);
+  const tree = map('map "T" { layout = "tree" } do node "A" do node "A1" end node "B" end');
+  const tl = layoutMap(tree, measure);
+  const t = (label: string) => tl.nodes.find((n) => n.node.label === label)!;
+  check("tree: children below, side by side", t("A").y > t("T").y && t("A").y === t("B").y && t("A").x < t("B").x && t("A1").y > t("A").y);
+  check("layout only on the map", /Only the map has a layout/.test(err('map "M" do node "A" { layout = "tree" } end')?.message ?? ""));
+  check("layout values", /layout is "mind", "tree" or "hasse"/.test(err('map "M" { layout = "radial" } do end')?.message ?? ""));
+  check("default layout is mind", map('map "M" do end').layout === "mind");
+  check("math segments", same(mathSegments("Area $\\pi r^2$ ok"), [{ math: false, text: "Area " }, { math: true, text: "\\pi r^2" }, { math: false, text: " ok" }]));
+  check("no math, no segments", mathSegments("costs $5") === null);
+  const m = map('map "M" do node "$\\theta \\neq \\rho$" node "a\\tb" end');
+  check("LaTeX keeps its backslashes inside $", m.nodes[1].label === "$\\theta \\neq \\rho$", m.nodes[1].label);
+  check("escapes still work outside $", m.nodes[2].label === "a\tb");
+  const ml = layoutMap(m, measure, (tex) => (tex.startsWith("\\theta") ? { w: 3, h: 1 } : null));
+  check("math nodes get segments", !!ml.nodes[1].segs && ml.nodes[1].segs[0].math && ml.nodes[1].segs[0].w > 40 && !ml.pending);
+  check("pending math is flagged", layoutMap(map('map "M" do node "$x^2$" end'), measure).pending);
+  for (const e of EXAMPLES) check(`example runs: ${e.name}`, run(e.code).ok, !run(e.code).ok && (run(e.code) as { error: Error }).error.message);
 }
 
 console.log(`orbit: ${passed} passed, ${failed} failed`);

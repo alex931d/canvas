@@ -25,6 +25,10 @@ import {
   units,
   type Group,
 } from "../src/lib/math/groups";
+import { layoutTheorem, theoremHeading, theoremNumbers } from "../src/lib/canvas/theorem-render";
+import { latticeOrbit } from "../src/lib/math/algebra-figures";
+import { run as runOrbit } from "../src/lib/mindmap/orbit";
+import { layoutMap } from "../src/lib/mindmap/layout";
 import { graphElementSchema, type GraphElement, type GraphFunction } from "../src/lib/canvas/schema";
 
 let failed = 0;
@@ -269,7 +273,38 @@ const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math
   const cs = cosets(d4, h.els);
   check("cosets partition", cs.length === 4 && new Set(cs.flatMap((c) => c.els)).size === 8);
   check("subgroup names", subgroupText(d4, subs[0]) === "{e}" && subgroupText(d4, subs.at(-1)!) === "D4");
+  for (const grp of [d4, s3, s4, q8, z2z4]) {
+    const code = latticeOrbit(grp, subgroups(grp));
+    const r = runOrbit(code);
+    check(`lattice as Orbit runs: ${grp.name}`, r.ok && r.map.layout === "hasse" && r.map.nodes.length === subgroups(grp).length, r.ok ? r.map.nodes.length : r.error.message);
+    if (r.ok) {
+      const lay = layoutMap(r.map, (t) => t.length * 8);
+      const yOf = (i: number) => lay.nodes.find((n) => n.node.id === `h${i}`)!.y;
+      const subsG = subgroups(grp);
+      check(`lattice rows go down by size: ${grp.name}`, latticeEdges(subsG).every(([a, b]) => yOf(b) < yOf(a)));
+      check(`labels are math: ${grp.name}`, r.map.nodes.every((n) => /^\$.*\$$/.test(n.label)) && r.map.nodes.some((n) => n.label.includes("\\langle")), r.map.nodes.map((n) => n.label));
+    }
+  }
   check("product too big is an error", "error" in makeGroup("product", 5, 5));
+}
+
+
+// ---- theorem cards
+{
+  const card = (id: string, kind: "definition" | "theorem" | "proof", body = "x") =>
+    ({ id, type: "theorem", x: 0, y: 0, w: 400, h: 100, kind, title: "", body }) as const;
+  const els = [card("a", "theorem"), card("b", "definition"), card("c", "proof"), card("d", "theorem"), card("e", "definition")];
+  const nums = theoremNumbers(els as never);
+  check("each kind numbered on its own", nums.get("a") === 1 && nums.get("d") === 2 && nums.get("b") === 1 && nums.get("e") === 2);
+  check("proofs aren't numbered", !nums.has("c"));
+  check("headings", theoremHeading({ kind: "theorem", title: "MVT" }, 2) === "Theorem 2 (MVT)." && theoremHeading({ kind: "proof", title: "" }, null) === "Proof.");
+  const measure = (t: string) => t.length * 9;
+  const long = layoutTheorem({ kind: "theorem", title: "", body: "word ".repeat(80), w: 400 }, 1, measure, () => null);
+  check("long statements wrap", long.lines.length > 5 && long.lines.every((l) => l.pieces.reduce((t, p) => t + p.w, 0) <= 400));
+  const disp = layoutTheorem({ kind: "definition", title: "", body: "Let $$x^2$$ be it.", w: 400 }, 1, measure, () => ({ w: 2, h: 1 }));
+  check("display math gets its own line", disp.lines.some((l) => l.display) && disp.lines.length === 3, disp.lines.map((l) => l.pieces.map((p) => p.text)));
+  const proof = layoutTheorem({ kind: "proof", title: "", body: "Easy.", w: 400 }, null, measure, () => null);
+  check("a proof ends with ∎", proof.lines.at(-1)!.pieces.at(-1)!.text === "∎");
 }
 
 console.log(`highermath: ${passed} passed, ${failed} failed`);

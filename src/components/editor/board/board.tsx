@@ -144,6 +144,7 @@ export function Board({
   onTestFrame,
   onMindmapFrame,
   onOpenMindmap,
+  onOpenTheorem,
   studyLocked = false,
   onSaveFlashcard,
   onDraft,
@@ -197,6 +198,8 @@ export function Board({
   onMindmapFrame?: (id: string) => void;
   /** Open a mind map's code and map side by side. */
   onOpenMindmap?: (id: string) => void;
+  /** Change a definition / theorem card (in the math tools). */
+  onOpenTheorem?: (id: string) => void;
   /** Summaries and tests are part of the membership and this person isn't a member. */
   studyLocked?: boolean;
   /** Keep a flashcard on the canvas in the study deck too. */
@@ -1600,6 +1603,7 @@ export function Board({
     if (hit?.type === "frame") onOpenFrame?.(hit.id);
     else if (hit?.type === "flashcard") flipCard(hit);
     else if (hit?.type === "mindmap") onOpenMindmap?.(hit.id);
+    else if (hit?.type === "theorem") onOpenTheorem?.(hit.id);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -1940,6 +1944,7 @@ export function Board({
             else if (el.type === "graph") openGraph(el);
             else if (el.type === "flashcard") setCardEdit(el.id);
             else if (el.type === "mindmap") onOpenMindmap?.(el.id);
+            else if (el.type === "theorem") onOpenTheorem?.(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}
