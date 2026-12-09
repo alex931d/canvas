@@ -17,7 +17,10 @@ const num = (v: number) => fmtNum(Number(v.toPrecision(6)));
 /** "A (2, 3)", or "(2, 3)" without a label; a number line's points are just "A = 2". */
 export function pointText(p: GraphPoint, line: boolean) {
   if (line) return p.label ? `${p.label} = ${num(p.x)}` : num(p.x);
-  return `${p.label ? `${p.label} ` : ""}(${num(p.x)}, ${num(p.y)})`;
+  const at = `(${num(p.x)}, ${num(p.y)})`;
+  // A label that is just the coordinates (like "(3, 16)") isn't said twice.
+  if (p.label && p.label.replace(/\s+/g, "") === at.replace(/\s+/g, "")) return at;
+  return `${p.label ? `${p.label} ` : ""}${at}`;
 }
 
 /** The path's length, and for a polygon its perimeter and (shoelace) area. */

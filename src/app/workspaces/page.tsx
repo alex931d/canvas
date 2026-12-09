@@ -106,7 +106,7 @@ async function WorkspacesContent() {
                     >
                       <span className="flex items-center gap-3">
                         <span
-                          className="grid size-11 shrink-0 place-items-center rounded-xl font-serif text-xl text-white"
+                          className="grid size-11 shrink-0 place-items-center rounded-xl font-serif text-xl text-[#fff]"
                           style={{ background: tileOf(w.id) }}
                           aria-hidden
                         >

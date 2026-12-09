@@ -151,7 +151,7 @@ export function CanvasCta({ children }: { children: React.ReactNode }) {
         <h2 id="cta-title" className="text-2xl font-bold tracking-[-0.02em]">
           Work it out on a canvas
         </h2>
-        <p className="mt-2 leading-relaxed text-white/85">{children}</p>
+        <p className="mt-2 leading-relaxed text-white/95">{children}</p>
       </div>
       <Button asChild size="lg" variant="light" className="shrink-0">
         <Link href="/local/new">Start drawing, free</Link>
