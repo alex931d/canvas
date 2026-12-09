@@ -60,6 +60,10 @@ export type BoardHandle = {
   insertMath: (value: Pick<MathElement, "syntax" | "source">) => Promise<void>;
   /** Bring a frame into view and select it, in the part of the board not covered on the right. */
   goToFrame: (id: string, coveredRight?: number) => void;
+  /** The world point in the middle of the view, and the zoom. */
+  viewPoint: () => { x: number; y: number; z: number };
+  /** Centre the view on a world point at zoom `z`. */
+  lookAt: (at: { x: number; y: number; z: number }) => void;
   /**
    * A mind map of this Orbit code: beside a frame (made from it by the AI),
    * or in the middle of the view. Selected. Returns its id.
