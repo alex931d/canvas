@@ -276,6 +276,29 @@ const savedGrid = elements(id).find((e) => e.id === grid?.id);
 check("and it's saved joined up", savedGrid?.join === "polygon" && savedGrid.points?.length === 3, JSON.stringify(savedGrid));
 
 
+// Deleting a graph (here by undoing it) while its editor is open closes the editor.
+// (Somewhere empty: scroll the board down first.)
+await page.mouse.move(b.x + 600, b.y + 400);
+for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: 600 });
+await sleep(300);
+await page.keyboard.press("j");
+await page.mouse.click(b.x + 300, b.y + 300);
+await waitFor(async () => graphCount() === g0 + 3);
+await page.waitForSelector("[role=dialog][aria-label=Graph]");
+await page.evaluate(() => document.activeElement?.blur());
+await page.keyboard.down("Control");
+await page.keyboard.press("z");
+await page.keyboard.up("Control");
+await synced();
+check(
+  "a graph that's deleted takes its editor with it",
+  (await waitFor(async () => graphCount() === g0 + 2 && !(await page.$("[role=dialog][aria-label=Graph]")), 4000)) === true,
+  `graphs ${graphCount() - g0}, editor ${!!(await page.$("[role=dialog][aria-label=Graph]"))}`,
+);
+await page.mouse.move(b.x + 600, b.y + 400);
+for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: -600 });
+await sleep(300);
+
 // ------------------------------------------------------------ chemistry panel
 await page.click("button[aria-label=Chemistry]");
 const panel = "[data-ui=side-panel]";

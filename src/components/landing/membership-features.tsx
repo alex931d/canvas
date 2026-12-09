@@ -49,6 +49,12 @@ const FEATURES: {
     cat: { cat: "nerd", says: "Um, actually…", reaction: "stars" },
   },
   {
+    name: "physics",
+    title: "Circuits and free-body diagrams",
+    text: "Write a circuit as a list of parts and get every node voltage, current and power, exactly. Add forces to a point, a box or a beam and see the net force and the working. Both draw themselves onto your page. Matrices, groups and permutations are in the same panel.",
+    video: "A circuit with a battery and three resistors is solved and its diagram, labelled with each part's voltage and current, goes onto the canvas; then a block on a 30° slope gets its free-body diagram.",
+  },
+  {
     name: "worksheet",
     title: "Worksheets with answer keys",
     text: "Turn the equations on your page, or any topic, into a worksheet with extra practice and an answer key. Print it, or put it on the canvas as pages.",
@@ -71,8 +77,8 @@ const FEATURES: {
   {
     name: "together",
     title: "Drawing together, live",
-    text: "Share a link and draw on the same page at once, with everyone's pointer and pen strokes as they happen. Classmates join with their own membership.",
-    video: "Two people on one drawing: one writes the question, the other's pointer and working appear live, and the first circles the answer.",
+    text: "Share a link and draw on the same page at once, with everyone's pointer and pen strokes as they happen. Talk it through in the chat beside the drawing, and point at the part you mean. Classmates join with their own membership.",
+    video: "Two people on one drawing: one writes the question, the other's pointer and working appear live, and the first circles the answer. Then he asks in the chat, pointing at the line, and she answers.",
   },
   {
     name: "claude",

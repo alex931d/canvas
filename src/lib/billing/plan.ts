@@ -82,8 +82,8 @@ export const MEMBER_FEATURES: Record<MemberFeature, { title: string; text: strin
     text: "Frame a topic and the AI summarises it the way you like and makes flashcards to put on the canvas. Then it tests you, one question at a time, and tells you what to look at again.",
   },
   "math-tools": {
-    title: "The geometry, trig and proof tools are part of the membership",
-    text: "Solve any triangle with the working shown, find exact trig values on the unit circle, and build two-column proofs the AI checks line by line.",
+    title: "The math and science tools are part of the membership",
+    text: "Solve any triangle with the working shown, find exact trig values, work with matrices, groups and permutations, solve circuits and free-body diagrams, and build two-column proofs the AI checks line by line.",
   },
   worksheets: {
     title: "Worksheets are part of the membership",
@@ -99,7 +99,7 @@ export const MEMBER_FEATURES: Record<MemberFeature, { title: string; text: strin
   },
   sharing: {
     title: "Drawing together is part of the membership",
-    text: "Share a drawing by link and draw on it with classmates live, with everyone's cursors and pictures on the canvas.",
+    text: "Share a drawing by link and draw on it with classmates live, with everyone's cursors on the canvas and a chat beside it.",
   },
   workspaces: {
     title: "Team workspaces are part of the membership",
@@ -118,8 +118,9 @@ export function canUse(plan: Plan, feature: MemberFeature): boolean {
 
 /** The free plan, for the landing and pricing pages. */
 export const FREE_INCLUDES = [
-  "Every drawing tool: pens, shapes, text, images, GIFs and videos",
-  "Equations, graphs, to-do boards and tracing pictures",
+  "Every drawing tool: pens, over twenty shapes, text, images, GIFs and videos",
+  "Equations, graphs and 3D surfaces, number lines, coordinate grids, mind maps and code blocks that run",
+  "To-do boards and tracing pictures",
   "Frames and slides, presented full screen",
   "Saved in this browser, no account needed",
 ] as const;
@@ -128,10 +129,10 @@ export const FREE_INCLUDES = [
 export const MEMBERSHIP_INCLUDES = [
   "Drawings kept in your account, on every device",
   `Step-by-step math checks, proof checks, AI worksheets, summaries, tests and an AI chat beside every drawing: ${DEFAULT_AI_MONTHLY_CALLS} AI uses a month`,
-  "A study space with courses, goals planned by an AI tutor, and timed tests",
-  "Geometry, trig and proof tools, and worksheets with answer keys",
+  "A study space with courses, ready-made course tracks, goals planned by an AI tutor, and timed tests",
+  "Geometry, trig, matrices, groups, circuits, free-body diagrams and proof tools, and worksheets with answer keys",
   "Chemistry tools and flashcards",
-  "Drawing live with others, and team workspaces",
+  "Drawing live with others, with a chat beside the drawing, and team workspaces with progress charts",
   "Study buddies that keep your streak",
   "Claude drawing on your canvas, through the Claude Code plugin or Claude Desktop",
   "Cancel any time",
