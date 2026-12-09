@@ -345,6 +345,13 @@ export function CanvasEditor({
       setStudyOpenState(false);
     }
   };
+  // The chat button shows once there's someone to talk to: on a drawing
+  // shared with you, when others are here, or when there are messages.
+  const { load: loadTalk } = talk;
+  useEffect(() => {
+    if (!browser) void loadTalk();
+  }, [browser, loadTalk]);
+  const chatShown = talkOpen || role !== "owner" || peers.length > 0 || talk.messages.length > 0;
   const setTalkOpen = (open: boolean) => {
     setTalkOpenState(open);
     if (open) {
@@ -1215,7 +1222,7 @@ export function CanvasEditor({
 
           <PeerAvatars peers={peers} />
 
-          {browser ? null : (
+          {browser || !chatShown ? null : (
             <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
               <Button
                 variant="light"

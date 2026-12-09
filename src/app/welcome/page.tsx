@@ -35,15 +35,15 @@ import {
 export const metadata: Metadata = {
   title: { absolute: "Studiables: sketch it, paste it, check it" },
   description:
-    `An infinite canvas for notes, math and chemistry, free in your browser with no account. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds AI math checks, chemistry tools, flashcards and drawing live with classmates.`,
+    `An infinite canvas for notes, math and chemistry, free in your browser with no account. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds AI math checks, math, physics and chemistry tools, flashcards and drawing live with classmates.`,
 };
 
 const TOOLS = [
   { name: "Pen", keys: ["P"], text: "Ink that follows pen pressure, plus a marker and a highlighter." },
   {
     name: "Shapes",
-    keys: ["L", "A", "R", "O"],
-    text: "Lines, arrows, rectangles and ellipses. Turn on Sketchy for a hand-drawn look.",
+    keys: ["R", "O", "Y", "L", "A"],
+    text: "Rectangles, ellipses, lines and arrows, plus twenty more: triangles, stars, cubes, clouds, speech bubbles. Turn on Sketchy for a hand-drawn look.",
   },
   { name: "Text", keys: ["T"], text: "Type in handwriting, sans or mono." },
   {
@@ -58,7 +58,22 @@ const TOOLS = [
     keys: ["M"],
     text: "Type LaTeX, or chemistry like 2H2 + O2 -> 2H2O, and it's typeset on the page.",
   },
-  { name: "Graphs", keys: ["G"], text: "Plot up to six functions of x, like sin x or x^2 − 3x, and set the window." },
+  {
+    name: "Graphs",
+    keys: ["G"],
+    text: "Plot functions, parametric and polar curves, tangents and areas, with sliders. Or a 3D surface that turns as you drag it.",
+  },
+  {
+    name: "Number lines and grids",
+    keys: ["B", "J"],
+    text: "Click to plot points, shade an inequality like −2 < x ≤ 3, or join points into a shape and read its area.",
+  },
+  {
+    name: "Code blocks",
+    keys: ["Q"],
+    text: "Python, JavaScript, Java, SQL and more, coloured on the page. Run Python and JavaScript right there and keep the output.",
+  },
+  { name: "Mind maps", keys: ["N"], text: "Branch out ideas by clicking, or write the map as a few lines of text and watch it lay itself out." },
   {
     name: "To-do boards",
     keys: ["K"],
@@ -69,7 +84,7 @@ const TOOLS = [
 const TOGETHER = [
   {
     title: "Draw together, live",
-    text: "Share a drawing with a link. Everyone on it sees each stroke land and each cursor move, and undo only takes back your own work. Give edit or view access; only members can open shared drawings.",
+    text: "Share a drawing with a link. Everyone on it sees each stroke land and each cursor move, and talks it through in the chat beside it. Undo only takes back your own work. Give edit or view access; only members can open shared drawings.",
   },
   {
     title: "Chemistry at hand",
@@ -190,6 +205,14 @@ function TogetherScene() {
         />
       </svg>
       <Cursor name="Alex" color="#c94736" className="top-[250px] left-[40%] sm:top-[300px] sm:left-[30%]" />
+
+      <div className="relative mt-8 flex max-w-[260px] flex-col gap-1.5 sm:absolute sm:top-8 sm:right-8 sm:mt-0">
+        <p className="self-start rounded-2xl rounded-bl-md bg-beige-100 px-3.5 py-2 text-sm">
+          <span className="block text-xs font-bold text-red">Alex</span>
+          Why 2Fe₂O₃ and not Fe₂O₃?
+        </p>
+        <p className="self-end rounded-2xl rounded-br-md bg-green px-3.5 py-2 text-sm text-white">Count the oxygens on each side</p>
+      </div>
 
       <div className="relative mt-8 ml-auto w-full max-w-[270px] box p-4 shadow-float sm:absolute sm:right-8 sm:bottom-8 sm:mt-0 sm:w-[270px]">
         <p className="text-xs text-grey-500">Flashcard</p>
@@ -312,6 +335,45 @@ export default function WelcomePage() {
                 label="Start drawing"
               />
             </Reveal>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ graphs and code, free */}
+        <section aria-labelledby="graph-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
+          <div className={INNER}>
+            <Reveal className="max-w-[40rem]">
+              <SectionHeading id="graph-title">Graph it, then run it</SectionHeading>
+              <p className="mt-4 text-lg leading-relaxed text-grey-500">
+                Graphs, number lines and code live on the same page as your notes, and they&apos;re free. Change a line and
+                the picture follows.
+              </p>
+            </Reveal>
+            <div className="mt-12 grid gap-10 lg:grid-cols-2 lg:gap-8">
+              <Reveal>
+                <Window>
+                  <FeatureVideo
+                    name="graphs"
+                    label="A graph becomes the 3D surface z = sin(x) cos(y) and turns as it's dragged; then a number line gets two points and the interval −2 < x ≤ 3, shown as (−2, 3]."
+                  />
+                </Window>
+                <h3 className="mt-5 font-bold">Graphs in 2D and 3D</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-grey-500">
+                  Curves with tangents and areas, surfaces you can turn, and number lines that write the interval for you.
+                </p>
+              </Reveal>
+              <Reveal delay={0.06}>
+                <Window>
+                  <FeatureVideo
+                    name="code"
+                    label="A code block in JavaScript works out how far something falls after 1 to 4 seconds; Run shows 4.9, 19.6, 44.1 and 78.5 metres, and the block lands on the canvas with its output."
+                  />
+                </Window>
+                <h3 className="mt-5 font-bold">Code that runs on the page</h3>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-grey-500">
+                  Write Python or JavaScript beside your working, run it, and keep the output on the canvas.
+                </p>
+              </Reveal>
+            </div>
           </div>
         </section>
 

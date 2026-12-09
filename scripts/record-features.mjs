@@ -465,10 +465,152 @@ const VIDEOS = {
         await sleep(25);
       }
       await a.mouse.up();
+      await sleep(900);
+      // Sam asks in the chat, pointing at what he means; Maya answers.
+      await b.click("[data-testid=drawing-chat-button]");
+      await b.waitForSelector("[data-testid=drawing-chat-input]");
+      await sleep(500);
+      await b.click("[data-testid=drawing-chat-point-here]");
+      await b.type("[data-testid=drawing-chat-input]", "Is it 11 m/s up or down the slope?");
+      await b.keyboard.press("Enter");
+      await waitFor(() => a.$("[data-testid=drawing-chat-unread]"));
+      await sleep(1600);
+      await clickEl(a, "[data-testid=drawing-chat-button]");
+      await a.waitForSelector("[data-testid=drawing-chat-input]");
+      await sleep(900);
+      await a.type("[data-testid=drawing-chat-input]", "Down it: a is +2 m/s² that way", { delay: 45 });
+      await sleep(300);
+      await a.keyboard.press("Enter");
+      await sleep(1200);
+      await b.type("[data-testid=drawing-chat-input]", "Got it, thanks!");
+      await b.keyboard.press("Enter");
       await sleep(2600);
     });
     await a.browserContext().close();
     await b.browserContext().close();
+  },
+
+  /** A 3D surface turned by dragging, then a number line with an inequality. */
+  graphs: async (browser) => {
+    const { page } = await newMember(browser, "Leo Park");
+    await newDrawing(page, "Functions");
+    const b = await board(page);
+    await page.mouse.move(b.x + 700, b.y + 500);
+    const done = async () => clickEl(page, await anyButton(page, "Done"));
+    await record(page, "graphs", async () => {
+      await sleep(500);
+      await page.keyboard.press("g");
+      const g = [b.x + 300, b.y + 230];
+      await clickAt(page, ...g);
+      await page.waitForSelector("[aria-label='Function 1']");
+      await sleep(600);
+      await clickEl(page, "[aria-label='Kind of line 1']");
+      await page.select("[aria-label='Kind of line 1']", "surface");
+      await sleep(400);
+      await retype(page, "[aria-label='Function 1']", "sin(x) cos(y)");
+      await page.waitForSelector("[data-testid=graph-view]");
+      for (const f of ["x from", "y from"]) await retype(page, `[aria-label='${f}']`, "-3");
+      for (const f of ["x to", "y to"]) await retype(page, `[aria-label='${f}']`, "3");
+      await sleep(900);
+      // Drag the surface round.
+      await moveTo(page, g[0] - 60, g[1]);
+      await page.mouse.down();
+      for (let i = 1; i <= 26; i++) {
+        await page.mouse.move(g[0] - 60 + i * 6, g[1] + Math.sin(i / 5) * 14);
+        await sleep(30);
+      }
+      await page.mouse.up();
+      await sleep(900);
+      await done();
+      await sleep(800);
+      await page.keyboard.press("b");
+      const n = [b.x + 360, b.y + 600];
+      await clickAt(page, ...n);
+      await page.waitForSelector("[data-testid=graph-points]");
+      await sleep(700);
+      const nl = await (await page.$("[role=dialog][aria-label=Graph]")).boundingBox();
+      for (const x of [n[0] - 220, n[0] - 90]) if (x < nl.x - 10 || x > nl.x + nl.width + 10) await clickAt(page, x, n[1]);
+      await sleep(500);
+      await clickEl(page, await anyButton(page, "Add an interval"));
+      await page.type("[aria-label='Interval 1']", "-2 < x <= 3", { delay: 70 });
+      await sleep(1400);
+      await done();
+      await clickAt(page, b.x + b.w - 160, b.y + b.h - 160);
+      await sleep(2600);
+    });
+    await page.browserContext().close();
+  },
+
+  /** A code block: a few lines of JavaScript, run on the page, then on the canvas. */
+  code: async (browser) => {
+    const { page } = await newMember(browser, "Noah Kim");
+    await newDrawing(page, "Physics lab");
+    const b = await board(page);
+    await page.mouse.move(b.x + 500, b.y + 400);
+    await record(page, "code", async () => {
+      await sleep(500);
+      await page.keyboard.press("q");
+      await page.waitForSelector("[data-testid=code-editor] .cm-content", { timeout: 10_000 });
+      await sleep(700);
+      await clickEl(page, "[data-testid=code-lang]");
+      await page.select("[data-testid=code-lang]", "javascript");
+      await sleep(500);
+      await clickEl(page, "[data-testid=code-editor] .cm-content");
+      await selectAll(page);
+      await page.keyboard.press("Backspace");
+      const lines = ["const g = 9.81;", "for (const t of [1, 2, 3, 4]) {", "const d = g * t * t / 2;", "console.log(`${t} s: fell ${d.toFixed(1)} m`);"];
+      for (const [i, line] of lines.entries()) {
+        await page.keyboard.type(line, { delay: 28 });
+        if (i < lines.length - 1) await page.keyboard.press("Enter");
+      }
+      await sleep(400);
+      await clickEl(page, "[data-testid=code-run]");
+      await waitFor(async () => /78\.5/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText).catch(() => "")));
+      await sleep(1800);
+      await clickEl(page, "[data-testid=code-done]");
+      await sleep(600);
+      await clickAt(page, b.x + 60, b.y + b.h - 120);
+      await sleep(2600);
+    });
+    await page.browserContext().close();
+  },
+
+  /** A circuit solved and drawn, then a free-body diagram. */
+  physics: async (browser) => {
+    const { page } = await newMember(browser, "Priya Shah");
+    await newDrawing(page, "Physics homework");
+    const b = await board(page);
+    await page.mouse.move(b.x + 300, b.y + 300);
+    await record(page, "physics", async () => {
+      await sleep(400);
+      await openMathTools(page);
+      await clickEl(page, await panelTab(page, "Circuits"));
+      await page.waitForSelector("[data-testid=circuit-voltages]");
+      await sleep(1600);
+      await clickEl(page, "[data-testid=circuit-add]");
+      await sleep(1800);
+      await clickEl(page, await panelTab(page, "Forces"));
+      await sleep(600);
+      await clickEl(page, await panelButton(page, "Block on a 30° slope"));
+      await page.waitForSelector("[data-testid=force-summary]");
+      await sleep(1400);
+      // Somewhere empty for it: down the page.
+      await page.mouse.move(b.x + 300, b.y + 400);
+      for (let i = 0; i < 6; i++) {
+        await page.mouse.wheel({ deltaY: 110 });
+        await sleep(40);
+      }
+      await sleep(300);
+      await clickEl(page, "[data-testid=force-add]");
+      await sleep(1600);
+      await clickEl(page, "[data-ui=side-panel] > button.absolute");
+      await sleep(300);
+      await page.keyboard.down("Shift");
+      await page.keyboard.press("Digit1");
+      await page.keyboard.up("Shift");
+      await sleep(2800);
+    });
+    await page.browserContext().close();
   },
 
   /**

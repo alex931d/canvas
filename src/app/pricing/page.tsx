@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per} or ${MEMBERSHIP_ANNUAL.price} ${MEMBERSHIP_ANNUAL.per}, keeps your drawings in your account and adds math checks, geometry and proof tools, worksheets, chemistry tools, flashcards, drawing together, and Claude drawing on your canvas.`,
+  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per} or ${MEMBERSHIP_ANNUAL.price} ${MEMBERSHIP_ANNUAL.per}, keeps your drawings in your account and adds math checks, geometry, circuit, free-body and proof tools, worksheets, chemistry tools, flashcards, drawing and chatting together, and Claude drawing on your canvas.`,
 };
 
 type Viewer =
@@ -213,7 +213,7 @@ function StepList({ done }: { done: number }) {
 const QUESTIONS = [
   {
     q: "What's free?",
-    a: "Every drawing tool, with no account: pens and shapes, text, images, GIFs and videos, equations and graphs, to-do boards, tracing pictures, and frames you can present as slides.",
+    a: "Every drawing tool, with no account: pens and over twenty shapes, text, images, GIFs and videos, equations, graphs and 3D surfaces, number lines and coordinate grids, mind maps, code blocks that run Python and JavaScript, to-do boards, tracing pictures, and frames you can present as slides.",
   },
   {
     q: "Where are free drawings kept?",
@@ -221,7 +221,7 @@ const QUESTIONS = [
   },
   {
     q: "What does the membership add?",
-    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; an AI chat beside every drawing; the geometry, trig and proof tools; worksheets with answer keys (math checks, proof checks, AI worksheets and chat questions share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others; team workspaces; and Claude drawing on your canvas through the Claude Code plugin or Claude Desktop.",
+    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; an AI chat beside every drawing; the geometry, trig, matrix, circuit, free-body and proof tools; worksheets with answer keys (math checks, proof checks, AI worksheets and chat questions share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others, with a chat beside the drawing; team workspaces; and Claude drawing on your canvas through the Claude Code plugin or Claude Desktop.",
   },
   {
     q: "What happens to my drawings when I join?",
@@ -245,7 +245,7 @@ const QUESTIONS = [
   },
   {
     q: "Can classmates open my drawings?",
-    a: "Drawing together is part of the membership: share a drawing with a link and anyone with a membership can join it, live.",
+    a: "Drawing together is part of the membership: share a drawing with a link and anyone with a membership can join it, live. Everyone on it can talk in the drawing's chat, view-only people too.",
   },
 ] as const;
 
@@ -269,7 +269,7 @@ export default function PricingPage({ searchParams }: PageProps<"/pricing">) {
             </h1>
             <p className="mt-4 max-w-4xl font-serif text-xl leading-snug text-grey-500 italic sm:text-2xl">
               Every drawing tool is free and needs no account. The membership keeps your drawings in your account and adds
-              math checks, AI summaries, tests and mind maps, goals, chemistry, flashcards and drawing together. One plan;
+              math checks, AI summaries and tests, math and physics tools, goals, chemistry, flashcards, and drawing and chatting together. One plan;
               choose how you&apos;d like to pay.
             </p>
 
