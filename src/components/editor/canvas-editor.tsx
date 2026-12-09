@@ -66,6 +66,7 @@ import {
   type DrawingData,
   type FlashcardElement,
   type FrameElement,
+  type CodeElement,
   type MindmapElement,
   type Presentation,
 } from "@/lib/canvas/schema";
@@ -92,6 +93,9 @@ const AiChatPanel = dynamic(() => import("./ai-chat-panel").then((m) => m.AiChat
 const StudyPanel = dynamic(() => import("./study-panel").then((m) => m.StudyPanel), { ssr: false });
 const TestModal = dynamic(() => import("./test-modal").then((m) => m.TestModal), { ssr: false });
 /** The mind map editor, loaded the first time it opens (it brings CodeMirror). */
+/** What a new code block starts with. */
+const CODE_STARTER = 'def greet(name):\n    return f"Hello, {name}!"\n\nfor name in ["Ada", "Alan"]:\n    print(greet(name))\n';
+const CodeEditor = dynamic(() => import("@/components/code/code-editor").then((m) => m.CodeEditor), { ssr: false });
 const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor").then((m) => m.MindmapEditor), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
@@ -276,6 +280,8 @@ export function CanvasEditor({
   const [test, setTest] = useState<{ key: number; frameId: string; cards: StudyCardText[] } | null>(null);
   /** The mind map open in its editor. */
   const [mindmapId, setMindmapId] = useState<string | null>(null);
+  const [codeId, setCodeId] = useState<string | null>(null);
+  const codeEl = codeId ? elements.find((e): e is CodeElement => e.id === codeId && e.type === "code") : undefined;
   const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
   const testKey = useRef(0);
   const setChemOpen = (open: boolean) => {
@@ -837,6 +843,9 @@ export function CanvasEditor({
     else if (action === "mindmap") {
       const newId = boardRef.current?.insertMindmap(starterCode());
       if (newId) setMindmapId(newId);
+    } else if (action === "code") {
+      const newId = boardRef.current?.insertCode("python", CODE_STARTER);
+      if (newId) setCodeId(newId);
     } else traceInputRef.current?.click();
   }
 
@@ -1407,11 +1416,13 @@ export function CanvasEditor({
             onTestFrame={(frameId) => openTest(frameId)}
             onMindmapFrame={(frameId) => void mindmapFromFrame(frameId)}
             onOpenMindmap={setMindmapId}
+            onOpenCode={setCodeId}
             onOpenTheorem={(id) => {
               setTheoremEditId(id);
               openMathTab("theorem");
             }}
             onNewMindmap={() => runAction("mindmap")}
+            onNewCode={() => runAction("code")}
             studyLocked={studyLocked}
             onSaveFlashcard={(card) => void saveCardToDeck(card)}
             onDraft={onDraft}
@@ -1496,6 +1507,18 @@ export function CanvasEditor({
           onAddSummary={addSummaryToCanvas}
           onTest={(frameId, cards) => openTest(frameId, cards)}
           onResponse={noteAiCallsLeft}
+        />
+      ) : null}
+
+      {codeEl ? (
+        <CodeEditor
+          key={codeEl.id}
+          element={codeEl}
+          readOnly={readOnly}
+          onDone={(next) => {
+            setCodeId(null);
+            if (!readOnly && JSON.stringify(next) !== JSON.stringify(codeEl)) dispatch({ type: "update", elements: [next] });
+          }}
         />
       ) : null}
 

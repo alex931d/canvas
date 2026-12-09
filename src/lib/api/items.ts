@@ -11,6 +11,7 @@ import {
   type GraphInterval,
   type GraphPoint,
   THEOREM_KIND_NAMES,
+  CODE_LANG_NAMES,
   graphParamSchema,
   type GraphFunction,
   type CanvasElement,
@@ -22,6 +23,7 @@ import {
 import { fnError, fnOfX, kindOf } from "@/lib/canvas/graph-render";
 import { canvasTextMeasure, theoremHeight } from "@/lib/canvas/theorem-render";
 import { inequalityText, parseInequality } from "@/lib/canvas/plot-render";
+import { codeHeight } from "@/lib/canvas/code-render";
 import { mindmapSize } from "@/lib/mindmap/draw";
 import { run as runOrbit } from "@/lib/mindmap/orbit";
 import { errorMessage, texSource, typesetMath } from "@/lib/math/layout";
@@ -171,6 +173,15 @@ export const itemSchema = z.discriminatedUnion("type", [
     /** Orbit code: map "Title" do node "Idea" … end (see the mind map editor's reference). */
     code: z.string().trim().min(1).max(20_000),
     w: z.number().min(120).max(8000).optional(),
+    ...at,
+  }),
+  z.object({
+    type: z.literal("code"),
+    /** python, javascript, typescript, java, c, cpp, csharp, sql, html, css or text. */
+    lang: z.enum(CODE_LANG_NAMES).default("python"),
+    source: z.string().min(1).max(20_000),
+    title: z.string().trim().max(80).optional(),
+    w: z.number().min(200).max(4000).optional(),
     ...at,
   }),
   z.object({
@@ -431,6 +442,11 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
       const h = r1((natural.h * w) / natural.w);
       return { elements: [{ id: id(), type: "mindmap", x, y, w, h, source: item.code }], positioned };
     }
+    case "code": {
+      const w = item.w ?? 560;
+      const block = { lang: item.lang, source: item.source, ...(item.title ? { title: item.title } : {}), w };
+      return { elements: [{ id: id(), type: "code", x, y, ...block, h: codeHeight(block) }], positioned };
+    }
     case "theorem": {
       const w = item.w ?? 560;
       const card = { kind: item.kind, title: item.title ?? "", body: item.body, w };
@@ -578,6 +594,8 @@ export function describeElement(el: CanvasElement) {
       return { ...base, code: el.source };
     case "theorem":
       return { ...base, kind: el.kind, title: el.title, body: el.body };
+    case "code":
+      return { ...base, lang: el.lang, title: el.title, source: el.source, ...(el.output !== undefined ? { output: el.output } : {}) };
     case "line":
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":

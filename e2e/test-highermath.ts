@@ -30,6 +30,7 @@ import { parseNetlist, show, solveCircuit } from "../src/lib/math/circuit";
 import { circuitFigure } from "../src/lib/math/circuit-figure";
 import { forceFigure, forceLines, sumForces } from "../src/lib/math/forces";
 import { inequalityText, intervalNotation, measurePoints, parseInequality } from "../src/lib/canvas/plot-render";
+import { codeHeight, tokenize } from "../src/lib/canvas/code-render";
 import { latticeOrbit } from "../src/lib/math/algebra-figures";
 import { run as runOrbit } from "../src/lib/mindmap/orbit";
 import { layoutMap } from "../src/lib/mindmap/layout";
@@ -414,6 +415,22 @@ const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math
     "schema takes number lines",
     graphElementSchema.safeParse({ id: "n", type: "graph", x: 0, y: 0, w: 600, h: 150, fns: [], xMin: -5, xMax: 5, yMin: -1, yMax: 1, grid: false, mode: "numberline", points: [{ x: 1, y: 0, color: "#000000", open: true }], intervals: [{ a: null, b: 2, aOpen: true, bOpen: false, color: "#000000" }] }).success,
   );
+}
+
+
+// ---- code blocks
+{
+  const kinds = (lang: Parameters<typeof tokenize>[0], src: string) => tokenize(lang, src).map((l) => l.map((t) => `${t.kind}:${t.text}`).join("|"));
+  const py = kinds("python", 'def f(x):  # square\n    return x ** 2 + 1.5\nprint(f"hi")');
+  check("python keywords, functions, comments", py[0].startsWith("keyword:def|plain: |function:f") && py[0].endsWith("comment:# square"), py[0]);
+  check("python numbers and builtins", py[1].includes("number:2") && py[1].includes("number:1.5") && py[2].startsWith("builtin:print"), py);
+  const doc = kinds("python", 'x = """one\ntwo"""\ny = 1');
+  check("triple-quoted strings span lines", doc[1] === 'string:two"""' && doc[2].includes("number:1"), doc);
+  const js = kinds("javascript", "const s = `a ${b}`; /* block\nstill */ let n = 0x1F; // end");
+  check("js template strings and block comments", js[0].includes("string:`a ${b}`") && js[0].includes("comment:/* block") && js[1].startsWith("comment:still */"), js);
+  check("sql keywords any case", kinds("sql", "select * FROM t")[0].includes("keyword:FROM"));
+  check("html tags", kinds("html", "<h1>Hi</h1>")[0].startsWith("tag:<h1"));
+  check("code height grows with lines and output", codeHeight({ source: "a\nb\nc", w: 560 }) < codeHeight({ source: "a\nb\nc", output: "x\ny", w: 560 }) && codeHeight({ source: "a", w: 560 }) < codeHeight({ source: "a\nb", w: 560 }));
 }
 
 console.log(`highermath: ${passed} passed, ${failed} failed`);

@@ -1,4 +1,5 @@
 import { kanbanLayout, kanbanMinWidth, resetKanbanLayouts } from "./kanban";
+import { codeHeight } from "./code-render";
 import {
   FONT_FAMILIES,
   TEXT_LINE_HEIGHT,
@@ -157,6 +158,7 @@ export function elementBox(el: CanvasElement): Rect {
     case "flashcard":
     case "mindmap":
     case "theorem":
+    case "code":
       return { x: el.x, y: el.y, w: el.w, h: el.h };
     case "kanban": {
       const l = kanbanLayout(el);
@@ -166,8 +168,8 @@ export function elementBox(el: CanvasElement): Rect {
 }
 
 /** Elements drawn as a box: no stroke width around them. */
-const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem"]);
-type Boxed = Extract<CanvasElement, { type: "text" | "image" | "gif" | "video" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" }>;
+const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code"]);
+type Boxed = Extract<CanvasElement, { type: "text" | "image" | "gif" | "video" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" }>;
 const isBoxed = (el: CanvasElement): el is Boxed => BOXED.has(el.type);
 
 /** Visual bounds including stroke width; used for culling and selection. */
@@ -239,6 +241,7 @@ export function hitTest(el: CanvasElement, p: Point, tol: number): boolean {
     case "flashcard":
     case "mindmap":
     case "theorem":
+    case "code":
       return pointInRect(p, padRect(elementBox(el), tol));
     case "frame": {
       // Only its edge: what's drawn inside a frame stays clickable. (Its title is hit in the board.)
@@ -366,6 +369,11 @@ export function scaleElement<T extends CanvasElement>(el: T, from: Rect, to: Rec
     case "flashcard":
     case "mindmap":
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(40, r1(el.w * sx)), h: Math.max(30, r1(el.h * sy)) };
+    case "code": {
+      // The text size follows the width, and the height follows the code.
+      const w = Math.max(80, r1(el.w * sx));
+      return { ...el, x: mx(el.x), y: my(el.y), w, h: Math.max(30, codeHeight({ ...el, w })) };
+    }
     case "theorem":
       // Words re-wrap to the new width.
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(80, r1(el.w * sx)), h: Math.max(30, r1(el.h * sy)) };
