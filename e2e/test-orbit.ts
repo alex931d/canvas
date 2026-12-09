@@ -3,8 +3,9 @@
 // makes, its error messages, its limits, and editing the code from the map.
 //   npm run test:unit
 import { colorOf, run, starterCode, type MapNode, type MindMap } from "../src/lib/mindmap/orbit";
-import { addChild, addSibling, deleteNode, quote, renameNode, setOption } from "../src/lib/mindmap/edit";
-import { layoutMap, mathSegments, nodeAt } from "../src/lib/mindmap/layout";
+import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, quote, renameNode, setOption } from "../src/lib/mindmap/edit";
+import { linkAt, strokeMeaning } from "../src/lib/mindmap/gesture";
+import { layoutMap, linkCurve, mathSegments, nodeAt } from "../src/lib/mindmap/layout";
 import { EXAMPLES, ORBIT_GUIDE } from "../src/lib/mindmap/reference";
 
 let failed = 0;
@@ -225,6 +226,62 @@ for (const ex of EXAMPLES) check(`example runs: ${ex.name}`, run(ex.code).ok, !r
   check("math nodes get segments", !!ml.nodes[1].segs && ml.nodes[1].segs[0].math && ml.nodes[1].segs[0].w > 40 && !ml.pending);
   check("pending math is flagged", layoutMap(map('map "M" do node "$x^2$" end'), measure).pending);
   for (const e of EXAMPLES) check(`example runs: ${e.name}`, run(e.code).ok, !run(e.code).ok && (run(e.code) as { error: Error }).error.message);
+}
+
+// ---------------------------------------------------------------- links from the map, and drawing
+{
+  const base = starterCode("Cells");
+  const m0 = map(base);
+  const r = addLink(base, m0.root, "First idea", "Third idea");
+  check("addLink writes link(…) inside the map", r.ok && /\n  link\("First idea", "Third idea"\)\n/.test(r.code), r.ok && r.code);
+  const m1 = map((r as { code: string }).code);
+  check("and the link is made", m1.links.length === 1 && m1.links[0].from.label === "First idea" && m1.links[0].to.label === "Third idea");
+  const again = addLink((r as { code: string }).code, m1.root, "Third idea", "First idea", [{ from: "First idea", to: "Third idea" }]);
+  check("not twice", !again.ok);
+  const measure = (t: string, font: string) => t.length * parseFloat(/(\d+)px/.exec(font)![1]) * 0.55;
+  const l1 = layoutMap(m1, measure);
+  check("a link knows where its code is", (r as { code: string }).code.slice(l1.links[0].src.from, l1.links[0].src.to).startsWith("link("));
+  const gone = deleteLink((r as { code: string }).code, l1.links[0].src);
+  check("deleteLink takes its line", gone.ok && gone.code === base, gone.ok && gone.code);
+  const twice = map(`map "T" do\n  node "A"\n  node "B" do node "A" end\nend`);
+  const a2 = twice.nodes.find((n) => n.label === "A" && n.depth === 2)!;
+  check("a repeated label can't name a link", linkName(a2, twice.nodes) === null && linkName(twice.nodes.find((n) => n.label === "B")!, twice.nodes) === "B");
+  check("so it gets a fresh id", freshId(a2, twice.nodes) === "a");
+
+  // Strokes, in map units at zoom 1.
+  const l = layoutMap(map(base), measure);
+  const byLabel = (t: string) => l.nodes.find((n) => n.node.label === t)!;
+  const mid = (t: string) => ({ x: byLabel(t).x + byLabel(t).w / 2, y: byLabel(t).y + byLabel(t).h / 2 });
+  const line = (a: { x: number; y: number }, b: { x: number; y: number }, n = 20) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }));
+  const first = mid("First idea");
+  const out = { x: first.x + (byLabel("First idea").side === 1 ? 260 : -260), y: first.y - 40 };
+  const child = strokeMeaning(l, line(first, out));
+  check("a stroke out of an idea adds one under it", child?.kind === "child" && child.parent.node.label === "First idea" && child.side === null && child.shape === null, child);
+  const rootMid = mid("Cells");
+  const left = strokeMeaning(l, line(rootMid, { x: rootMid.x - 500, y: rootMid.y + 300 }));
+  check("out of the centre, on the side it went", left?.kind === "child" && left.parent.depth === 0 && left.side === "left", left);
+  const link = strokeMeaning(l, line(mid("First idea"), mid("Third idea")));
+  check("from one idea to another links them", link?.kind === "link" && link.from.node.label === "First idea" && link.to.node.label === "Third idea", link);
+  const b = l.bounds;
+  const far = { x: b.x + b.w + 300, y: b.y + b.h + 300 };
+  const circle = Array.from({ length: 41 }, (_, i) => ({ x: far.x + 60 * Math.cos((i / 40) * 2 * Math.PI), y: far.y + 40 * Math.sin((i / 40) * 2 * Math.PI) }));
+  const loop = strokeMeaning(l, circle);
+  check("a loop in empty space adds an oval", loop?.kind === "child" && loop.shape === "circle", loop);
+  const square = [...line(far, { x: far.x + 120, y: far.y }), ...line({ x: far.x + 120, y: far.y }, { x: far.x + 120, y: far.y + 90 }), ...line({ x: far.x + 120, y: far.y + 90 }, { x: far.x, y: far.y + 90 }), ...line({ x: far.x, y: far.y + 90 }, far)];
+  const boxy = strokeMeaning(l, square);
+  check("a boxy loop, a box", boxy?.kind === "child" && boxy.shape === "box", boxy);
+  const n = byLabel("Second idea");
+  const around = Array.from({ length: 41 }, (_, i) => ({ x: n.x + n.w / 2 + (n.w / 2 + 30) * Math.cos((i / 40) * 2 * Math.PI), y: n.y + n.h / 2 + (n.h / 2 + 30) * Math.sin((i / 40) * 2 * Math.PI) }));
+  const sel = strokeMeaning(l, around);
+  check("a loop round an idea selects it", sel?.kind === "select" && sel.node === n, sel);
+  const zig = Array.from({ length: 30 }, (_, i) => ({ x: n.x + 6 + ((i % 2) * (n.w - 12)), y: n.y + n.h / 2 + (i % 3) - 1 }));
+  const del = strokeMeaning(l, zig);
+  check("a scribble deletes", del?.kind === "delete" && del.node === n, del);
+  const centreScribble = Array.from({ length: 30 }, (_, i) => ({ x: l.root.x + 6 + ((i % 2) * (l.root.w - 12)), y: l.root.y + l.root.h / 2 }));
+  check("but not the centre", strokeMeaning(l, centreScribble)?.kind !== "delete");
+  const [a, z, k] = linkCurve(l1.links[0]);
+  const onCurve = { x: 0.25 * a.x + 0.5 * k.x + 0.25 * z.x, y: 0.25 * a.y + 0.5 * k.y + 0.25 * z.y };
+  check("a link is found on its curve, not far off", linkAt(l1, onCurve, 8) === l1.links[0] && linkAt(l1, { x: onCurve.x + 400, y: onCurve.y + 400 }, 8) === null);
 }
 
 console.log(`orbit: ${passed} passed, ${failed} failed`);
