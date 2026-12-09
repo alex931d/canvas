@@ -305,6 +305,22 @@ export const MINDMAP_SOURCE_MAX = 20_000;
  * A mind map, written in Orbit (src/lib/mindmap/orbit.ts) and drawn fitted
  * into its box. Double-clicking opens the code and map side by side.
  */
+export const CODE_LANG_NAMES = ["python", "javascript", "typescript", "java", "c", "cpp", "csharp", "sql", "html", "css", "text"] as const;
+/** A block of code: coloured on the board, edited and run (Python, JavaScript) in its editor; the last run's output underneath. */
+export const codeElementSchema = z.object({
+  id,
+  type: z.literal("code"),
+  x: coord,
+  y: coord,
+  w: z.number().min(80).max(1e5),
+  h: z.number().min(30).max(1e5),
+  lang: z.enum(CODE_LANG_NAMES),
+  title: z.string().max(80).optional(),
+  source: z.string().max(20_000),
+  output: z.string().max(8_000).optional(),
+  outputError: z.boolean().optional(),
+});
+
 export const THEOREM_KIND_NAMES = ["definition", "theorem", "lemma", "proposition", "corollary", "example", "remark", "proof"] as const;
 /** A definition, theorem or proof card: numbered by the drawing, with $math$ in its body. */
 export const theoremElementSchema = z.object({
@@ -364,6 +380,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   flashcardElementSchema,
   mindmapElementSchema,
   theoremElementSchema,
+  codeElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -408,6 +425,8 @@ export type KanbanElement = z.infer<typeof kanbanElementSchema>;
 export type FrameElement = z.infer<typeof frameElementSchema>;
 export type FlashcardElement = z.infer<typeof flashcardElementSchema>;
 export type MindmapElement = z.infer<typeof mindmapElementSchema>;
+export type CodeElement = z.infer<typeof codeElementSchema>;
+export type CodeLang = CodeElement["lang"];
 export type TheoremElement = z.infer<typeof theoremElementSchema>;
 export type TheoremKind = TheoremElement["kind"];
 export type ShapeElement = RectElement | EllipseElement;

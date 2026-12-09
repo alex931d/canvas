@@ -263,6 +263,16 @@ const item = z.discriminatedUnion("type", [
       ...at,
     })
     .describe("A definition, theorem or proof card, numbered automatically on the board (proofs end with ∎)"),
+  z
+    .object({
+      type: z.literal("code"),
+      lang: z.enum(["python", "javascript", "typescript", "java", "c", "cpp", "csharp", "sql", "html", "css", "text"]).optional().describe("Default python"),
+      source: z.string().describe("The code"),
+      title: z.string().optional(),
+      w: z.number().optional().describe("Default 560; the text size follows the width"),
+      ...at,
+    })
+    .describe("A code block with syntax colours; students can open it and run Python or JavaScript"),
 ]);
 
 const drawingId = z.string().describe("The drawing's id, from list_drawings or create_drawing");

@@ -6,6 +6,7 @@ import { drawMathLayout, mathEntry, texSource } from "@/lib/math/layout";
 import { contentBounds, elementBounds, measureText, normalizeRect, padRect, rectsIntersect, type Point, type Rect } from "./geometry";
 import { drawFlashcard } from "./flashcard-render";
 import { drawTheorem, theoremNumbers } from "./theorem-render";
+import { drawCode } from "./code-render";
 import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
@@ -347,6 +348,9 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
       break;
     case "theorem":
       drawTheorem(ctx, el, env.theoremNumbers?.get(el.id) ?? null);
+      break;
+    case "code":
+      drawCode(ctx, el);
       break;
     case "frame":
       if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));

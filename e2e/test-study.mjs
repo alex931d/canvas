@@ -275,6 +275,7 @@ await synced();
 const savedGrid = elements(id).find((e) => e.id === grid?.id);
 check("and it's saved joined up", savedGrid?.join === "polygon" && savedGrid.points?.length === 3, JSON.stringify(savedGrid));
 
+
 // ------------------------------------------------------------ chemistry panel
 await page.click("button[aria-label=Chemistry]");
 const panel = "[data-ui=side-panel]";
@@ -365,6 +366,43 @@ const bad = await page.evaluate(async () => {
   return (await fetch("/api/flashcards", { method: "POST", body: form })).status;
 });
 check("a card needs something on both sides", bad === 422, String(bad));
+
+// ------------------------------------------------------------ code blocks
+await page.mouse.click(b.x + 10, b.y + 700);
+// a code block: write JavaScript, run it, keep the output
+await page.keyboard.press("Escape");
+await page.keyboard.press("q");
+check("Q makes a code block and opens its editor", !!(await page.waitForSelector("[data-testid=code-editor] .cm-content", { timeout: 8000 }).catch(() => null)));
+check("it starts with some Python", /def greet/.test(await page.$eval("[data-testid=code-editor] .cm-content", (d) => d.innerText)));
+await page.select("[data-testid=code-lang]", "javascript");
+check("changing the language swaps the starter", await waitFor(async () => /squares/.test(await page.$eval("[data-testid=code-editor] .cm-content", (d) => d.innerText))));
+await page.click("[data-testid=code-run]");
+check("Run runs it and shows what it logs", await waitFor(async () => /\[1,4,9,16\]/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 8000));
+// An endless loop is stopped.
+await page.click("[data-testid=code-editor] .cm-content");
+await page.keyboard.down("Control");
+await page.keyboard.press("a");
+await page.keyboard.up("Control");
+await page.keyboard.type("while (true) {}");
+await page.click("[data-testid=code-run]");
+check("a run that never ends is stopped", await waitFor(async () => /Stopped after 5 seconds/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 9000));
+await page.click("[data-testid=code-editor] .cm-content");
+await page.keyboard.down("Control");
+await page.keyboard.press("a");
+await page.keyboard.up("Control");
+await page.keyboard.type("console.log(6 * 7)");
+await page.keyboard.down("Control");
+await page.keyboard.press("Enter");
+await page.keyboard.up("Control");
+check("Ctrl+Enter runs it too", await waitFor(async () => /^\s*OUTPUT[\s\S]*42/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 8000));
+await page.click("[data-testid=code-done]");
+await synced();
+const codeBlock = elements(id).find((e) => e.type === "code");
+check("the block keeps its code and output", codeBlock?.lang === "javascript" && /6 \* 7/.test(codeBlock.source) && codeBlock.output?.trim() === "42" && !codeBlock.outputError, JSON.stringify(codeBlock));
+// Out of the way of what comes next.
+await page.keyboard.press("Delete");
+await synced();
+check("and is deleted like anything else", !elements(id).some((e) => e.type === "code"));
 
 // ------------------------------------------------------------ studying
 await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });

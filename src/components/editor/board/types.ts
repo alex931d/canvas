@@ -1,5 +1,5 @@
 import type { Point, Rect } from "@/lib/canvas/geometry";
-import type { CanvasElement, MathElement, TextElement } from "@/lib/canvas/schema";
+import type { CanvasElement, CodeLang, MathElement, TextElement } from "@/lib/canvas/schema";
 import type { FigurePart } from "@/lib/math/figures";
 import type { Camera } from "./camera";
 import type { DraftSession } from "./drafts";
@@ -65,6 +65,8 @@ export type BoardHandle = {
    * or in the middle of the view. Selected. Returns its id.
    */
   insertMindmap: (source: string, opts?: { beside?: string }) => string | null;
+  /** A new code block in view, selected; its id. */
+  insertCode: (lang: CodeLang, source: string) => string | null;
   /** A new frame around what's selected (or the view), in the frame tool's shape. Returns its id. */
   frameSelection: () => string | null;
 };
