@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { drawMapLayout } from "@/lib/mindmap/draw";
+import { dropTarget, knobAt, type Drop } from "@/lib/mindmap/gesture";
 import { nodeAt, type MapLayout } from "@/lib/mindmap/layout";
 
 /*
@@ -43,6 +44,8 @@ export function MapView({
   onStroke,
   onTap,
   describe,
+  onMove,
+  onFold,
   ref,
 }: {
   layout: MapLayout | null;
@@ -62,6 +65,10 @@ export function MapView({
   onTap?: (point: P, zoom: number) => void;
   /** What letting go of the stroke so far would do, shown beside the pen. */
   describe?: (points: P[], zoom: number) => string | null;
+  /** An idea dragged and dropped (Select tool): where it should go. */
+  onMove?: (key: number, drop: Drop) => void;
+  /** A fold button clicked. */
+  onFold?: (key: number) => void;
   ref?: Ref<MapViewHandle>;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -79,11 +86,14 @@ export function MapView({
     | { kind: "pinch"; d0: number; mid: { x: number; y: number }; v: View }
     | { kind: "ink"; id: number }
     | { kind: "tap"; id: number; sx: number; sy: number }
+    | { kind: "drag"; id: number; key: number; sx: number; sy: number; started: boolean }
     | null
   >(null);
   /** The stroke being drawn, in map units, and what it would do. */
   const [ink, setInk] = useState<{ points: P[]; hint: string | null; at: P } | null>(null);
   const inkRef = useRef<P[] | null>(null);
+  /** An idea being dragged: where the pointer is, and where it would land. */
+  const [drag, setDrag] = useState<{ key: number; label: string; at: P; drop: Drop | null } | null>(null);
   const onViewChangeRef = useRef(onViewChange);
   useLayoutEffect(() => {
     onViewChangeRef.current = onViewChange;
@@ -141,6 +151,35 @@ export function MapView({
     ctx.globalAlpha = dimmed ? 0.35 : 1;
     drawMapLayout(ctx, layout, { selected, hover: hover === selected ? null : hover });
     ctx.globalAlpha = 1;
+    if (drag?.drop) {
+      const t = drag.drop.node;
+      ctx.strokeStyle = "#277c78";
+      ctx.lineWidth = 3 / view.z;
+      if (drag.drop.where === "inside") {
+        ctx.setLineDash([6 / view.z, 4 / view.z]);
+        ctx.strokeRect(t.x - 6, t.y - 6, t.w + 12, t.h + 12);
+        ctx.setLineDash([]);
+      } else {
+        const sibs = t.parent?.children ?? [];
+        const xs = sibs.map((n) => n.x + n.w / 2);
+        const ys = sibs.map((n) => n.y + n.h / 2);
+        const across = sibs.length > 1 ? Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys) : layout?.mode === "tree" || layout?.mode === "org" || layout?.mode === "timeline";
+        const before = drag.drop.where === "before";
+        ctx.beginPath();
+        if (across) {
+          const x = before ? t.x - 8 : t.x + t.w + 8;
+          ctx.moveTo(x, t.y - 4);
+          ctx.lineTo(x, t.y + t.h + 4);
+        } else {
+          const y = before ? t.y - 6 : t.y + t.h + 6;
+          ctx.moveTo(t.x - 4, y);
+          ctx.lineTo(t.x + t.w + 4, y);
+        }
+        ctx.lineCap = "round";
+        ctx.lineWidth = 4 / view.z;
+        ctx.stroke();
+      }
+    }
     if (ink && ink.points.length > 1) {
       ctx.strokeStyle = "#2f6df6";
       ctx.lineWidth = 3 / view.z;
@@ -151,7 +190,7 @@ export function MapView({
       for (const p of ink.points.slice(1)) ctx.lineTo(p.x, p.y);
       ctx.stroke();
     }
-  }, [layout, view, size, selected, hover, dimmed, ink]);
+  }, [layout, view, size, selected, hover, dimmed, ink, drag]);
 
   const toMap = (sx: number, sy: number) => {
     const v = viewRef.current;
@@ -249,10 +288,17 @@ export function MapView({
       gesture.current = { kind: "tap", id: e.pointerId, sx: p.x, sy: p.y };
       return;
     }
-    const hit = layout ? nodeAt(layout, toMap(p.x, p.y)) : null;
+    const at = toMap(p.x, p.y);
+    const knob = layout && onFold ? knobAt(layout, at, 13 / viewRef.current.z) : null;
+    if (knob && (knob.hidden > 0 || knob.key === selected || knob.key === hover)) {
+      onFold!(knob.key);
+      gesture.current = null;
+      return;
+    }
+    const hit = layout ? nodeAt(layout, at) : null;
     if (hit) {
       onSelect(hit.key);
-      gesture.current = null;
+      gesture.current = onMove && hit.depth > 0 ? { kind: "drag", id: e.pointerId, key: hit.key, sx: p.x, sy: p.y, started: false } : null;
     } else {
       // Only a pan holds on to the pointer (a capture would stop double-clicks on nodes).
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -269,6 +315,17 @@ export function MapView({
       if (Math.hypot(m.x - prev.x, m.y - prev.y) * viewRef.current.z < 2) return;
       inkRef.current = [...inkRef.current, m];
       setInk({ points: inkRef.current, hint: describe?.(inkRef.current, viewRef.current.z) ?? null, at: p });
+      return;
+    }
+    if (g?.kind === "drag" && g.id === e.pointerId && layout) {
+      if (!g.started && Math.hypot(p.x - g.sx, p.y - g.sy) > 6) {
+        g.started = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
+      if (g.started) {
+        const laid = layout.nodes.find((n) => n.key === g.key);
+        if (laid) setDrag({ key: g.key, label: laid.node.label, at: p, drop: dropTarget(layout, laid, toMap(p.x, p.y)) });
+      }
       return;
     }
     if (g?.kind === "pan") {
@@ -310,6 +367,13 @@ export function MapView({
       if (e.type === "pointerup" && Math.hypot(p.x - g.sx, p.y - g.sy) < 8) onTap?.(toMap(p.x, p.y), viewRef.current.z);
       return;
     }
+    if (g?.kind === "drag") {
+      gesture.current = null;
+      const d = drag;
+      setDrag(null);
+      if (g.started && d?.drop && e.type === "pointerup") onMove?.(g.key, d.drop);
+      return;
+    }
     if (g?.kind === "pan" && !g.moved) onSelect(null);
     setPanning(false);
     if (pointers.current.size < 2) gesture.current = null;
@@ -323,7 +387,7 @@ export function MapView({
       aria-label="Mind map. Click a node to select it; Tab adds a child, Enter a sibling, F2 renames, Delete removes, arrow keys move between nodes."
       className="relative h-full w-full touch-none overflow-hidden outline-none select-none"
       style={{
-        cursor: tool === "draw" || tool === "link" ? "crosshair" : tool === "add" ? "copy" : tool === "erase" ? "cell" : hover !== null ? "pointer" : panning ? "grabbing" : "grab",
+        cursor: drag ? "grabbing" : tool === "draw" || tool === "link" ? "crosshair" : tool === "add" ? "copy" : tool === "erase" ? "cell" : hover !== null ? "pointer" : panning ? "grabbing" : "grab",
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -341,6 +405,17 @@ export function MapView({
       data-view={`${view.x.toFixed(1)},${view.y.toFixed(1)},${view.z.toFixed(3)}`}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
+      {drag ? (
+        <span
+          className="pointer-events-none absolute z-10 max-w-60 truncate rounded-full bg-[#277c78] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#fff] shadow-float"
+          style={{ left: drag.at.x + 14, top: drag.at.y + 14 }}
+          data-testid="mindmap-drag-hint"
+        >
+          {drag.drop
+            ? `${drag.drop.where === "inside" ? "Under" : drag.drop.where === "before" ? "Before" : "After"} “${drag.drop.node.node.label.length > 20 ? `${drag.drop.node.node.label.slice(0, 19)}…` : drag.drop.node.node.label}”`
+            : drag.label}
+        </span>
+      ) : null}
       {ink?.hint ? (
         <span
           className="pointer-events-none absolute z-10 rounded-full bg-[#2f6df6] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#fff] shadow-float"

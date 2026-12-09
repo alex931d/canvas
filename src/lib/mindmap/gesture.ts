@@ -183,3 +183,37 @@ export function describeMeaning(m: StrokeMeaning | null): string | null {
 }
 
 const short = (s: string) => (s.length > 22 ? `${s.slice(0, 21)}…` : s);
+
+export type Drop = { node: LaidNode; where: "inside" | "before" | "after" };
+
+const inBranch = (outer: LaidNode, n: LaidNode): boolean => outer === n || outer.children.some((c) => inBranch(c, n));
+
+/**
+ * Where a dragged idea would go if dropped at `p`: onto an idea's middle
+ * puts it under that idea; near the edge it shares with its brothers and
+ * sisters (above or below them, or left or right, as the layout lines them
+ * up) puts it before or after. Null over empty paper or its own branch.
+ */
+export function dropTarget(layout: MapLayout, dragged: LaidNode, p: P): Drop | null {
+  const n = nodeAt(layout, p);
+  if (!n || inBranch(dragged, n)) return null;
+  if (n.depth === 0 || layout.mode === "hasse") return { node: n, where: "inside" };
+  // Which way its level runs: siblings side by side, or one above another.
+  const sibs = n.parent?.children ?? [];
+  let across = false;
+  if (sibs.length > 1) {
+    const xs = sibs.map((s) => s.x + s.w / 2);
+    const ys = sibs.map((s) => s.y + s.h / 2);
+    across = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
+  } else across = layout.mode === "tree" || layout.mode === "org" || layout.mode === "timeline";
+  const t = across ? (p.x - n.x) / n.w : (p.y - n.y) / n.h;
+  if (t < 0.25) return { node: n, where: "before" };
+  if (t > 0.75) return { node: n, where: "after" };
+  return { node: n, where: "inside" };
+}
+
+/** The fold button at `p`, if any (within `tol` map units). */
+export function knobAt(layout: MapLayout, p: P, tol: number): LaidNode | null {
+  for (const n of layout.nodes) if (n.knob && Math.hypot(n.knob.x - p.x, n.knob.y - p.y) <= tol) return n;
+  return null;
+}

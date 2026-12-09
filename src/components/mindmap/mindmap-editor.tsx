@@ -5,6 +5,9 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import {
   BookOpen,
+  Check,
+  ChevronsDownUp,
+  ChevronsUpDown,
   CircleAlert,
   CirclePlus,
   Copy,
@@ -13,6 +16,8 @@ import {
   Eraser,
   Expand,
   Flag,
+  GraduationCap,
+  LayoutTemplate,
   LoaderCircle,
   Lock,
   Minus,
@@ -36,15 +41,17 @@ import { Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Popov
 import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
 import { subscribeMath } from "@/lib/math/layout";
 import { drawMapLayout, mindmapView, type MindmapView } from "@/lib/mindmap/draw";
-import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, lockedReason, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
-import { describeMeaning, linkAt, nearest, strokeMeaning } from "@/lib/mindmap/gesture";
+import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, lockedReason, moveNode, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
+import { describeMeaning, linkAt, nearest, strokeMeaning, type Drop } from "@/lib/mindmap/gesture";
+import { fromOutline, mapCards, toOutline, type MapCard } from "@/lib/mindmap/study";
 import { MAP_PAPER, type LaidNode, type MapLayout } from "@/lib/mindmap/layout";
-import { NODE_COLORS, NODE_SHAPES, type NodeShape } from "@/lib/mindmap/orbit";
+import { MAP_LAYOUTS, NODE_COLORS, NODE_SHAPES, run, type MapLayoutKind, type NodeShape } from "@/lib/mindmap/orbit";
 import { EXAMPLES, REFERENCE } from "@/lib/mindmap/reference";
 import { cn } from "@/lib/utils";
 import { noteAiCallsLeft } from "@/components/editor/ai-allowance";
 import { MapView, type MapTool, type MapViewHandle, type View } from "./map-view";
 import { orbitExtensions } from "./orbit-cm";
+import { MapCardsDialog, OutlineDialog } from "./study-dialogs";
 
 /*
  * The mind map editor: Orbit code on the left, the live map on the right.
@@ -55,6 +62,16 @@ import { orbitExtensions } from "./orbit-cm";
  */
 
 const SHAPE_LABEL: Record<NodeShape, string> = { pill: "Pill", box: "Box", plain: "Underlined", circle: "Oval" };
+
+const LAYOUT_LABEL: Record<MapLayoutKind, string> = {
+  mind: "Mind map",
+  tree: "Tree",
+  org: "Org chart",
+  radial: "Radial",
+  timeline: "Timeline",
+  fishbone: "Fishbone",
+  hasse: "Hasse diagram",
+};
 
 /** The map's tools: what each is called, its key, and what it does. */
 const TOOLS: { tool: MapTool; label: string; key: string; icon: typeof Pencil; help: string }[] = [
@@ -121,6 +138,8 @@ export function MindmapEditor({
   const layout = view.ok ? view.layout : lastGood;
   const [selected, setSelected] = useState<number | null>(null);
   const [tool, setTool] = useState<MapTool>("select");
+  const [cards, setCards] = useState<MapCard[] | null>(null);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const [renaming, setRenaming] = useState<{ key: number; value: string } | null>(null);
   const [showRef, setShowRef] = useState(false);
   const [pane, setPane] = useState<"code" | "map">("map");
@@ -241,6 +260,75 @@ export function MindmapEditor({
   const doAddSibling = () => sel && apply(addSibling(codeRef.current, sel.node, "New idea"), { label: true, rename: true });
   const doDelete = () => sel && apply(deleteNode(codeRef.current, sel.node), { from: sel.parent?.node.src.from });
   const doOption = (key: string, value: string | null) => sel && apply(setOption(codeRef.current, sel.node, key, value), { from: sel.node.src.from });
+
+  /** Fold or unfold an idea's branch: { folded = true } in its code. */
+  const doFold = (key: number) => {
+    const n = layoutRef.current?.nodes.find((x) => x.key === key);
+    if (!n || readOnly || n.depth === 0) return;
+    if (!n.node.children.length) return void toast.info("Nothing under this idea to fold.", { id: "mindmap-edit" });
+    apply(setOption(codeRef.current, n.node, "folded", n.node.folded ? null : "true"), { from: n.node.src.from });
+  };
+
+  /** An idea dragged onto another (or beside it): its code moves there. */
+  const doMove = (key: number, drop: Drop) => {
+    const l = layoutRef.current;
+    const n = l?.nodes.find((x) => x.key === key);
+    if (!l || !n || readOnly) return;
+    let code = codeRef.current;
+    let target = drop.node.node;
+    if (drop.where === "inside" && target.folded) {
+      // Dropped into a folded branch: open it, so the idea can be seen there.
+      const o = setOption(code, target, "folded", null);
+      if (!o.ok) return apply(o);
+      code = o.code;
+      const again = run(code);
+      if (!again.ok) return;
+      target = again.map.nodes.find((x) => x.key === drop.node.key)!;
+      const moved = again.map.nodes.find((x) => x.key === key)!;
+      return apply(moveNode(code, moved, target, "inside"), { label: true });
+    }
+    const r = moveNode(code, n.node, target, drop.where);
+    if (r.ok && !n.node.src.label) return apply(r, { from: r.at });
+    apply(r, { label: true });
+  };
+
+  /** The map's layout: { layout = "…" } on the map (none for the mind map). */
+  const setLayout = (mode: MapLayoutKind) => {
+    const l = layoutRef.current;
+    if (!l || readOnly) return;
+    apply(setOption(codeRef.current, l.root.node, "layout", mode === "mind" ? null : quote(mode)), { from: l.root.node.src.from });
+    requestAnimationFrame(() => mapRef.current?.fit());
+  };
+
+  const outlineText = () => {
+    const r = run(codeRef.current);
+    return r.ok ? toOutline(r.map) : null;
+  };
+  const copyOutline = async () => {
+    const t = outlineText();
+    if (!t) return void toast.info("Fix the mistake in the code first.", { id: "mindmap-edit" });
+    try {
+      await navigator.clipboard.writeText(t);
+      toast.success("Copied the map as an outline.", { id: "mindmap-outline" });
+    } catch {
+      toast.error("Couldn't copy: your browser said no.");
+    }
+  };
+  const downloadOutline = () => {
+    const t = outlineText();
+    if (!t) return void toast.info("Fix the mistake in the code first.", { id: "mindmap-edit" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([t], { type: "text/markdown" }));
+    a.download = `${(layoutRef.current?.root.node.label ?? "Mind map").replace(/[\\/:*?"<>|]+/g, " ").trim() || "Mind map"}.md`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const openCards = () => {
+    const r = run(codeRef.current);
+    if (!r.ok) return void toast.info("Fix the mistake in the code first.", { id: "mindmap-edit" });
+    if (aiLocked) return onLocked();
+    setCards(mapCards(r.map));
+  };
 
   /** A new idea under `parent`, with options like side and shape, then naming it. */
   const addIdea = (parent: LaidNode, opts: [string, string][] = []) => {
@@ -394,7 +482,10 @@ export function MindmapEditor({
       }
     }
     if (!sel) return;
-    if (k === "Tab" && !readOnly) {
+    if (k === " " && !readOnly) {
+      e.preventDefault();
+      doFold(sel.key);
+    } else if (k === "Tab" && !readOnly) {
       e.preventDefault();
       doAddChild();
     } else if (k === "Enter" && !readOnly) {
@@ -547,6 +638,47 @@ export function MindmapEditor({
                 </button>
               ))}
             </div>
+            {!readOnly && layout ? (
+              <Menu>
+                <MenuTrigger asChild>
+                  <Button size="sm" variant="ghost" className="max-sm:hidden" data-testid="mindmap-layout" title="How the map is laid out">
+                    <LayoutTemplate /> {LAYOUT_LABEL[layout.mode]}
+                  </Button>
+                </MenuTrigger>
+                <MenuContent align="end">
+                  <MenuLabel>Lay the map out as</MenuLabel>
+                  {MAP_LAYOUTS.map((m) => (
+                    <MenuItem key={m} onSelect={() => setLayout(m)} data-testid={`mindmap-layout-${m}`}>
+                      {LAYOUT_LABEL[m]}
+                      {layout.mode === m ? <Check className="ml-auto size-4" /> : null}
+                    </MenuItem>
+                  ))}
+                </MenuContent>
+              </Menu>
+            ) : null}
+            <Menu>
+              <MenuTrigger asChild>
+                <Button size="sm" variant="ghost" className="max-sm:hidden" data-testid="mindmap-study">
+                  <GraduationCap /> Study
+                </Button>
+              </MenuTrigger>
+              <MenuContent align="end">
+                <MenuItem onSelect={openCards} data-testid="mindmap-make-cards">
+                  Make flashcards…{aiLocked ? <Lock className="ml-auto size-3.5 opacity-60" /> : null}
+                </MenuItem>
+                <MenuItem onSelect={() => void copyOutline()} data-testid="mindmap-copy-outline">
+                  Copy as an outline
+                </MenuItem>
+                <MenuItem onSelect={downloadOutline} data-testid="mindmap-download-outline">
+                  Download the outline (.md)
+                </MenuItem>
+                {!readOnly ? (
+                  <MenuItem onSelect={() => setOutlineOpen(true)} data-testid="mindmap-import-outline">
+                    Make a map from an outline…
+                  </MenuItem>
+                ) : null}
+              </MenuContent>
+            </Menu>
             {!readOnly ? (
               <Menu>
                 <MenuTrigger asChild>
@@ -701,6 +833,8 @@ export function MindmapEditor({
                 onKeyDown={onMapKey}
                 onViewChange={setMapView}
                 tool={readOnly ? "select" : tool}
+                onMove={readOnly ? undefined : doMove}
+                onFold={readOnly ? undefined : doFold}
                 onStroke={onStroke}
                 onTap={onTap}
                 describe={describe}
@@ -777,6 +911,18 @@ export function MindmapEditor({
                       <Button size="icon-sm" variant="ghost" onClick={startRename} aria-label="Rename (F2)" title="Rename (F2)" data-testid="mindmap-rename">
                         <Pencil />
                       </Button>
+                      {sel.depth > 0 && sel.node.children.length ? (
+                        <Button
+                          size="icon-sm"
+                          variant="ghost"
+                          onClick={() => doFold(sel.key)}
+                          aria-label={sel.node.folded ? "Unfold (Space)" : "Fold (Space)"}
+                          title={sel.node.folded ? "Show what's under it (Space)" : "Fold away what's under it (Space)"}
+                          data-testid="mindmap-fold"
+                        >
+                          {sel.node.folded ? <ChevronsUpDown /> : <ChevronsDownUp />}
+                        </Button>
+                      ) : null}
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button size="icon-sm" variant="ghost" aria-label="Colour and shape" title="Colour and shape" data-testid="mindmap-style">
@@ -865,6 +1011,25 @@ export function MindmapEditor({
                   onBlur={commitRename}
                 />
               ) : null}
+
+              <MapCardsDialog
+                open={cards !== null}
+                onOpenChange={(o) => !o && setCards(null)}
+                cards={cards ?? []}
+                deck={layout?.root.node.label ?? "Mind map"}
+                drawingId={drawingId}
+                onLocked={onLocked}
+              />
+              <OutlineDialog
+                open={outlineOpen}
+                onOpenChange={setOutlineOpen}
+                onImport={(text) => {
+                  replaceCode(fromOutline(text), { from: 0 });
+                  setSelected(null);
+                  requestAnimationFrame(() => mapRef.current?.fit());
+                  toast("Made the map from your outline: Ctrl+Z in the code brings yours back.", { id: "mindmap-example" });
+                }}
+              />
 
               {/* Zoom. */}
               <div data-map-overlay className="absolute right-3 bottom-3 z-10 flex items-center gap-0.5 rounded-xl border bg-card p-1 shadow-float max-sm:bottom-20">

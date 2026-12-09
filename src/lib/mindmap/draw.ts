@@ -163,8 +163,47 @@ export function drawMapLayout(ctx: Ctx, layout: MapLayout, opts: DrawOptions = {
       if (label) linkLabel(ctx, { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, label, color);
     }
   }
+  // Lines the layout drew itself: a timeline's axis, a fishbone's spine.
+  for (const d of layout.deco) {
+    ctx.beginPath();
+    ctx.moveTo(d.from.x, d.from.y);
+    ctx.lineTo(d.to.x, d.to.y);
+    ctx.strokeStyle = d.color;
+    ctx.lineWidth = d.width;
+    ctx.stroke();
+    const ang = Math.atan2(d.to.y - d.from.y, d.to.x - d.from.x);
+    const s = 6 + d.width * 2;
+    ctx.beginPath();
+    ctx.moveTo(d.to.x, d.to.y);
+    ctx.lineTo(d.to.x - s * Math.cos(ang - 0.4), d.to.y - s * Math.sin(ang - 0.4));
+    ctx.lineTo(d.to.x - s * Math.cos(ang + 0.4), d.to.y - s * Math.sin(ang + 0.4));
+    ctx.closePath();
+    ctx.fillStyle = d.color;
+    ctx.fill();
+    for (const p of d.dots ?? []) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = MAP_PAPER;
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+  }
+  const drawsOwn = layout.mode === "org" || layout.mode === "radial" || layout.mode === "timeline" || layout.mode === "fishbone";
   for (const n of layout.mode === "hasse" ? [] : layout.nodes) {
     if (!n.parent) continue;
+    if (drawsOwn) {
+      if (!n.edge) continue;
+      ctx.beginPath();
+      ctx.moveTo(n.edge[0].x, n.edge[0].y);
+      for (const p of n.edge.slice(1)) ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = n.color;
+      ctx.lineWidth = n.depth === 1 ? (layout.mode === "fishbone" ? 3 : 2.6) : 1.8;
+      ctx.globalAlpha = base * 0.85;
+      ctx.stroke();
+      ctx.globalAlpha = base;
+      continue;
+    }
     if (layout.mode === "tree") {
       const from = { x: n.parent.x + n.parent.w / 2, y: n.parent.y + n.parent.h };
       const to = { x: n.x + n.w / 2, y: n.y };
@@ -281,6 +320,27 @@ export function drawMapLayout(ctx: Ctx, layout: MapLayout, opts: DrawOptions = {
       // The curve's middle (t = 0.5 on the quadratic).
       linkLabel(ctx, { x: 0.25 * a0.x + 0.5 * c.x + 0.25 * b0.x, y: 0.25 * a0.y + 0.5 * c.y + 0.25 * b0.y }, l.label, l.color);
     }
+  }
+
+  // Folded branches: a badge with how many ideas are inside. Open ones the
+  // pointer is on, or that are selected, get a button to fold them.
+  for (const n of layout.nodes) {
+    if (!n.knob) continue;
+    const open = n.hidden === 0;
+    if (open && n.key !== opts.selected && n.key !== opts.hover) continue;
+    const text = open ? "−" : `+${n.hidden}`;
+    ctx.font = `700 ${open ? 14 : 11}px ${MINDMAP_FONT}`;
+    const w = Math.max(20, ctx.measureText(text).width + 12);
+    roundRect(ctx, n.knob.x - w / 2, n.knob.y - 10, w, 20, 10);
+    ctx.fillStyle = open ? MAP_PAPER : n.color;
+    ctx.fill();
+    ctx.strokeStyle = n.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = open ? n.color : "#ffffff";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, n.knob.x, n.knob.y + 0.5);
   }
 
   // Selection on top.

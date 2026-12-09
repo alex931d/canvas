@@ -20,6 +20,10 @@ export const REFERENCE: RefSection[] = [
       { code: 'node "Organelles" do … end', says: "A branch with children inside." },
       { code: '-- a comment', says: "Notes to yourself: not drawn." },
       { code: 'map "Calculus" { layout = "tree" } do', says: "A tree growing down instead of branches either side." },
+      { code: '{ layout = "org" }', says: "An org chart: square lines, short lists stacked." },
+      { code: '{ layout = "radial" }', says: "Rings round the centre, a slice for each branch." },
+      { code: '{ layout = "timeline" }', says: "The centre's children are events along a line, in order." },
+      { code: '{ layout = "fishbone" }', says: "Causes on bones off a spine to the centre (the effect)." },
       { code: 'map "Divisors of 12" { layout = "hasse" }', says: "A Hasse diagram: links become lines too, and rows go by level." },
       { code: 'node "Area $\\pi r^2$"', says: "Math between $ signs is typeset, written in LaTeX." },
     ],
@@ -33,6 +37,7 @@ export const REFERENCE: RefSection[] = [
       { code: '{ side = "left" }', says: "Which side of the centre a branch goes." },
       { code: "{ bold = true }", says: "Heavier label." },
       { code: '{ id = "dna" }', says: "A name for links, when labels repeat." },
+      { code: "{ folded = true }", says: "Fold the branch away: a badge shows how many ideas are in it." },
     ],
   },
   {
@@ -134,6 +139,47 @@ end
 `,
   },
   {
+    name: "Timeline: the French Revolution",
+    code: `map "French Revolution" { layout = "timeline" } do
+  node "1789" { color = "blue" } do
+    node "Estates-General meets"
+    node "Storming of the Bastille"
+  end
+  node "1791" { color = "purple" } do
+    node "Flight to Varennes"
+  end
+  node "1793" { color = "red" } do
+    node "Louis XVI executed"
+    node "The Terror begins"
+  end
+  node "1799" { color = "orange" } do
+    node "Napoleon takes power"
+  end
+end
+`,
+  },
+  {
+    name: "Fishbone: why the plant wilted",
+    code: `map "Plant wilted" { layout = "fishbone" } do
+  node "Water" { color = "blue" } do
+    node "Too little"
+    node "Waterlogged roots"
+  end
+  node "Light" { color = "orange" } do
+    node "Too dark"
+    node "Scorched leaves"
+  end
+  node "Soil" { color = "gold" } do
+    node "No nutrients"
+    node "Wrong pH"
+  end
+  node "Pests" { color = "red" } do
+    node "Aphids"
+  end
+end
+`,
+  },
+  {
     name: "Essay plan (with a function)",
     code: `local function point(title, evidence, link)
   node(title, { shape = "box" }) do
@@ -179,6 +225,7 @@ Rules:
 - Options go in braces right after the label: color (${COLORS}, or "#rrggbb"), shape (${SHAPES}), note (a short line under the label), side ("left" or "right", top-level branches only), bold (true), id (a name for links).
 - link(a, b) or link(a, b, "words") draws a dashed arrow between two nodes, found by id or by label (labels used in links must be unique).
 - It's Lua underneath: local variables, tables like { "a", "b" }, for i, v in ipairs(t) do … end, for i = 1, n do … end, if … then … end, local function f(x) … end, .. to join text. node(expr) takes any expression as the label, and node(label, { … }) takes options.
-- The map can take { layout = "tree" } (a tree growing down) or { layout = "hasse" } (a Hasse diagram of a partial order: the map is the top element, each node sits below its parent, and link(upper, lower) adds more covering lines, drawn plain). Use the default mind map unless a tree or a lattice fits better.
+- A node can take folded = true to fold its branch away (only use it if asked).
+- The map can take { layout = "tree" } (a tree growing down), "org" (an org chart), "radial" (rings round the centre), "timeline" (the centre's children are events in order along a line; good for history), "fishbone" (causes of an effect: the centre is the effect, its children are categories of cause, theirs the causes), or { layout = "hasse" } (a Hasse diagram of a partial order: the map is the top element, each node sits below its parent, and link(upper, lower) adds more covering lines, drawn plain). Use the default mind map unless another fits clearly better.
 - Comments start with --. Don't use any other syntax or library functions than these, standard math/string/table, and print.
 - Write simple math and science in plain Unicode: x², √x, π, θ, →, H₂O, Δ. For real formulas, put LaTeX between $ signs inside a label, like node "$\\int_0^1 x^2\\,dx = \\frac{1}{3}$" (LaTeX commands keep their backslashes inside $…$). Keep math labels short.`;
