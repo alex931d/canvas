@@ -120,6 +120,39 @@
   --color-grey-300: #b3b3b3;
   --color-grey-100: #2a2a2a;
   --color-beige-100: #f6f5f1;
+  /* The role tokens as in the light theme, so a pale pill or card on an
+     island (bg-card with grey-900 ink) stays pale with dark ink. */
+  --card: #ffffff;
+  --card-foreground: #18181b;
+  --popover: #ffffff;
+  --popover-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #ffffff;
+  --secondary: #f6f5f1;
+  --muted: #efeee9;
+  --muted-foreground: #6b6a70;
+  --accent: #efeee9;
+  --border: #e2e0da;
+  --input: #d3d0c9;
+}
+/*
+ * Light "paper" in dark mode: tiles and cards that keep a pale colour of
+ * their own (periodic table tiles, group tables, theorem cards) keep the
+ * light theme's ink, so their text stays dark on the pale fill.
+ */
+.dark .paper {
+  color-scheme: light;
+  --foreground: #18181b;
+  --muted-foreground: #6b6a70;
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-grey-900: #18181b;
+  --color-grey-500: #6b6a70;
+  --color-grey-300: #d3d0c9;
+  --color-grey-100: #efeee9;
+  --color-green: #277c78;
+  --color-red: #c94736;
+  color: #18181b;
 }
 /* Switching theme changes colours at once, not over each element's transition. */
 .theme-switching,

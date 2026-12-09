@@ -174,7 +174,7 @@ function Cursor({ name, color, className }: { name: string; color: string; class
       <svg width="16" height="22" viewBox="0 0 16 22" className="drop-shadow-sm">
         <path d="M1 1v17l4.6-4.4 3 6.8 3-1.3-2.9-6.5h6.3z" fill={color} stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
       </svg>
-      <span className="ml-3 -mt-1 rounded-md px-2 py-0.5 text-xs font-bold text-white" style={{ backgroundColor: color }}>
+      <span className="ml-3 -mt-1 rounded-md px-2 py-0.5 text-xs font-bold text-[#fff]" style={{ backgroundColor: color }}>
         {name}
       </span>
     </span>
@@ -340,7 +340,7 @@ export default function WelcomePage() {
               {/* Its edge flutters a little near the cursor; it opens a drawing. */}
               <FlickerImage
                 src={editorScreenshot}
-                alt="The canvas editor: the tool sidebar, pen options, a pasted textbook example with a highlight and a red note, handwritten working with a boxed answer, and a hand-drawn graph."
+                alt="The canvas editor: a worked example card with a red note, handwritten working with a boxed answer and a tick, a graph of two lines meeting at (3, 16), a code block that checks the answer, a sticky note, and the tool dock."
                 sizes="(min-width: 1392px) 1216px, (min-width: 640px) calc(100vw - 144px), calc(100vw - 64px)"
                 href="/local/new"
                 label="Start drawing"

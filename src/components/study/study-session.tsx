@@ -21,9 +21,9 @@ export type SessionCard = {
 };
 
 const GRADES: { grade: Grade; label: string; key: string; className: string }[] = [
-  { grade: "again", label: "Again", key: "1", className: "bg-red hover:bg-[#b13e2f]" },
+  { grade: "again", label: "Again", key: "1", className: "bg-red hover:bg-[#b13e2f] dark:hover:bg-red/85" },
   { grade: "good", label: "Good", key: "2", className: "" },
-  { grade: "easy", label: "Easy", key: "3", className: "bg-green hover:bg-[#1f6965]" },
+  { grade: "easy", label: "Easy", key: "3", className: "bg-green hover:bg-[#1f6965] dark:hover:bg-green/85" },
 ];
 
 /**

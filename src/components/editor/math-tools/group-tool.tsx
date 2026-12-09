@@ -157,7 +157,7 @@ export function GroupTool({ place, canInsert }: { place: Place; canInsert: boole
                     <tr key={i}>
                       <th className="sticky left-0 border bg-muted px-2 py-1 whitespace-nowrap">{g.names[i]}</th>
                       {row.map((v, j) => (
-                        <td key={j} className="border px-2 py-1 text-center whitespace-nowrap text-grey-900" style={{ background: CELL_COLORS[v % CELL_COLORS.length] }}>
+                        <td key={j} className="paper border px-2 py-1 text-center whitespace-nowrap text-grey-900" style={{ background: CELL_COLORS[v % CELL_COLORS.length] }}>
                           {g.names[v]}
                         </td>
                       ))}
@@ -266,7 +266,7 @@ export function GroupTool({ place, canInsert }: { place: Place; canInsert: boole
                     onClick={() => pick({ gens: gens.includes(i) ? gens.filter((x) => x !== i) : gens.length < 4 ? [...gens, i] : gens })}
                     className={cn(
                       "rounded-full border px-2.5 py-0.5 font-mono text-xs",
-                      gens.includes(i) ? "border-transparent text-white" : "hover:bg-muted",
+                      gens.includes(i) ? "border-transparent text-[#fff]" : "hover:bg-muted",
                     )}
                     style={gens.includes(i) ? { background: GEN_COLORS[gens.indexOf(i) % GEN_COLORS.length] } : undefined}
                   >

@@ -342,7 +342,7 @@ function PeriodicTable({ onUse }: { onUse: (el: ChemicalElement) => void }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-4 rounded-xl bg-beige-100 p-4">
         <div
-          className="flex size-20 shrink-0 flex-col items-center justify-center rounded-lg text-grey-900"
+          className="paper flex size-20 shrink-0 flex-col items-center justify-center rounded-lg text-grey-900"
           style={{ backgroundColor: CATEGORY_COLORS[selected.category] }}
         >
           <span className="text-xs tabular-nums">{selected.z}</span>
@@ -386,7 +386,7 @@ function PeriodicTable({ onUse }: { onUse: (el: ChemicalElement) => void }) {
                 aria-pressed={active}
                 title={`${el.name}: ${formatWeight(el)}`}
                 className={cn(
-                  "flex aspect-square min-w-0 flex-col items-center justify-center rounded-[5px] text-grey-900 transition-transform outline-none hover:scale-110 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-grey-900",
+                  "paper flex aspect-square min-w-0 flex-col items-center justify-center rounded-[5px] text-grey-900 transition-transform outline-none hover:scale-110 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-grey-900",
                   active && "z-10 ring-2 ring-grey-900",
                 )}
                 style={{ gridColumn: col, gridRow: row, backgroundColor: CATEGORY_COLORS[el.category] }}
