@@ -54,15 +54,8 @@ await a.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathna
 const id = a.url().split("/drawings/")[1];
 await a.waitForSelector("[data-testid=board]");
 
-await a.click("[data-testid=drawing-chat-button]");
-await a.waitForSelector("[data-testid=drawing-chat]");
-check("the chat opens, empty, inviting her to share", !!(await waitFor(() => a.$("[data-testid=drawing-chat-empty]"))));
-check(
-  "with an invite button for the owner",
-  await a.$eval("[data-testid=drawing-chat-empty]", (e) => e.textContent.includes("Invite someone")),
-);
-await a.click("[data-testid=drawing-chat-button]");
-check("and shuts", !!(await waitFor(async () => !(await a.$("[data-testid=drawing-chat]")))));
+await sleep(1500);
+check("alone on her own drawing, there's no chat button", !(await a.$("[data-testid=drawing-chat-button]")));
 
 const { page: b, user: sam } = await person("Sam Rivera");
 sql(`insert into drawing_members (drawing_id, user_id, role) values ('${id}', '${sam.id}', 'viewer')`);
@@ -74,6 +67,17 @@ check(
   "Maya hears that Sam joined",
   !!(await waitFor(async () => (await toasts(a)).some((t) => t.includes("Sam Rivera joined")), 10_000)),
 );
+
+check("with him here, her chat button shows", !!(await waitFor(() => a.$("[data-testid=drawing-chat-button]"))));
+await a.click("[data-testid=drawing-chat-button]");
+await a.waitForSelector("[data-testid=drawing-chat]");
+check("the chat opens, empty", !!(await waitFor(() => a.$("[data-testid=drawing-chat-empty]"))));
+check(
+  "with an invite button for the owner",
+  await a.$eval("[data-testid=drawing-chat-empty]", (e) => e.textContent.includes("Invite someone")),
+);
+await a.click("[data-testid=drawing-chat-button]");
+check("and shuts", !!(await waitFor(async () => !(await a.$("[data-testid=drawing-chat]")))));
 
 // ------------------------------------------------------------ Sam (view only) says hi
 await b.bringToFront();
