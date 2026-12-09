@@ -16,6 +16,8 @@ import {
   Square,
   Shapes,
   SquareKanban,
+  Grid3x3,
+  MoveHorizontal,
   Type,
   type LucideIcon,
 } from "lucide-react";
@@ -36,6 +38,8 @@ export type Tool =
   | "text"
   | "equation"
   | "graph"
+  | "numberline"
+  | "coordgrid"
   | "kanban"
   | "frame";
 
@@ -63,6 +67,8 @@ export const TOOLS: ToolDef[] = [
   { id: "text", label: "Text", key: "t", Icon: Type, hint: "Type on the board", words: "write words note" },
   { id: "equation", label: "Equation", key: "m", Icon: Sigma, hint: "Typeset maths or chemistry", words: "math latex formula chemistry" },
   { id: "graph", label: "Graph", key: "g", Icon: ChartSpline, hint: "Plot functions of x", words: "plot chart function" },
+  { id: "numberline", label: "Number line", key: "b", Icon: MoveHorizontal, hint: "Plot points and shade intervals like −2 < x ≤ 3", words: "inequality interval integer number line" },
+  { id: "coordgrid", label: "Coordinate grid", key: "j", Icon: Grid3x3, hint: "Plot points, join them into shapes, find area", words: "plane cartesian points plot polygon coordinates graph paper" },
   { id: "kanban", label: "To-do board", key: "k", Icon: SquareKanban, hint: "Columns of cards to plan with", words: "kanban tasks cards todo" },
   { id: "frame", label: "Frame", key: "f", Icon: Frame, hint: "Mark part of the board as a slide", words: "slide presentation present" },
 ];
@@ -123,7 +129,7 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "kanban", "mindmap", "frame", "media", "trace"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "frame", "media", "trace"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));

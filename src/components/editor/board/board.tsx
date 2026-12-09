@@ -810,7 +810,7 @@ export function Board({
       dispatch({ type: "update", elements: [result] });
     }
     setSelected([original.id]);
-    if (propsRef.current.tool === "graph") setTool("select");
+    if (["graph", "numberline", "coordgrid"].includes(propsRef.current.tool)) setTool("select");
   };
 
   const openGraph = (el: GraphElement) => {
@@ -1222,8 +1222,9 @@ export function Board({
         e.currentTarget.setPointerCapture(e.pointerId);
         return;
       }
-      const at = g.fns.some((f) => f.kind === "slope") ? graphPointAt(g, w.x, w.y) : null;
-      if (at && graphEditorRef.current?.addSeed(at)) return;
+      // A click on the graph plots a point or draws a solution, when the editor wants one.
+      const at = graphPointAt(g, w.x, w.y);
+      if (at && graphEditorRef.current?.click(at)) return;
       finishGraphEdit(true);
       return;
     }
@@ -1348,7 +1349,9 @@ export function Board({
       case "kanban":
         placeKanban(p);
         return;
-      case "graph": {
+      case "graph":
+      case "numberline":
+      case "coordgrid": {
         const hit = hitTestAll(elementsRef.current, p, hitTolerance());
         if (hit?.type === "graph") {
           openGraph(hit);

@@ -29,6 +29,7 @@ import { layoutTheorem, theoremHeading, theoremNumbers } from "../src/lib/canvas
 import { parseNetlist, show, solveCircuit } from "../src/lib/math/circuit";
 import { circuitFigure } from "../src/lib/math/circuit-figure";
 import { forceFigure, forceLines, sumForces } from "../src/lib/math/forces";
+import { inequalityText, intervalNotation, measurePoints, parseInequality } from "../src/lib/canvas/plot-render";
 import { latticeOrbit } from "../src/lib/math/algebra-figures";
 import { run as runOrbit } from "../src/lib/mindmap/orbit";
 import { layoutMap } from "../src/lib/mindmap/layout";
@@ -377,6 +378,42 @@ const near = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math
   const lines = forceLines([{ name: "F", mag: 10, angle: 0, x: 0, y: 0 }], 2);
   check("working includes a = F/m", lines.some((l) => /a = \\frac/.test(l) && /= 5\\,/.test(l)), lines);
   check("diagram arrows", forceFigure([{ name: "F", mag: 10, angle: 30, x: 0, y: 0 }, { name: "G", mag: 5, angle: 90, x: 0, y: 0 }], "box", 4, "#000000", true).filter((p) => p.type === "line" && p.arrow).length === 2 + 2 + 1);
+}
+
+
+// ---- number lines and points
+{
+  const iv = (t: string) => {
+    const r = parseInequality(t, "#000000");
+    if ("error" in r) throw new Error(r.error);
+    return r.map(intervalNotation).join(" ∪ ");
+  };
+  check("a < x ≤ b", iv("-2 < x <= 3") === "(−2, 3]", iv("-2 < x <= 3"));
+  check("x > a", iv("x > 2") === "(2, ∞)");
+  check("a ≥ x", iv("3 >= x") === "(−∞, 3]", iv("3 >= x"));
+  check("unicode signs", iv("−1 ≤ x < 4") === "[−1, 4)", iv("−1 ≤ x < 4"));
+  check("reversed chain", iv("5 > x >= 1") === "[1, 5)", iv("5 > x >= 1"));
+  check("or", iv("x < 0 or x >= 3") === "(−∞, 0) ∪ [3, ∞)", iv("x < 0 or x >= 3"));
+  check("x = a", iv("x = 2") === "[2, 2]");
+  check("fractions and pi", iv("1/2 < x < pi") === "(0.5, 3.142)" || /\(0\.5, 3\.14/.test(iv("1/2 < x < pi")), iv("1/2 < x < pi"));
+  check("mixed directions is an error", "error" in (parseInequality("1 < x > 3", "#000000") as object));
+  check("empty is an error", "error" in (parseInequality("4 < x < 1", "#000000") as object));
+  check("nonsense is an error", "error" in (parseInequality("y > 2", "#000000") as object));
+  check("words back", inequalityText({ a: -2, b: 3, aOpen: true, bOpen: false, color: "#000000" }) === "−2 < x ≤ 3");
+  const tri = measurePoints(
+    [
+      { x: 0, y: 0, color: "#000000" },
+      { x: 4, y: 0, color: "#000000" },
+      { x: 0, y: 3, color: "#000000" },
+    ],
+    "polygon",
+  );
+  check("polygon perimeter and area", tri.length === 12 && tri.area === 6, tri);
+  check("path length", measurePoints([{ x: 0, y: 0, color: "#000000" }, { x: 3, y: 4, color: "#000000" }], "path").length === 5);
+  check(
+    "schema takes number lines",
+    graphElementSchema.safeParse({ id: "n", type: "graph", x: 0, y: 0, w: 600, h: 150, fns: [], xMin: -5, xMax: 5, yMin: -1, yMax: 1, grid: false, mode: "numberline", points: [{ x: 1, y: 0, color: "#000000", open: true }], intervals: [{ a: null, b: 2, aOpen: true, bOpen: false, color: "#000000" }] }).success,
+  );
 }
 
 console.log(`highermath: ${passed} passed, ${failed} failed`);
