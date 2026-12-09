@@ -169,6 +169,13 @@
       "when": 1796739650725,
       "tag": "0023_workspace_progress_sharing",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796830110522,
+      "tag": "0024_drawing_chat",
+      "breakpoints": true
     }
   ]
 }

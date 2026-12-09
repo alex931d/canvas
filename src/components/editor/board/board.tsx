@@ -74,7 +74,7 @@ import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanba
 import { MathCard, type MathState } from "../math-card";
 import { MEDIA_ACCEPT, type Style, type Tool } from "../tools";
 import { ZoomControls } from "../zoom-controls";
-import { Camera, CameraMemory, type Size } from "./camera";
+import { Camera, CameraMemory, MAX_Z, MIN_Z, type Size } from "./camera";
 import { BoardClipboard, cloneElements } from "./clipboard";
 import { DraftSession } from "./drafts";
 import { CARDS_MIME, flashcardParts, readDraggedCards, type CardText } from "./flashcards";
@@ -1005,6 +1005,17 @@ export function Board({
   const frameAround = (at: Point, content: Rect | null): Rect =>
     frameBox(at, content, propsRef.current.style.frameAspect, viewport, camRef.current.z);
 
+  const viewPoint = () => {
+    const c = camRef.current.center(canvasSize());
+    return { x: Math.round(c.x), y: Math.round(c.y), z: Math.round(camRef.current.z * 100) / 100 };
+  };
+
+  const lookAt = (at: { x: number; y: number; z: number }) => {
+    const size = canvasSize();
+    const z = Math.min(Math.max(at.z, MIN_Z), MAX_Z);
+    applyCam(new Camera(at.x - size.w / 2 / z, at.y - size.h / 2 / z, z));
+  };
+
   const goToFrame = (id: string, coveredRight = 0) => {
     const frame = elementsRef.current.find((el) => el.id === id);
     if (!frame || frame.type !== "frame") return;
@@ -1122,6 +1133,8 @@ export function Board({
     insertCode,
     captureFrame,
     goToFrame,
+    viewPoint,
+    lookAt,
     frameSelection,
     insertFiles: (files) => void insertFiles(files),
     insertTraced,

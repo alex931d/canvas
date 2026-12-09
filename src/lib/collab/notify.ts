@@ -41,7 +41,23 @@ export type HubMessage =
   /** Sharing changed: subscribers re-check what they're allowed. */
   | { t: "access"; d: string }
   /** The owner deleted the drawing. */
-  | { t: "deleted"; d: string };
+  | { t: "deleted"; d: string }
+  /** A chat message was posted (or, with `gone`, deleted). */
+  | { t: "message"; d: string; m: ChatMessage }
+  | { t: "unmessage"; d: string; id: string };
+
+/** A chat message as the people on the drawing get it. */
+export type ChatMessage = {
+  id: string;
+  /** Who wrote it (null when their account is gone), their name and picture. */
+  u: string | null;
+  n: string;
+  a: string | null;
+  body: string;
+  at: { x: number; y: number; z: number } | null;
+  /** When, ISO. */
+  ts: string;
+};
 
 export async function notify(message: HubMessage) {
   hub.receive(message);

@@ -131,6 +131,12 @@ class Hub {
       case "access":
         for (const s of [...subs]) void this.recheck(s);
         break;
+      case "message":
+        for (const s of subs) s.send("message", msg.m);
+        break;
+      case "unmessage":
+        for (const s of subs) s.send("unmessage", { id: msg.id });
+        break;
     }
   }
 
