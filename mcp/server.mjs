@@ -139,14 +139,21 @@ const item = z.discriminatedUnion("type", [
             }),
           ]),
         )
-        .min(1)
         .max(6)
+        .optional()
         .describe("Functions of x, e.g. \"x^2 - 1\", \"sin(2x)\", \"e^(-x)\", \"abs(x)\", \"sqrt(x)\", \"ln(x)\"; or objects for other kinds and calculus extras"),
       params: z
         .array(z.object({ name: z.enum(["a", "b", "c", "d", "h", "k", "m", "n", "p", "q", "s", "u", "v", "w"]), value: z.number(), min: z.number(), max: z.number() }))
         .max(5)
         .optional()
         .describe("Slider constants the functions can use"),
+      mode: z.enum(["plane", "numberline"]).optional().describe("numberline: a number line (x only); functions are ignored"),
+      points: z
+        .array(z.object({ x: z.number(), y: z.number().optional(), label: z.string().optional(), color: hex.optional(), open: z.boolean().optional() }))
+        .optional()
+        .describe("Plotted points (open: a hollow dot on a number line)"),
+      join: z.enum(["path", "polygon"]).optional().describe("Join the points in order; a polygon shows its perimeter and area"),
+      intervals: z.array(z.string()).optional().describe('Number lines: inequalities to shade, like "-2 < x <= 3" or "x < 0 or x > 4"'),
       view: z
         .object({ yaw: z.number(), pitch: z.number().min(0).max(90) })
         .optional()
@@ -178,9 +185,13 @@ const item = z.discriminatedUnion("type", [
       fill: hex.nullable().optional(),
       width: z.number().optional().describe("Outline width, default 3"),
       sketchy: z.boolean().optional().describe("Hand-drawn look"),
+      shape: z
+        .enum(["triangle", "right-triangle", "diamond", "pentagon", "hexagon", "octagon", "star", "parallelogram", "trapezoid", "rounded", "cylinder", "cube", "cloud", "heart", "speech", "arrow-right", "arrow-left", "double-arrow", "cross", "chevron"])
+        .optional()
+        .describe("Draw this shape in the box instead of a rectangle (flowcharts: diamond, parallelogram, rounded, cylinder)"),
       ...at,
     })
-    .describe("A rectangle (a box in a diagram)"),
+    .describe("A rectangle (a box in a diagram), or another shape in its box"),
   z
     .object({
       type: z.literal("ellipse"),
@@ -252,6 +263,16 @@ const item = z.discriminatedUnion("type", [
       ...at,
     })
     .describe("A definition, theorem or proof card, numbered automatically on the board (proofs end with ∎)"),
+  z
+    .object({
+      type: z.literal("code"),
+      lang: z.enum(["python", "javascript", "typescript", "java", "c", "cpp", "csharp", "sql", "html", "css", "text"]).optional().describe("Default python"),
+      source: z.string().describe("The code"),
+      title: z.string().optional(),
+      w: z.number().optional().describe("Default 560; the text size follows the width"),
+      ...at,
+    })
+    .describe("A code block with syntax colours; students can open it and run Python or JavaScript"),
 ]);
 
 const drawingId = z.string().describe("The drawing's id, from list_drawings or create_drawing");

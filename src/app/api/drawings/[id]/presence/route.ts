@@ -24,7 +24,7 @@ const DRAFT_TYPES = new Set(["stroke", "eraser", "line", "rect", "ellipse", "gra
 const draftSchema = z
   .object({ from: z.number().int().min(0).max(40_000), el: elementSchema })
   .refine((d) => DRAFT_TYPES.has(d.el.type), "Not something drawn by dragging")
-  .refine((d) => !("points" in d.el) || d.el.points.length <= MAX_PIECE_COORDS, "Too many points in one piece");
+  .refine((d) => !("points" in d.el) || (d.el.points?.length ?? 0) <= MAX_PIECE_COORDS, "Too many points in one piece");
 const bodySchema = z.object({
   clientId: clientIdSchema,
   cursor: z.object({ x: coord, y: coord }).nullable(),

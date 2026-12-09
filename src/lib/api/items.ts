@@ -1,4 +1,5 @@
 import "server-only";
+import { SHAPE_KINDS } from "@/lib/canvas/shapes";
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -7,7 +8,10 @@ import { kanbanMinWidth } from "@/lib/canvas/kanban";
 import {
   elementSchema,
   graphFunctionSchema,
+  type GraphInterval,
+  type GraphPoint,
   THEOREM_KIND_NAMES,
+  CODE_LANG_NAMES,
   graphParamSchema,
   type GraphFunction,
   type CanvasElement,
@@ -18,6 +22,8 @@ import {
 } from "@/lib/canvas/schema";
 import { fnError, fnOfX, kindOf } from "@/lib/canvas/graph-render";
 import { canvasTextMeasure, theoremHeight } from "@/lib/canvas/theorem-render";
+import { inequalityText, parseInequality } from "@/lib/canvas/plot-render";
+import { codeHeight } from "@/lib/canvas/code-render";
 import { mindmapSize } from "@/lib/mindmap/draw";
 import { run as runOrbit } from "@/lib/mindmap/orbit";
 import { errorMessage, texSource, typesetMath } from "@/lib/math/layout";
@@ -74,6 +80,8 @@ export const itemSchema = z.discriminatedUnion("type", [
     fill: hex.nullable().optional(),
     width: z.number().min(0.5).max(60).optional(),
     sketchy: z.boolean().optional(),
+    /** Another shape in the box: triangle, diamond, star, hexagon, cloud, speech, arrow-right… */
+    shape: z.enum(SHAPE_KINDS).optional(),
     ...at,
   }),
   z.object({
@@ -113,8 +121,19 @@ export const itemSchema = z.discriminatedUnion("type", [
     type: z.literal("graph"),
     functions: z
       .array(z.union([z.string().trim().min(1).max(200), graphFunctionSchema.extend({ color: hex.optional() })]))
-      .min(1)
-      .max(6),
+      .max(6)
+      .default([]),
+    /** "numberline" for a number line (x only); a coordinate plane otherwise. */
+    mode: z.enum(["plane", "numberline"]).optional(),
+    /** Plotted points, like { x: 2, y: 3, label: "A" }; open: true for a hollow dot. */
+    points: z
+      .array(z.object({ x: num, y: num.default(0), label: z.string().max(12).optional(), color: hex.optional(), open: z.boolean().optional() }))
+      .max(40)
+      .optional(),
+    /** Join the points in order: "path" or "polygon". */
+    join: z.enum(["path", "polygon"]).optional(),
+    /** Number lines: inequalities to shade, like "-2 < x <= 3" or "x < 0 or x > 4". */
+    intervals: z.array(z.string().trim().min(1).max(80)).max(6).optional(),
     /** Slider constants the functions can use, like { name: "a", value: 1, min: -5, max: 5 }. */
     params: z.array(graphParamSchema).max(5).optional(),
     /** For 3D surfaces: degrees turned round z, and tilted above the floor. */
@@ -154,6 +173,15 @@ export const itemSchema = z.discriminatedUnion("type", [
     /** Orbit code: map "Title" do node "Idea" … end (see the mind map editor's reference). */
     code: z.string().trim().min(1).max(20_000),
     w: z.number().min(120).max(8000).optional(),
+    ...at,
+  }),
+  z.object({
+    type: z.literal("code"),
+    /** python, javascript, typescript, java, c, cpp, csharp, sql, html, css or text. */
+    lang: z.enum(CODE_LANG_NAMES).default("python"),
+    source: z.string().min(1).max(20_000),
+    title: z.string().trim().max(80).optional(),
+    w: z.number().min(200).max(4000).optional(),
     ...at,
   }),
   z.object({
@@ -309,6 +337,7 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
             w: item.w,
             h: item.h,
             ...sketch(item.sketchy),
+            ...(item.type === "rect" && item.shape ? { shape: item.shape } : {}),
           },
         ],
         positioned,
@@ -353,8 +382,23 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
       const params = item.params?.length ? item.params : undefined;
       if (params && new Set(params.map((p) => p.name)).size !== params.length) throw new ItemError(index, "Each slider needs its own name.");
       for (const p of params ?? []) if (!(p.max > p.min)) throw new ItemError(index, `Slider ${p.name} must go from low to high.`);
+      const line = item.mode === "numberline";
+      if (!line && fns.length === 0 && !item.points?.length) throw new ItemError(index, "A graph needs a function or some points.");
+      const points: GraphPoint[] = (item.points ?? []).map((p) => ({
+        x: p.x,
+        y: line ? 0 : p.y,
+        color: p.color ?? GRAPH_COLORS[0],
+        ...(p.label ? { label: p.label } : {}),
+        ...(line && p.open ? { open: true } : {}),
+      }));
+      const intervals: GraphInterval[] = [];
+      for (const [k, text] of (item.intervals ?? []).entries()) {
+        const r = parseInequality(text, GRAPH_COLORS[(k + 1) % GRAPH_COLORS.length]);
+        if ("error" in r) throw new ItemError(index, r.error);
+        intervals.push(...r);
+      }
       const compiled: ((x: number) => number)[] = [];
-      for (const f of fns) {
+      for (const f of line ? [] : fns) {
         const err = fnError({ params }, f);
         if (err) throw new ItemError(index, `“${f.expr}” can't be graphed: ${err}`);
         if (kindOf(f) === "y") compiled.push(fnOfX({ params }, f) as (x: number) => number);
@@ -363,7 +407,7 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
       if (!(xMax > xMin)) throw new ItemError(index, "xRange must go from low to high, like [-10, 10].");
       const surface = fns.some((f) => f.kind === "surface");
       // A surface's window is x by y: square by default.
-      const [yMin, yMax] = item.yRange ?? (surface ? [xMin, xMax] : compiled.length ? autoRange(compiled, xMin, xMax) : [xMin * 0.75, xMax * 0.75]);
+      const [yMin, yMax] = item.yRange ?? (line ? [-1, 1] : !compiled.length && points.length ? [xMin, xMax] : surface ? [xMin, xMax] : compiled.length ? autoRange(compiled, xMin, xMax) : [xMin * 0.75, xMax * 0.75]);
       if (!(yMax > yMin)) throw new ItemError(index, "yRange must go from low to high, like [-5, 5].");
       return {
         elements: [
@@ -372,9 +416,13 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
             type: "graph",
             x,
             y,
-            w: item.w ?? 480,
-            h: item.h ?? 360,
-            fns,
+            w: item.w ?? (line ? 640 : 480),
+            h: item.h ?? (line ? 150 : 360),
+            fns: line ? [] : fns,
+            ...(line ? { mode: "numberline" as const } : {}),
+            ...(points.length ? { points } : {}),
+            ...(!line && item.join && points.length > 1 ? { join: item.join } : {}),
+            ...(intervals.length ? { intervals: intervals.slice(0, 6) } : {}),
             ...(params ? { params } : {}),
             ...(surface ? { view: item.view ?? { yaw: -35, pitch: 28 } } : {}),
             xMin,
@@ -393,6 +441,11 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
       const w = item.w ?? natural.w;
       const h = r1((natural.h * w) / natural.w);
       return { elements: [{ id: id(), type: "mindmap", x, y, w, h, source: item.code }], positioned };
+    }
+    case "code": {
+      const w = item.w ?? 560;
+      const block = { lang: item.lang, source: item.source, ...(item.title ? { title: item.title } : {}), w };
+      return { elements: [{ id: id(), type: "code", x, y, ...block, h: codeHeight(block) }], positioned };
     }
     case "theorem": {
       const w = item.w ?? 560;
@@ -524,6 +577,10 @@ export function describeElement(el: CanvasElement) {
         }),
         ...(el.params?.length ? { params: el.params } : {}),
         ...(el.view ? { view: el.view } : {}),
+        ...(el.mode === "numberline" ? { mode: "numberline" } : {}),
+        ...(el.points?.length ? { points: el.points } : {}),
+        ...(el.join ? { join: el.join } : {}),
+        ...(el.intervals?.length ? { intervals: el.intervals.map(inequalityText) } : {}),
         xRange: [el.xMin, el.xMax],
         yRange: [el.yMin, el.yMax],
       };
@@ -537,11 +594,13 @@ export function describeElement(el: CanvasElement) {
       return { ...base, code: el.source };
     case "theorem":
       return { ...base, kind: el.kind, title: el.title, body: el.body };
+    case "code":
+      return { ...base, lang: el.lang, title: el.title, source: el.source, ...(el.output !== undefined ? { output: el.output } : {}) };
     case "line":
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":
     case "ellipse":
-      return { ...base, color: el.color, fill: el.fill };
+      return { ...base, color: el.color, fill: el.fill, ...(el.type === "rect" && el.shape ? { shape: el.shape } : {}) };
     case "stroke":
       return { ...base, type: "pen", color: el.color, points: el.points.length / 2 };
     default:

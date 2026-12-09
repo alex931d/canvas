@@ -98,7 +98,9 @@ export function SelectionToolbar({
               ? "Edit mind map"
               : el?.type === "theorem"
                 ? "Edit card"
-                : null;
+                : el?.type === "code"
+                  ? "Edit code"
+                  : null;
   const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (
     <div

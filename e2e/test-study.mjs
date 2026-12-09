@@ -228,6 +228,54 @@ await synced();
 const surf = elements(id).find((e) => e.type === "graph");
 check("the surface and its view are saved", surf?.fns[0].kind === "surface" && surf.view && Math.abs(surf.view.yaw - -35) > 20, JSON.stringify({ fns: surf?.fns[0], view: surf?.view }));
 
+// a number line: click to plot, type an interval
+const graphCount = () => elements(id).filter((e) => e.type === "graph").length;
+const g0 = graphCount();
+await page.keyboard.press("Escape");
+await page.keyboard.press("b");
+await page.mouse.click(b.x + 400, b.y + 560);
+check("the number line tool makes one and opens it", await waitFor(async () => !!(await page.$("[data-testid=graph-points]")) && graphCount() === g0 + 1));
+const nl = elements(id).find((e) => e.type === "graph" && e.mode === "numberline");
+const dlg = await (await page.$("[role=dialog][aria-label=Graph]")).boundingBox();
+// Two clicks on the line, away from the popover.
+const clickXs = [b.x + 200, b.x + 330].filter((x) => x < dlg.x - 10 || x > dlg.x + dlg.width + 10);
+for (const x of clickXs) await page.mouse.click(x, b.y + 560);
+check("clicks plot points on it", (await page.$$("[data-testid=graph-points] input[aria-label$=' label']")).length === clickXs.length, clickXs.length);
+await (await button("Add an interval")).click();
+await page.type("[aria-label='Interval 1']", "-2 < x <= 3");
+check("an inequality shows in interval notation", await waitFor(async () => /\(−2, 3\]/.test(await page.$eval("[data-testid=graph-intervals]", (d) => d.innerText))));
+await (await button("Done")).click();
+await synced();
+const savedNl = elements(id).find((e) => e.id === nl?.id);
+check(
+  "the number line keeps its points and interval",
+  savedNl?.mode === "numberline" && savedNl.points?.length === clickXs.length && savedNl.points[0].label === "A" && savedNl.intervals?.[0].a === -2 && savedNl.intervals[0].bOpen === false,
+  JSON.stringify(savedNl),
+);
+
+// a coordinate grid: three points joined into a triangle
+await page.keyboard.press("j");
+await page.mouse.click(b.x + 1150, b.y + 420);
+await waitFor(async () => graphCount() === g0 + 2);
+const grid = elements(id).filter((e) => e.type === "graph").find((e) => e.id !== nl?.id && e.fns.length === 0 && e.mode !== "numberline");
+await page.waitForSelector("[data-testid=graph-points]");
+for (const [x, y] of [["0", "0"], ["4", "0"], ["0", "3"]]) {
+  await (await button("Add a point")).click();
+  const n = (await page.$$("[data-testid=graph-points] input[aria-label$=' x']")).length;
+  await page.click(`[aria-label='Point ${n} x']`, { count: 3 });
+  await page.keyboard.type(x);
+  await page.click(`[aria-label='Point ${n} y']`, { count: 3 });
+  await page.keyboard.type(y);
+}
+const [polygonBtn] = await page.$$("xpath/.//*[@aria-label='Join the points']//button[normalize-space()='Polygon']");
+await polygonBtn.click();
+check("a polygon shows its perimeter and area", await waitFor(async () => /Perimeter 12, area 6/.test(await page.$eval("[data-testid=graph-measure]", (d) => d.innerText).catch(() => ""))));
+await (await button("Done")).click();
+await synced();
+const savedGrid = elements(id).find((e) => e.id === grid?.id);
+check("and it's saved joined up", savedGrid?.join === "polygon" && savedGrid.points?.length === 3, JSON.stringify(savedGrid));
+
+
 // ------------------------------------------------------------ chemistry panel
 await page.click("button[aria-label=Chemistry]");
 const panel = "[data-ui=side-panel]";
@@ -318,6 +366,43 @@ const bad = await page.evaluate(async () => {
   return (await fetch("/api/flashcards", { method: "POST", body: form })).status;
 });
 check("a card needs something on both sides", bad === 422, String(bad));
+
+// ------------------------------------------------------------ code blocks
+await page.mouse.click(b.x + 10, b.y + 700);
+// a code block: write JavaScript, run it, keep the output
+await page.keyboard.press("Escape");
+await page.keyboard.press("q");
+check("Q makes a code block and opens its editor", !!(await page.waitForSelector("[data-testid=code-editor] .cm-content", { timeout: 8000 }).catch(() => null)));
+check("it starts with some Python", /def greet/.test(await page.$eval("[data-testid=code-editor] .cm-content", (d) => d.innerText)));
+await page.select("[data-testid=code-lang]", "javascript");
+check("changing the language swaps the starter", await waitFor(async () => /squares/.test(await page.$eval("[data-testid=code-editor] .cm-content", (d) => d.innerText))));
+await page.click("[data-testid=code-run]");
+check("Run runs it and shows what it logs", await waitFor(async () => /\[1,4,9,16\]/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 8000));
+// An endless loop is stopped.
+await page.click("[data-testid=code-editor] .cm-content");
+await page.keyboard.down("Control");
+await page.keyboard.press("a");
+await page.keyboard.up("Control");
+await page.keyboard.type("while (true) {}");
+await page.click("[data-testid=code-run]");
+check("a run that never ends is stopped", await waitFor(async () => /Stopped after 5 seconds/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 9000));
+await page.click("[data-testid=code-editor] .cm-content");
+await page.keyboard.down("Control");
+await page.keyboard.press("a");
+await page.keyboard.up("Control");
+await page.keyboard.type("console.log(6 * 7)");
+await page.keyboard.down("Control");
+await page.keyboard.press("Enter");
+await page.keyboard.up("Control");
+check("Ctrl+Enter runs it too", await waitFor(async () => /^\s*OUTPUT[\s\S]*42/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 8000));
+await page.click("[data-testid=code-done]");
+await synced();
+const codeBlock = elements(id).find((e) => e.type === "code");
+check("the block keeps its code and output", codeBlock?.lang === "javascript" && /6 \* 7/.test(codeBlock.source) && codeBlock.output?.trim() === "42" && !codeBlock.outputError, JSON.stringify(codeBlock));
+// Out of the way of what comes next.
+await page.keyboard.press("Delete");
+await synced();
+check("and is deleted like anything else", !elements(id).some((e) => e.type === "code"));
 
 // ------------------------------------------------------------ studying
 await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });

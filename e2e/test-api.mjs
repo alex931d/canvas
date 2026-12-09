@@ -216,6 +216,18 @@ const thmItem = await api("POST", `/drawings/${id}/items`, {
 });
 check("theorem cards can be added", thmItem.status === 201, JSON.stringify(thmItem.json).slice(0, 200));
 check("and are listed with their words", elements(id).some((e) => e.type === "theorem" && e.title === "Lagrange" && e.h > 50));
+const nlItem = await api("POST", `/drawings/${id}/items`, {
+  token,
+  body: { items: [{ type: "graph", mode: "numberline", points: [{ x: 1, label: "A" }], intervals: ["x < 0 or x >= 3"] }, { type: "graph", points: [{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 0, y: 3 }], join: "polygon" }], place: { x: 6000, y: 6000 } },
+});
+check("number lines and plotted points can be added", nlItem.status === 201, JSON.stringify(nlItem.json).slice(0, 200));
+const badIneq = await api("POST", `/drawings/${id}/items`, { token, body: { items: [{ type: "graph", mode: "numberline", intervals: ["y > 2"] }] } });
+check("and a bad inequality is explained", badIneq.status === 422 && /Can't read/.test(badIneq.json?.error), badIneq.json?.error);
+const codeItem = await api("POST", `/drawings/${id}/items`, {
+  token,
+  body: { items: [{ type: "code", lang: "javascript", title: "Squares", source: "console.log([1,2,3].map((n) => n * n));" }], place: { x: 7000, y: 7000 } },
+});
+check("code blocks can be added", codeItem.status === 201 && elements(id).some((e) => e.type === "code" && e.title === "Squares" && e.h > 40), JSON.stringify(codeItem.json).slice(0, 200));
 const noSlider = await api("POST", `/drawings/${id}/items`, { token, body: { items: [{ type: "graph", functions: ["k x"] }] } });
 check("and a letter with no slider is an error", noSlider.status === 422, noSlider.json?.error);
 const notJson = await api("POST", `/drawings/${id}/items`, { token, body: "{nope" });
@@ -316,7 +328,7 @@ check(
 );
 const addTool = (await claude.listTools()).tools.find((t) => t.name === "add_to_drawing");
 const itemTypes = addTool.inputSchema.properties.items.items.anyOf?.map((s) => s.properties.type.const) ?? addTool.inputSchema.properties.items.items.oneOf?.map((s) => s.properties.type.const);
-check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide,mindmap,theorem", itemTypes?.join());
+check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide,mindmap,theorem,code", itemTypes?.join());
 check("and it tells Claude how to use it", /add_to_drawing/.test(claude.getInstructions() ?? "") && /LaTeX/.test(claude.getInstructions() ?? ""));
 const createdByClaude = await claude.callTool({ name: "create_drawing", arguments: { title: "Made by Claude" } });
 const claudeDrawing = JSON.parse(text(createdByClaude).split("\n\n").slice(1).join("\n\n"));
