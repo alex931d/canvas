@@ -777,6 +777,8 @@ export type MapNode = {
   side: "left" | "right" | null;
   id: string | null;
   bold: boolean;
+  /** Its branch is folded away (only a count of what's in it shows). */
+  folded: boolean;
   children: MapNode[];
   depth: number;
   /** Where its code is; null for nodes made by a function or loop more than once. */
@@ -785,8 +787,12 @@ export type MapNode = {
   runs: number;
 };
 export type MapLink = { from: MapNode; to: MapNode; label: string | null; color: string | null; at: Pos };
-/** How the map is laid out: branches either side (a mind map), a tree growing down, or a Hasse diagram. */
-export const MAP_LAYOUTS = ["mind", "tree", "hasse"] as const;
+/**
+ * How the map is laid out: branches either side (a mind map), a tree growing
+ * down, an org chart, rings round the centre (radial), events along a line
+ * (timeline), causes along a spine (fishbone), or a Hasse diagram.
+ */
+export const MAP_LAYOUTS = ["mind", "tree", "org", "radial", "timeline", "fishbone", "hasse"] as const;
 export type MapLayoutKind = (typeof MAP_LAYOUTS)[number];
 export type MindMap = { root: MapNode; links: MapLink[]; nodes: MapNode[]; output: string[]; layout: MapLayoutKind };
 
@@ -1125,6 +1131,7 @@ class Interp {
       side: null,
       id: null,
       bold: false,
+      folded: false,
       children: [],
       depth: parent ? parent.depth + 1 : 0,
       src: s.syntax,
@@ -1171,13 +1178,16 @@ class Interp {
         case "bold":
           n.bold = truthy(v);
           break;
+        case "folded":
+          n.folded = truthy(v);
+          break;
         case "layout":
           if (n.depth !== 0) this.err("Only the map has a layout: put it in map \"…\" { layout = \"tree\" }", at);
-          if (typeof v !== "string" || !(MAP_LAYOUTS as readonly string[]).includes(v)) this.err('layout is "mind", "tree" or "hasse"', at);
+          if (typeof v !== "string" || !(MAP_LAYOUTS as readonly string[]).includes(v)) this.err(`layout is ${MAP_LAYOUTS.map((l) => `"${l}"`).join(", ").replace(/, ([^,]*)$/, " or $1")}`, at);
           this.layout = v as MapLayoutKind;
           break;
         default:
-          this.err(`A ${n.depth === 0 ? "map" : "node"} has no option “${toStr(k as Value)}”: use color, shape, note, id, side or bold${n.depth === 0 ? ", or layout" : ""}`, at);
+          this.err(`A ${n.depth === 0 ? "map" : "node"} has no option “${toStr(k as Value)}”: use color, shape, note, id, side, bold or folded${n.depth === 0 ? ", or layout" : ""}`, at);
       }
     }
   }
