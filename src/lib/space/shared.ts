@@ -5,7 +5,7 @@ import { z } from "zod";
  * by the server and the client, so no server-only imports.
  */
 
-/** Built-in cover pictures, in public/covers (made by scripts/make-covers.py). */
+/** Built-in cover pictures, in public/covers (the first six made by scripts/make-covers.py). */
 export const COVERS = [
   { name: "dusk", label: "Dusk rooftops" },
   { name: "night", label: "City at night" },
@@ -13,6 +13,15 @@ export const COVERS = [
   { name: "lavender", label: "Lavender hills" },
   { name: "rain", label: "Rainy street" },
   { name: "ocean", label: "Ocean dawn" },
+  // Animated pixel art (public/covers, from looping GIFs).
+  { name: "overgrown", label: "Overgrown city" },
+  { name: "window", label: "Rain on the window" },
+  { name: "neon", label: "Neon alley" },
+  { name: "campfire", label: "Campfire" },
+  { name: "shop", label: "Corner shop" },
+  { name: "lake", label: "Lake cabin" },
+  { name: "stream", label: "Forest stream" },
+  { name: "castle", label: "Autumn castle" },
 ] as const;
 export type CoverName = (typeof COVERS)[number]["name"];
 

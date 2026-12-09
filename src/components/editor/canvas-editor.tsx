@@ -303,6 +303,17 @@ export function CanvasEditor({
   const [codeId, setCodeId] = useState<string | null>(null);
   const codeEl = codeId ? elements.find((e): e is CodeElement => e.id === codeId && e.type === "code") : undefined;
   const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
+  // An editor whose element is deleted (by you, someone else, or undo) closes.
+  const [seenElements, setSeenElements] = useState(elements);
+  if (seenElements !== elements) {
+    setSeenElements(elements);
+    const now = new Set(elements.map((e) => e.id));
+    const before = new Set(seenElements.map((e) => e.id));
+    const gone = (id: string | null) => !!id && before.has(id) && !now.has(id);
+    if (gone(codeId)) setCodeId(null);
+    if (gone(mindmapId)) setMindmapId(null);
+    if (gone(theoremEditId)) setTheoremEditId(null);
+  }
   const testKey = useRef(0);
   const setChemOpen = (open: boolean) => {
     setChemOpenState(open);
@@ -348,6 +359,13 @@ export function CanvasEditor({
       setStudyOpenState(false);
     }
   };
+  // The chat button shows once there's someone to talk to: on a drawing
+  // shared with you, when others are here, or when there are messages.
+  const { load: loadTalk } = talk;
+  useEffect(() => {
+    if (!browser) void loadTalk();
+  }, [browser, loadTalk]);
+  const chatShown = talkOpen || role !== "owner" || peers.length > 0 || talk.messages.length > 0;
   const setTalkOpen = (open: boolean) => {
     setTalkOpenState(open);
     if (open) {
@@ -1220,7 +1238,7 @@ export function CanvasEditor({
 
           <PeerAvatars peers={peers} />
 
-          {browser ? null : (
+          {browser || !chatShown ? null : (
             <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
               <Button
                 variant="light"

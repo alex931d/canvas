@@ -81,7 +81,7 @@ check("the space is named after you, with a line under it", (await text(page, "[
 check("the week's strip shows seven days, today outlined", (await page.$$("[data-testid=week-strip] li")).length === 7 && (await waitFor(() => page.$("[data-testid=week-strip] li[aria-label$='(today)'] .ring-1"))));
 await tap("[data-testid=edit-space]");
 await page.waitForSelector("#space-title");
-await page.$$eval("[aria-label=Cover] [role=radio]", (rs) => rs.find((r) => r.getAttribute("aria-label") === "City at night").click());
+await page.$$eval("[aria-label=Cover] [role=radio]", (rs) => rs.find((r) => r.getAttribute("aria-label") === "Neon alley").click());
 await page.$$eval("[aria-label=Icon] [role=radio]", (rs) => rs.find((r) => r.getAttribute("aria-label") === "🧠").click());
 await page.$eval("#space-title", (i) => (i.value = ""));
 await page.type("#space-title", "Exam season HQ");
@@ -89,7 +89,8 @@ await page.$eval("#space-quote", (i) => (i.value = ""));
 await page.type("#space-quote", "One step at a time.");
 await tap("[data-testid=space-save]");
 check("changing the cover, icon, name and line saves them", await waitFor(async () => (await text(page, "[data-testid=space-title]")) === "Exam season HQ"));
-check("with the night cover", await page.$eval("header img", (i) => i.getAttribute("src") === "/covers/night.webp"));
+const coverSrc = await page.$eval("header img", (i) => i.getAttribute("src"));
+check("with the animated neon cover", coverSrc === "/covers/neon.webp", coverSrc);
 // Your own picture.
 await noDialog();
 await tap("[data-testid=edit-space]");
