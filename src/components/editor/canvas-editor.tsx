@@ -289,6 +289,17 @@ export function CanvasEditor({
   const [codeId, setCodeId] = useState<string | null>(null);
   const codeEl = codeId ? elements.find((e): e is CodeElement => e.id === codeId && e.type === "code") : undefined;
   const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
+  // An editor whose element is deleted (by you, someone else, or undo) closes.
+  const [seenElements, setSeenElements] = useState(elements);
+  if (seenElements !== elements) {
+    setSeenElements(elements);
+    const now = new Set(elements.map((e) => e.id));
+    const before = new Set(seenElements.map((e) => e.id));
+    const gone = (id: string | null) => !!id && before.has(id) && !now.has(id);
+    if (gone(codeId)) setCodeId(null);
+    if (gone(mindmapId)) setMindmapId(null);
+    if (gone(theoremEditId)) setTheoremEditId(null);
+  }
   const testKey = useRef(0);
   const setChemOpen = (open: boolean) => {
     setChemOpenState(open);
