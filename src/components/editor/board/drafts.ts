@@ -88,9 +88,11 @@ export class DraftSession {
         break;
       case "rect":
       case "ellipse":
+      case "shape":
         draft = {
           id,
-          type: tool,
+          type: tool === "ellipse" ? "ellipse" : "rect",
+          ...(tool === "shape" ? { shape: s.shapeKind } : {}),
           color: s.color,
           size: s.shapeSize,
           fill: s.fill ? s.color : null,

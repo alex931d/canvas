@@ -1,4 +1,5 @@
 import { getStroke } from "perfect-freehand";
+import { HAS_INNER_LINES, shapePath, type ShapeKind } from "./shapes";
 import rough from "roughjs";
 import type { Options as RoughOptions } from "roughjs/bin/core";
 import { drawMathLayout, mathEntry, texSource } from "@/lib/math/layout";
@@ -132,6 +133,20 @@ function svgPathFromOutline(points: number[][]): string {
   return d + " Z";
 }
 
+/** A shape's closed outline (to fill and stroke), and any lines drawn inside it. */
+const shapeCache = new Map<string, { outline: string; inner: string | null }>();
+function shapeParts(kind: ShapeKind, r: { x: number; y: number; w: number; h: number }) {
+  const key = `${kind} ${r.x} ${r.y} ${r.w} ${r.h}`;
+  const hit = shapeCache.get(key);
+  if (hit) return hit;
+  const d = shapePath(kind, r.x, r.y, Math.max(r.w, 0.5), Math.max(r.h, 0.5));
+  const split = HAS_INNER_LINES.has(kind) ? d.indexOf(" M", 1) : -1;
+  const parts = split > 0 ? { outline: d.slice(0, split), inner: d.slice(split + 1) } : { outline: d, inner: null };
+  if (shapeCache.size > 500) shapeCache.clear();
+  shapeCache.set(key, parts);
+  return parts;
+}
+
 // ------------------------------------------------------------ rough.js
 
 type RoughPiece = { path: Path2D; stroke?: string; fill?: string; width: number };
@@ -168,11 +183,15 @@ function roughPieces(el: ShapeElement | LineElement): RoughPiece[] {
           hachureGap: Math.max(4, el.size * 3),
         }
       : opts;
-    drawables = [
-      el.type === "rect"
-        ? generator.rectangle(r.x, r.y, r.w, r.h, fillOpts)
-        : generator.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, fillOpts),
-    ];
+    if (el.type === "rect" && el.shape) {
+      const { outline, inner } = shapeParts(el.shape, r);
+      drawables = [generator.path(outline, fillOpts), ...(inner ? [generator.path(inner, opts)] : [])];
+    } else
+      drawables = [
+        el.type === "rect"
+          ? generator.rectangle(r.x, r.y, r.w, r.h, fillOpts)
+          : generator.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w, r.h, fillOpts),
+      ];
   }
   const pieces = drawables.flatMap((d) =>
     generator.toPaths(d).map((p) => ({
@@ -258,6 +277,17 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
       const r = normalizeRect(el.x, el.y, el.w, el.h);
       ctx.strokeStyle = el.color;
       ctx.lineWidth = el.size;
+      if (el.type === "rect" && el.shape) {
+        const { outline, inner } = shapeParts(el.shape, r);
+        const path = new Path2D(outline);
+        if (el.fill) {
+          ctx.fillStyle = el.fill;
+          ctx.fill(path);
+        }
+        ctx.stroke(path);
+        if (inner) ctx.stroke(new Path2D(inner));
+        break;
+      }
       ctx.beginPath();
       if (el.type === "rect") ctx.rect(r.x, r.y, r.w, r.h);
       else ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
@@ -532,7 +562,7 @@ function drawTraced(ctx: Ctx, el: CanvasElement, env: RenderEnv, t: number) {
       break;
     case "rect":
     case "ellipse":
-      if (!el.sketch) {
+      if (!el.sketch && !(el.type === "rect" && el.shape)) {
         traceOutline(ctx, el, t);
         return;
       }

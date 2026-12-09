@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SHAPE_KINDS } from "./shapes";
 
 /**
  * Shape of a drawing as stored in the `drawings.data` JSONB column.
@@ -78,9 +79,11 @@ export const rectElementSchema = z.object({
   w: coord,
   h: coord,
   sketch: sketchSchema.optional(),
+  /** Another shape in the same box (a rectangle without one). */
+  shape: z.enum(SHAPE_KINDS).optional(),
 });
 
-export const ellipseElementSchema = rectElementSchema.extend({
+export const ellipseElementSchema = rectElementSchema.omit({ shape: true }).extend({
   type: z.literal("ellipse"),
 });
 

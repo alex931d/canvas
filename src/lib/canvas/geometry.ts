@@ -214,7 +214,8 @@ export function hitTest(el: CanvasElement, p: Point, tol: number): boolean {
     }
     case "rect": {
       const r = normalizeRect(el.x, el.y, el.w, el.h);
-      if (el.fill) return pointInRect(p, padRect(r, tol));
+      // Other shapes are picked anywhere in their box.
+      if (el.fill || el.shape) return pointInRect(p, padRect(r, tol));
       const e = el.size / 2 + tol;
       return pointInRect(p, padRect(r, e)) && !pointInRect(p, padRect(r, -e));
     }
