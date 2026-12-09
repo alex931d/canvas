@@ -178,9 +178,13 @@ const item = z.discriminatedUnion("type", [
       fill: hex.nullable().optional(),
       width: z.number().optional().describe("Outline width, default 3"),
       sketchy: z.boolean().optional().describe("Hand-drawn look"),
+      shape: z
+        .enum(["triangle", "right-triangle", "diamond", "pentagon", "hexagon", "octagon", "star", "parallelogram", "trapezoid", "rounded", "cylinder", "cube", "cloud", "heart", "speech", "arrow-right", "arrow-left", "double-arrow", "cross", "chevron"])
+        .optional()
+        .describe("Draw this shape in the box instead of a rectangle (flowcharts: diamond, parallelogram, rounded, cylinder)"),
       ...at,
     })
-    .describe("A rectangle (a box in a diagram)"),
+    .describe("A rectangle (a box in a diagram), or another shape in its box"),
   z
     .object({
       type: z.literal("ellipse"),

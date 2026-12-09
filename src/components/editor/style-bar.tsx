@@ -12,6 +12,7 @@ import {
   ToggleGroupItem,
 } from "@/components/kit";
 import type { Brush as BrushKind, FontKind, Sketch } from "@/lib/canvas/schema";
+import { SHAPE_KINDS, SHAPE_LABELS, shapePath, type ShapeKind } from "@/lib/canvas/shapes";
 import { cn } from "@/lib/utils";
 import { FRAME_ASPECTS, SWATCHES, isShapeTool, type EraserMode, type FrameAspect, type Style, type Tool } from "./tools";
 
@@ -232,6 +233,13 @@ export function StyleBar({
         </label>
       ) : null}
 
+      {tool === "shape" ? (
+        <>
+          <Separator orientation="vertical" className="h-6!" />
+          <ShapePicker value={style.shapeKind} onChange={(shapeKind) => onChange({ shapeKind })} />
+        </>
+      ) : null}
+
       {isShapeTool(tool) ? (
         <>
           <Separator orientation="vertical" className="h-6!" />
@@ -257,7 +265,7 @@ export function StyleBar({
               />
             </label>
           ) : null}
-          {tool === "rect" || tool === "ellipse" ? (
+          {tool === "rect" || tool === "ellipse" || tool === "shape" ? (
             <>
               <Toggle size="sm" pressed={style.fill} onPressedChange={(v) => onChange({ fill: v })}>
                 Fill
@@ -279,5 +287,51 @@ export function StyleBar({
         </>
       ) : null}
     </div>
+  );
+}
+
+/** A small drawing of a shape, for the picker. */
+function ShapeIcon({ kind, className }: { kind: ShapeKind; className?: string }) {
+  return (
+    <svg viewBox="-2 -2 28 28" className={cn("size-5", className)} aria-hidden>
+      <path d={shapePath(kind, 0, kind === "arrow-right" || kind === "arrow-left" || kind === "double-arrow" ? 4 : 0, 24, kind.includes("arrow") ? 16 : 24)} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Which shape the Other shapes tool draws: a grid of them in a popover. */
+function ShapePicker({ value, onChange }: { value: ShapeKind; onChange: (k: ShapeKind) => void }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Shape: ${SHAPE_LABELS[value]}`}
+          data-testid="shape-picker"
+          className="flex h-8 items-center gap-2 rounded-md border px-2 text-xs hover:bg-muted"
+        >
+          <ShapeIcon kind={value} />
+          {SHAPE_LABELS[value]}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto p-2">
+        <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label="Shape">
+          {SHAPE_KINDS.map((k) => (
+            <button
+              key={k}
+              type="button"
+              role="radio"
+              aria-checked={k === value}
+              aria-label={SHAPE_LABELS[k]}
+              title={SHAPE_LABELS[k]}
+              onClick={() => onChange(k)}
+              className={cn("grid size-10 place-items-center rounded-md hover:bg-muted", k === value && "bg-muted ring-1 ring-foreground/30")}
+            >
+              <ShapeIcon kind={k} />
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

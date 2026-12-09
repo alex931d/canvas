@@ -53,7 +53,7 @@ check(
   !(await page.evaluate(() => [...document.querySelectorAll("aside")].some((a) => a.checkVisibility()))),
 );
 const slots = await page.$$eval(`${DOCK} [data-items]`, (s) => s.map((n) => n.dataset.items));
-check("six slots hold every tool", slots.length === 6 && slots.join(",").split(",").length === 17, slots.join(" | "));
+check("six slots hold every tool", slots.length === 6 && slots.join(",").split(",").length === 18, slots.join(" | "));
 check("the pen is on to start with", (await active(page)) === "Pen");
 const box = await page.$eval(DOCK, (d) => {
   const r = d.getBoundingClientRect();
@@ -63,7 +63,7 @@ check("one row, no scrolling", box.h < 60 && !box.scroll, JSON.stringify(box));
 
 await page.click(`${DOCK} button[aria-label='More shapes']`);
 await page.waitForSelector("[data-ui=menu]");
-check("a group's arrow lists its tools, with their keys", (await menuItems(page)).join(",") === "Rectangle,Ellipse,Line,Arrow");
+check("a group's arrow lists its tools, with their keys", (await menuItems(page)).join(",") === "Rectangle,Ellipse,Other shapes,Line,Arrow", (await menuItems(page)).join(","));
 const [ellipse] = await page.$$("xpath/.//*[@data-ui='menu']//*[@role='menuitem'][contains(., 'Ellipse')]");
 await ellipse.click();
 await sleep(150);
@@ -108,6 +108,30 @@ check(
   await waitFor(async () => (await page.$eval("[data-testid=board]", (b) => b.getAttribute("aria-label"))).includes("with 0 items")),
 );
 check("and Redo is there", !(await page.$eval(`${DOCK} button[aria-label='Redo']`, (b) => b.disabled)));
+
+// ------------------------------------------------------------ other shapes
+const drag = async (x0, y0, x1, y1) => {
+  await page.mouse.move(r.x + x0, r.y + y0);
+  await page.mouse.down();
+  await page.mouse.move(r.x + x1, r.y + y1, { steps: 4 });
+  await page.mouse.up();
+};
+const count = () => JSON.parse(sql(`select jsonb_array_length(data->'elements') from drawings where id='${id}'`) || "0");
+const shapes = () => JSON.parse(sql(`select coalesce(jsonb_agg(e->>'shape'), '[]') from drawings, jsonb_array_elements(data->'elements') e where id='${id}' and e->>'shape' is not null`) || "[]");
+await page.keyboard.press("y");
+await sleep(100);
+check("y picks other shapes", (await active(page)) === "Other shapes");
+const before = count();
+await drag(500, 200, 620, 300);
+await waitFor(async () => count() === before + 1, 10_000);
+check("it draws a triangle first", shapes().includes("triangle"), shapes());
+await page.click("[data-testid=shape-picker]");
+await page.click("[role=radio][aria-label='Speech bubble']");
+check("the picker changes the shape", /Speech bubble/.test(await page.$eval("[data-testid=shape-picker]", (b) => b.textContent)));
+await page.keyboard.press("Escape");
+await drag(300, 320, 460, 420);
+await waitFor(async () => count() === before + 2, 10_000);
+check("and the next one is that shape", shapes().includes("speech"), shapes());
 
 // ------------------------------------------------------------ the search
 await page.keyboard.press("/");

@@ -14,11 +14,13 @@ import {
   ScanLine,
   Sigma,
   Square,
+  Shapes,
   SquareKanban,
   Type,
   type LucideIcon,
 } from "lucide-react";
 import type { Brush, FontKind, Sketch } from "@/lib/canvas/schema";
+import type { ShapeKind } from "@/lib/canvas/shapes";
 
 export type Tool =
   | "select"
@@ -30,6 +32,7 @@ export type Tool =
   | "arrow"
   | "rect"
   | "ellipse"
+  | "shape"
   | "text"
   | "equation"
   | "graph"
@@ -49,6 +52,14 @@ export const TOOLS: ToolDef[] = [
   { id: "arrow", label: "Arrow", key: "a", Icon: ArrowUpRight, hint: "Lines with a head", words: "shape pointer" },
   { id: "rect", label: "Rectangle", key: "r", Icon: Square, hint: "Boxes; Shift keeps them square", words: "square box shape" },
   { id: "ellipse", label: "Ellipse", key: "o", Icon: Circle, hint: "Ovals; Shift keeps them round", words: "circle oval shape" },
+  {
+    id: "shape",
+    label: "Other shapes",
+    key: "y",
+    Icon: Shapes,
+    hint: "Triangles, stars, arrows, clouds, speech bubbles…",
+    words: "triangle diamond star hexagon polygon cloud heart arrow speech bubble cylinder cube parallelogram trapezoid flowchart",
+  },
   { id: "text", label: "Text", key: "t", Icon: Type, hint: "Type on the board", words: "write words note" },
   { id: "equation", label: "Equation", key: "m", Icon: Sigma, hint: "Typeset maths or chemistry", words: "math latex formula chemistry" },
   { id: "graph", label: "Graph", key: "g", Icon: ChartSpline, hint: "Plot functions of x", words: "plot chart function" },
@@ -110,7 +121,7 @@ export class ToolRegistry {
     { id: "pointer", label: "Select", items: ["select", "lasso", "hand"] },
     { id: "pen", label: "Pen", items: ["pen"] },
     { id: "eraser", label: "Eraser", items: ["eraser"] },
-    { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "line", "arrow"] },
+    { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
     { id: "insert", label: "Insert", items: ["equation", "graph", "kanban", "mindmap", "frame", "media", "trace"] },
   ];
@@ -191,6 +202,8 @@ export type Style = {
   eraserMode: EraserMode;
   eraserSize: number;
   shapeSize: number;
+  /** What the Other shapes tool draws. */
+  shapeKind: ShapeKind;
   fill: boolean;
   sketchy: boolean;
   roughness: number;
@@ -208,6 +221,7 @@ export const DEFAULT_STYLE: Style = {
   eraserMode: "stroke",
   eraserSize: 24,
   shapeSize: 3,
+  shapeKind: "triangle",
   fill: false,
   sketchy: true,
   roughness: 1.2,
@@ -217,5 +231,5 @@ export const DEFAULT_STYLE: Style = {
   frameAspect: "16:9",
 };
 
-export const isShapeTool = (t: Tool) => t === "line" || t === "arrow" || t === "rect" || t === "ellipse";
+export const isShapeTool = (t: Tool) => t === "line" || t === "arrow" || t === "rect" || t === "ellipse" || t === "shape";
 export const isDrawingTool = (t: Tool) => t === "pen" || t === "eraser" || isShapeTool(t);

@@ -1,4 +1,5 @@
 import "server-only";
+import { SHAPE_KINDS } from "@/lib/canvas/shapes";
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -74,6 +75,8 @@ export const itemSchema = z.discriminatedUnion("type", [
     fill: hex.nullable().optional(),
     width: z.number().min(0.5).max(60).optional(),
     sketchy: z.boolean().optional(),
+    /** Another shape in the box: triangle, diamond, star, hexagon, cloud, speech, arrow-right… */
+    shape: z.enum(SHAPE_KINDS).optional(),
     ...at,
   }),
   z.object({
@@ -309,6 +312,7 @@ async function build(item: Item, index: number, nextOrder: () => number): Promis
             w: item.w,
             h: item.h,
             ...sketch(item.sketchy),
+            ...(item.type === "rect" && item.shape ? { shape: item.shape } : {}),
           },
         ],
         positioned,
@@ -541,7 +545,7 @@ export function describeElement(el: CanvasElement) {
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":
     case "ellipse":
-      return { ...base, color: el.color, fill: el.fill };
+      return { ...base, color: el.color, fill: el.fill, ...(el.type === "rect" && el.shape ? { shape: el.shape } : {}) };
     case "stroke":
       return { ...base, type: "pen", color: el.color, points: el.points.length / 2 };
     default:
