@@ -234,6 +234,25 @@ export function Board({
   /** The flashcard whose editor is open. */
   const [cardEdit, setCardEdit] = useState<string | null>(null);
 
+  // Something deleted (here, by someone else, or by undo) takes its editor,
+  // and its place in the selection, with it.
+  const [seenElements, setSeenElements] = useState(elements);
+  if (seenElements !== elements) {
+    setSeenElements(elements);
+    const now = new Set(elements.map((e) => e.id));
+    const before = new Set(seenElements.map((e) => e.id));
+    const gone = (id: string) => before.has(id) && !now.has(id);
+    if (graphEdit && gone(graphEdit.id)) {
+      setGraphEdit(null);
+      setGraphPreview(null);
+    }
+    if (kanbanEdit && gone(kanbanEdit.boardId)) setKanbanEdit(null);
+    if (cardEdit && gone(cardEdit)) setCardEdit(null);
+    if (equation?.existing && gone(equation.existing.id)) setEquation(null);
+    if (editing?.existing && gone(editing.id)) setEditing(null);
+    if (selected.some(gone)) setSelected(selected.filter((id) => !gone(id)));
+  }
+
   // Mutable state read by the render loop and pointer handlers.
   const camRef = useRef(cam);
   const elementsRef = useRef(elements);
