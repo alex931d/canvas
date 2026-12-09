@@ -192,3 +192,87 @@ export function deleteLink(code: string, at: { from: number; to: number }): Edit
   }
   return { ok: true, code: splice(code, from, to, ""), at: from };
 }
+
+const within = (outer: MapNode, n: MapNode): boolean => outer === n || outer.children.some((c) => within(c, n));
+
+/**
+ * Move a node (and its branch) to a new place: under `target` (at the end
+ * of its block), or just before or after it at its level. The node's code
+ * is cut out and pasted there, re-indented; nothing else changes.
+ */
+export function moveNode(code: string, node: MapNode, target: MapNode, where: "inside" | "before" | "after"): EditResult {
+  if (node.depth === 0) return { ok: false, error: "The centre stays where it is." };
+  const why = lockedReason(node, "structure") ?? lockedReason(target, "structure");
+  if (why) return { ok: false, error: why };
+  if (within(node, target)) return { ok: false, error: "An idea can't go inside its own branch." };
+  if (where !== "inside" && target.depth === 0) return { ok: false, error: "Ideas go under the centre, not beside it." };
+
+  // What to move, and the range it leaves (its whole lines when it has them to itself).
+  const src = node.src;
+  const oldIndent = indentAt(code, src.from);
+  const ownLines = code.slice(lineStart(code, src.from), src.from).trim() === "" && code.slice(src.to, lineEnd(code, src.to)).trim() === "";
+  const cutFrom = ownLines ? lineStart(code, src.from) : src.from;
+  const cutTo = ownLines ? Math.min(code.length, lineEnd(code, src.to) + 1) : src.to;
+  const body = code.slice(src.from, src.to);
+  const labelOffset = (src.label?.from ?? src.from) - src.from;
+  const reindent = (indent: string) =>
+    body
+      .split("\n")
+      .map((l, i) => (i === 0 ? l : l.startsWith(oldIndent) ? indent + l.slice(oldIndent.length) : l))
+      .join("\n");
+
+  // Where it goes, in the code as it is now.
+  const unit = indentUnit(code);
+  let at: number;
+  let text: string;
+  let lead: number; // where the moved text starts within `text`
+  const t = target.src;
+  if (where === "inside") {
+    if (t.blockEnd !== null) {
+      const endIndent = indentAt(code, t.blockEnd);
+      if (code.slice(lineStart(code, t.blockEnd), t.blockEnd).trim() === "") {
+        at = lineStart(code, t.blockEnd);
+        const indent = endIndent + unit;
+        text = `${indent}${reindent(indent)}\n`;
+        lead = indent.length;
+      } else {
+        at = t.blockEnd;
+        text = `${reindent(endIndent + unit)} `;
+        lead = 0;
+      }
+    } else {
+      const indent = indentAt(code, t.from);
+      at = t.to;
+      text = ` do\n${indent}${unit}${reindent(indent + unit)}\n${indent}end`;
+      lead = 4 + indent.length + unit.length;
+    }
+  } else {
+    const indent = indentAt(code, t.from);
+    const startsLine = code.slice(lineStart(code, t.from), t.from).trim() === "";
+    if (where === "before" && startsLine) {
+      at = lineStart(code, t.from);
+      text = `${indent}${reindent(indent)}\n`;
+      lead = indent.length;
+    } else if (where === "before") {
+      at = t.from;
+      text = `${reindent(indent)} `;
+      lead = 0;
+    } else {
+      at = t.to;
+      text = `\n${indent}${reindent(indent)}`;
+      lead = 1 + indent.length;
+    }
+  }
+  if (at > cutFrom && at < cutTo) return { ok: false, error: "It's there already." };
+
+  let next: string;
+  let start: number;
+  if (at >= cutTo) {
+    next = splice(splice(code, at, at, text), cutFrom, cutTo, "");
+    start = at - (cutTo - cutFrom) + lead;
+  } else {
+    next = splice(splice(code, cutFrom, cutTo, ""), at, at, text);
+    start = at + lead;
+  }
+  return { ok: true, code: next, at: start + labelOffset };
+}
