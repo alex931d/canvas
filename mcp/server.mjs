@@ -139,14 +139,21 @@ const item = z.discriminatedUnion("type", [
             }),
           ]),
         )
-        .min(1)
         .max(6)
+        .optional()
         .describe("Functions of x, e.g. \"x^2 - 1\", \"sin(2x)\", \"e^(-x)\", \"abs(x)\", \"sqrt(x)\", \"ln(x)\"; or objects for other kinds and calculus extras"),
       params: z
         .array(z.object({ name: z.enum(["a", "b", "c", "d", "h", "k", "m", "n", "p", "q", "s", "u", "v", "w"]), value: z.number(), min: z.number(), max: z.number() }))
         .max(5)
         .optional()
         .describe("Slider constants the functions can use"),
+      mode: z.enum(["plane", "numberline"]).optional().describe("numberline: a number line (x only); functions are ignored"),
+      points: z
+        .array(z.object({ x: z.number(), y: z.number().optional(), label: z.string().optional(), color: hex.optional(), open: z.boolean().optional() }))
+        .optional()
+        .describe("Plotted points (open: a hollow dot on a number line)"),
+      join: z.enum(["path", "polygon"]).optional().describe("Join the points in order; a polygon shows its perimeter and area"),
+      intervals: z.array(z.string()).optional().describe('Number lines: inequalities to shade, like "-2 < x <= 3" or "x < 0 or x > 4"'),
       view: z
         .object({ yaw: z.number(), pitch: z.number().min(0).max(90) })
         .optional()

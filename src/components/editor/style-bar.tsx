@@ -27,7 +27,7 @@ export function StyleBar({
   onChange: (patch: Partial<Style>) => void;
 }) {
   // The graph tool has its own editor.
-  if (tool === "select" || tool === "lasso" || tool === "hand" || tool === "graph" || tool === "kanban") return null;
+  if (tool === "select" || tool === "lasso" || tool === "hand" || tool === "graph" || tool === "numberline" || tool === "coordgrid" || tool === "kanban") return null;
   if (tool === "frame") {
     return (
       <div

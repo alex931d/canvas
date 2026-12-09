@@ -2,10 +2,12 @@
 
 import { Plus, X } from "lucide-react";
 import { useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from "react";
-import { Button, Switch } from "@/components/kit";
+import { Button, Switch, ToggleGroup, ToggleGroupItem } from "@/components/kit";
 import { fitYRange, fnError, kindOf } from "@/lib/canvas/graph-render";
+import { intervalNotation, inequalityText, measurePoints, parseInequality } from "@/lib/canvas/plot-render";
+import { niceStep } from "@/lib/math/expr";
 import { DEFAULT_VIEW } from "@/lib/canvas/surface-render";
-import type { GraphElement, GraphFunction, GraphKind, GraphParam } from "@/lib/canvas/schema";
+import type { GraphElement, GraphFunction, GraphInterval, GraphKind, GraphParam, GraphPoint } from "@/lib/canvas/schema";
 import { GRAPH_COLORS } from "./tools";
 
 /**
@@ -19,7 +21,8 @@ import { GRAPH_COLORS } from "./tools";
  */
 
 export type GraphEditorHandle = {
-  addSeed: (p: { x: number; y: number }) => boolean;
+  /** A click on the graph: plots a point when plotting, else draws a slope field's solution. False when it does neither. */
+  click: (p: { x: number; y: number }) => boolean;
   /** Turn a 3D view by a drag of (dx, dy) screen pixels. */
   turn: (dx: number, dy: number) => void;
 };
@@ -53,7 +56,14 @@ type FnDraft = {
   seeds: { x: number; y: number }[];
 };
 
+type PointDraft = { x: string; y: string; label: string; color: string; open: boolean };
+type IntervalDraft = { text: string; color: string };
+
 type Draft = {
+  mode: "plane" | "numberline";
+  points: PointDraft[];
+  join: "" | "path" | "polygon";
+  intervals: IntervalDraft[];
   fns: FnDraft[];
   params: GraphParam[];
   xMin: string;
@@ -82,6 +92,10 @@ const fnDraft = (f: GraphFunction): FnDraft => ({
 });
 
 const toDraft = (el: GraphElement): Draft => ({
+  mode: el.mode ?? "plane",
+  points: (el.points ?? []).map((p) => ({ x: String(p.x), y: String(p.y), label: p.label ?? "", color: p.color, open: !!p.open })),
+  join: el.join ?? "",
+  intervals: (el.intervals ?? []).map((iv) => ({ text: inequalityText(iv).replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/−/g, "-"), color: iv.color })),
   fns: el.fns.map(fnDraft),
   params: (el.params ?? []).map((p) => ({ ...p })),
   xMin: String(el.xMin),
@@ -137,15 +151,32 @@ function toFn(f: FnDraft): GraphFunction | null {
 
 /** The draft as an element, or null while something is invalid. */
 function apply(base: GraphElement, d: Draft): GraphElement | null {
-  if (rangeError(d.xMin, d.xMax, "x") || rangeError(d.yMin, d.yMax, "y")) return null;
+  const line = d.mode === "numberline";
+  if (rangeError(d.xMin, d.xMax, "x") || (!line && rangeError(d.yMin, d.yMax, "y"))) return null;
   const fns: GraphFunction[] = [];
-  for (const f of d.fns) {
-    if (!f.expr.trim()) continue;
-    const g = toFn(f);
-    if (!g) return null;
-    fns.push(g);
+  if (!line)
+    for (const f of d.fns) {
+      if (!f.expr.trim()) continue;
+      const g = toFn(f);
+      if (!g) return null;
+      fns.push(g);
+    }
+  const points: GraphPoint[] = [];
+  for (const p of d.points) {
+    const x = num(p.x);
+    const y = line ? 0 : num(p.y);
+    if (!ok(x) || !ok(y)) return null;
+    points.push({ x, y, color: p.color, ...(p.label.trim() ? { label: p.label.trim().slice(0, 12) } : {}), ...(line && p.open ? { open: true } : {}) });
   }
-  if (fns.length === 0) return null;
+  const intervals: GraphInterval[] = [];
+  if (line)
+    for (const iv of d.intervals) {
+      if (!iv.text.trim()) continue;
+      const r = parseInequality(iv.text, iv.color);
+      if ("error" in r) return null;
+      intervals.push(...r);
+    }
+  if (!line && fns.length === 0 && points.length === 0) return null;
   const next: GraphElement = {
     ...base,
     fns,
@@ -159,6 +190,14 @@ function apply(base: GraphElement, d: Draft): GraphElement | null {
   else delete next.params;
   if (fns.some((f) => f.kind === "surface")) next.view = { yaw: Math.round(d.view.yaw * 10) / 10, pitch: Math.round(d.view.pitch * 10) / 10 };
   else delete next.view;
+  if (line) next.mode = "numberline";
+  else delete next.mode;
+  if (points.length) next.points = points.slice(0, 40);
+  else delete next.points;
+  if (!line && d.join && points.length > 1) next.join = d.join;
+  else delete next.join;
+  if (intervals.length) next.intervals = intervals.slice(0, 6);
+  else delete next.intervals;
   return next;
 }
 
@@ -181,6 +220,8 @@ export function GraphEditor({
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(element));
+  // Clicks plot points on a new grid or number line (nothing else to click for there).
+  const [plotting, setPlotting] = useState(() => element.fns.length === 0);
   const draftRef = useRef(draft);
   const firstInput = useRef<HTMLInputElement>(null);
 
@@ -197,8 +238,22 @@ export function GraphEditor({
   };
 
   useImperativeHandle(ref, () => ({
-    addSeed: (p) => {
+    click: (p) => {
       const d = draftRef.current;
+      if (plotting) {
+        if (d.points.length >= 40) return true;
+        // Snap to the grid's half-steps.
+        const snap = (v: number, lo: string, hi: string) => {
+          const st = niceStep(Number(hi) - Number(lo), 20) / 2;
+          return String(Math.round(Math.round(v / st) * st * 1e6) / 1e6);
+        };
+        const used = new Set(d.points.map((q) => q.label));
+        const label = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").find((c) => !used.has(c)) ?? "";
+        const color = d.points[0]?.color ?? GRAPH_COLORS[0];
+        const y = d.mode === "numberline" ? "0" : snap(p.y, d.yMin, d.yMax);
+        update({ ...d, points: [...d.points, { x: snap(p.x, d.xMin, d.xMax), y, label, color, open: false }] });
+        return true;
+      }
       const i = d.fns.findIndex((f) => f.kind === "slope" && f.expr.trim());
       if (i < 0) return false;
       const round = (v: number) => Math.round(v * 1000) / 1000;
@@ -254,6 +309,28 @@ export function GraphEditor({
         }
       }}
     >
+      <div className="flex items-center gap-2">
+        <span className="text-sm font-bold">Type</span>
+        <ToggleGroup
+          size="sm"
+          value={draft.mode}
+          onValueChange={(v) => {
+            if (!v) return;
+            const mode = v as Draft["mode"];
+            // A number line starts short and plots by clicking.
+            if (mode === "numberline") setPlotting(true);
+            update({ ...draft, mode });
+          }}
+          aria-label="Graph type"
+          data-testid="graph-mode"
+        >
+          <ToggleGroupItem value="plane">Coordinate plane</ToggleGroupItem>
+          <ToggleGroupItem value="numberline">Number line</ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+
+      {draft.mode === "numberline" ? null : (
+      <>
       <p className="text-sm font-bold">Lines</p>
       <ul className="flex flex-col gap-3">
         {draft.fns.map((fn, i) => {
@@ -506,10 +583,24 @@ export function GraphEditor({
         ) : null}
       </div>
 
+      </>
+      )}
+
+      <PointsSection
+        draft={draft}
+        plotting={plotting}
+        setPlotting={setPlotting}
+        onChange={(patch) => update({ ...draft, ...patch })}
+      />
+
+      {draft.mode === "numberline" ? <IntervalsSection draft={draft} onChange={(intervals) => update({ ...draft, intervals })} /> : null}
+
       <fieldset className="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2 gap-y-2 text-sm">
         <legend className="mb-2 text-sm font-bold">Window</legend>
         <RangeInputs axis="x" min={draft.xMin} max={draft.xMax} onChange={(a, b) => update({ ...draft, xMin: a, xMax: b })} />
-        <RangeInputs axis="y" min={draft.yMin} max={draft.yMax} onChange={(a, b) => update({ ...draft, yMin: a, yMax: b })} />
+        {draft.mode === "numberline" ? null : (
+          <RangeInputs axis="y" min={draft.yMin} max={draft.yMax} onChange={(a, b) => update({ ...draft, yMin: a, yMax: b })} />
+        )}
       </fieldset>
       {xError || yError ? <p className="text-xs text-red">{xError ?? yError}</p> : null}
 
@@ -547,7 +638,7 @@ export function GraphEditor({
       ) : null}
 
       <div className="flex items-center gap-3">
-        {draft.fns.some((f) => f.kind !== "surface") ? (
+        {draft.mode !== "numberline" && draft.fns.some((f) => f.kind !== "surface" && f.expr.trim()) ? (
           <Button variant="secondary" size="sm" onClick={fit} disabled={!result}>
             Fit y to the curves
           </Button>
@@ -648,5 +739,160 @@ function RangeInputs({
       <span className="text-muted-foreground">to</span>
       <input aria-label={`${axis} to`} inputMode="decimal" value={max} onChange={(e) => onChange(min, e.target.value)} className={inputCls} />
     </>
+  );
+}
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/** Plotted points: click the graph to add one, or type them; label, colour, join, and open dots on number lines. */
+function PointsSection({
+  draft,
+  plotting,
+  setPlotting,
+  onChange,
+}: {
+  draft: Draft;
+  plotting: boolean;
+  setPlotting: (v: boolean) => void;
+  onChange: (patch: Partial<Draft>) => void;
+}) {
+  const line = draft.mode === "numberline";
+  const set = (i: number, patch: Partial<PointDraft>) => onChange({ points: draft.points.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
+  const numbers = draft.points.map((p) => ({ x: Number(p.x), y: Number(p.y), color: p.color }));
+  const valid = numbers.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
+  const m = !line && draft.join && valid && numbers.length > 1 ? measurePoints(numbers, draft.join) : null;
+  return (
+    <div className="flex flex-col gap-2" data-testid="graph-points">
+      <div className="flex items-center gap-2">
+        <p className="text-sm font-bold">Points</p>
+        <label className="ml-auto flex items-center gap-2 text-xs">
+          <Switch checked={plotting} onCheckedChange={setPlotting} aria-label="Click to plot points" data-testid="graph-plotting" />
+          Click to plot
+        </label>
+      </div>
+      {draft.points.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {plotting ? "Click the graph to put a point there (it snaps to the grid)." : "Turn on Click to plot, or add one here."}
+        </p>
+      ) : null}
+      {draft.points.map((p, i) => (
+        <div key={i} className={line ? "grid grid-cols-[auto_3.5rem_1fr_auto_auto] items-center gap-2" : "grid grid-cols-[auto_3.5rem_1fr_1fr_auto] items-center gap-2"}>
+          <button
+            type="button"
+            aria-label={`Change colour of point ${i + 1}`}
+            className="size-4 rounded-full"
+            style={{ background: p.color }}
+            onClick={() => set(i, { color: GRAPH_COLORS[(GRAPH_COLORS.indexOf(p.color) + 1) % GRAPH_COLORS.length] })}
+          />
+          <input aria-label={`Point ${i + 1} label`} value={p.label} maxLength={12} onChange={(e) => set(i, { label: e.target.value })} className={inputCls} />
+          <input aria-label={`Point ${i + 1} x`} inputMode="decimal" value={p.x} onChange={(e) => set(i, { x: e.target.value })} className={inputCls} />
+          {line ? (
+            <label className="flex items-center gap-1 text-xs" title="A hollow dot: the number isn't included">
+              <input type="checkbox" checked={p.open} onChange={(e) => set(i, { open: e.target.checked })} className="size-3.5 accent-primary" />
+              open
+            </label>
+          ) : (
+            <input aria-label={`Point ${i + 1} y`} inputMode="decimal" value={p.y} onChange={(e) => set(i, { y: e.target.value })} className={inputCls} />
+          )}
+          <Button size="icon-sm" variant="ghost" aria-label={`Remove point ${i + 1}`} onClick={() => onChange({ points: draft.points.filter((_, j) => j !== i) })}>
+            <X />
+          </Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        {draft.points.length < 40 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const used = new Set(draft.points.map((q) => q.label));
+              onChange({
+                points: [
+                  ...draft.points,
+                  { x: "0", y: "0", label: LETTERS.split("").find((c) => !used.has(c)) ?? "", color: draft.points[0]?.color ?? GRAPH_COLORS[0], open: false },
+                ],
+              });
+            }}
+          >
+            <Plus /> Add a point
+          </Button>
+        ) : null}
+        {!line && draft.points.length > 1 ? (
+          <ToggleGroup
+            size="sm"
+            value={draft.join || "none"}
+            onValueChange={(v) => v && onChange({ join: v === "none" ? "" : (v as Draft["join"]) })}
+            aria-label="Join the points"
+            className="ml-auto"
+          >
+            <ToggleGroupItem value="none">Dots</ToggleGroupItem>
+            <ToggleGroupItem value="path">Path</ToggleGroupItem>
+            <ToggleGroupItem value="polygon">Polygon</ToggleGroupItem>
+          </ToggleGroup>
+        ) : null}
+      </div>
+      {m ? (
+        <p className="text-xs text-muted-foreground" data-testid="graph-measure">
+          {m.area === null ? `Length ${Number(m.length.toPrecision(6))}` : `Perimeter ${Number(m.length.toPrecision(6))}, area ${Number(m.area.toPrecision(6))}`}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Number-line intervals, typed as inequalities. */
+function IntervalsSection({ draft, onChange }: { draft: Draft; onChange: (intervals: IntervalDraft[]) => void }) {
+  const set = (i: number, patch: Partial<IntervalDraft>) => onChange(draft.intervals.map((iv, j) => (j === i ? { ...iv, ...patch } : iv)));
+  return (
+    <div className="flex flex-col gap-2" data-testid="graph-intervals">
+      <p className="text-sm font-bold">Intervals</p>
+      {draft.intervals.map((iv, i) => {
+        const r = iv.text.trim() ? parseInequality(iv.text, iv.color) : null;
+        return (
+          <div key={i} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-label={`Change colour of interval ${i + 1}`}
+                className="size-4 shrink-0 rounded-full"
+                style={{ background: iv.color }}
+                onClick={() => set(i, { color: GRAPH_COLORS[(GRAPH_COLORS.indexOf(iv.color) + 1) % GRAPH_COLORS.length] })}
+              />
+              <input
+                aria-label={`Interval ${i + 1}`}
+                value={iv.text}
+                placeholder="-2 < x <= 3"
+                onChange={(e) => set(i, { text: e.target.value })}
+                aria-invalid={!!r && "error" in r}
+                className={inputCls}
+              />
+              <Button size="icon-sm" variant="ghost" aria-label={`Remove interval ${i + 1}`} onClick={() => onChange(draft.intervals.filter((_, j) => j !== i))}>
+                <X />
+              </Button>
+            </div>
+            {r ? (
+              "error" in r ? (
+                <p className="text-xs text-red">{r.error}</p>
+              ) : (
+                <p className="pl-6 font-mono text-xs text-muted-foreground" data-testid="interval-notation">
+                  {r.map((x) => `${intervalNotation(x)}`).join(" ∪ ")}
+                </p>
+              )
+            ) : null}
+          </div>
+        );
+      })}
+      {draft.intervals.length < 6 ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          onClick={() => onChange([...draft.intervals, { text: "", color: GRAPH_COLORS[(draft.intervals.length + 1) % GRAPH_COLORS.length] }])}
+        >
+          <Plus /> Add an interval
+        </Button>
+      ) : null}
+      <p className="text-xs text-muted-foreground">Like x &gt; 2, -1 &lt;= x &lt; 4, or x &lt; 0 or x &gt;= 3.</p>
+    </div>
   );
 }

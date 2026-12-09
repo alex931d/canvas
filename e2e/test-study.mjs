@@ -228,6 +228,53 @@ await synced();
 const surf = elements(id).find((e) => e.type === "graph");
 check("the surface and its view are saved", surf?.fns[0].kind === "surface" && surf.view && Math.abs(surf.view.yaw - -35) > 20, JSON.stringify({ fns: surf?.fns[0], view: surf?.view }));
 
+// a number line: click to plot, type an interval
+const graphCount = () => elements(id).filter((e) => e.type === "graph").length;
+const g0 = graphCount();
+await page.keyboard.press("Escape");
+await page.keyboard.press("b");
+await page.mouse.click(b.x + 400, b.y + 560);
+check("the number line tool makes one and opens it", await waitFor(async () => !!(await page.$("[data-testid=graph-points]")) && graphCount() === g0 + 1));
+const nl = elements(id).find((e) => e.type === "graph" && e.mode === "numberline");
+const dlg = await (await page.$("[role=dialog][aria-label=Graph]")).boundingBox();
+// Two clicks on the line, away from the popover.
+const clickXs = [b.x + 200, b.x + 330].filter((x) => x < dlg.x - 10 || x > dlg.x + dlg.width + 10);
+for (const x of clickXs) await page.mouse.click(x, b.y + 560);
+check("clicks plot points on it", (await page.$$("[data-testid=graph-points] input[aria-label$=' label']")).length === clickXs.length, clickXs.length);
+await (await button("Add an interval")).click();
+await page.type("[aria-label='Interval 1']", "-2 < x <= 3");
+check("an inequality shows in interval notation", await waitFor(async () => /\(−2, 3\]/.test(await page.$eval("[data-testid=graph-intervals]", (d) => d.innerText))));
+await (await button("Done")).click();
+await synced();
+const savedNl = elements(id).find((e) => e.id === nl?.id);
+check(
+  "the number line keeps its points and interval",
+  savedNl?.mode === "numberline" && savedNl.points?.length === clickXs.length && savedNl.points[0].label === "A" && savedNl.intervals?.[0].a === -2 && savedNl.intervals[0].bOpen === false,
+  JSON.stringify(savedNl),
+);
+
+// a coordinate grid: three points joined into a triangle
+await page.keyboard.press("j");
+await page.mouse.click(b.x + 1150, b.y + 420);
+await waitFor(async () => graphCount() === g0 + 2);
+const grid = elements(id).filter((e) => e.type === "graph").find((e) => e.id !== nl?.id && e.fns.length === 0 && e.mode !== "numberline");
+await page.waitForSelector("[data-testid=graph-points]");
+for (const [x, y] of [["0", "0"], ["4", "0"], ["0", "3"]]) {
+  await (await button("Add a point")).click();
+  const n = (await page.$$("[data-testid=graph-points] input[aria-label$=' x']")).length;
+  await page.click(`[aria-label='Point ${n} x']`, { count: 3 });
+  await page.keyboard.type(x);
+  await page.click(`[aria-label='Point ${n} y']`, { count: 3 });
+  await page.keyboard.type(y);
+}
+const [polygonBtn] = await page.$$("xpath/.//*[@aria-label='Join the points']//button[normalize-space()='Polygon']");
+await polygonBtn.click();
+check("a polygon shows its perimeter and area", await waitFor(async () => /Perimeter 12, area 6/.test(await page.$eval("[data-testid=graph-measure]", (d) => d.innerText).catch(() => ""))));
+await (await button("Done")).click();
+await synced();
+const savedGrid = elements(id).find((e) => e.id === grid?.id);
+check("and it's saved joined up", savedGrid?.join === "polygon" && savedGrid.points?.length === 3, JSON.stringify(savedGrid));
+
 // ------------------------------------------------------------ chemistry panel
 await page.click("button[aria-label=Chemistry]");
 const panel = "[data-ui=side-panel]";
