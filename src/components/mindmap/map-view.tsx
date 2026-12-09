@@ -12,6 +12,13 @@ import { nodeAt, type MapLayout } from "@/lib/mindmap/layout";
  */
 
 export type View = { x: number; y: number; z: number };
+type P = { x: number; y: number };
+/**
+ * What the pointer does on the map: select (click a node; drag pans), draw
+ * (strokes become edits), add (click to add an idea), link (drag from one
+ * idea to another), erase (click an idea or a link).
+ */
+export type MapTool = "select" | "draw" | "add" | "link" | "erase";
 export type MapViewHandle = {
   /** A node's box in the view's own pixels, or null. */
   boxOf: (key: number) => { left: number; top: number; width: number; height: number } | null;
@@ -32,6 +39,10 @@ export function MapView({
   onOpen,
   onKeyDown,
   onViewChange,
+  tool = "select",
+  onStroke,
+  onTap,
+  describe,
   ref,
 }: {
   layout: MapLayout | null;
@@ -44,6 +55,13 @@ export function MapView({
   onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
   /** The view moved (the editor repositions what floats over nodes). */
   onViewChange?: (v: View) => void;
+  tool?: MapTool;
+  /** A finished stroke (draw and link tools), in map units, and the zoom it was drawn at. */
+  onStroke?: (points: P[], zoom: number) => void;
+  /** A click (add and erase tools): where, in map units, and the zoom. */
+  onTap?: (point: P, zoom: number) => void;
+  /** What letting go of the stroke so far would do, shown beside the pen. */
+  describe?: (points: P[], zoom: number) => string | null;
   ref?: Ref<MapViewHandle>;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -56,7 +74,16 @@ export function MapView({
   /** Until the view is moved by hand, it keeps the map fitted (the panel settles its size as it opens). */
   const auto = useRef(true);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ kind: "pan"; sx: number; sy: number; v: View; moved: boolean } | { kind: "pinch"; d0: number; mid: { x: number; y: number }; v: View } | null>(null);
+  const gesture = useRef<
+    | { kind: "pan"; sx: number; sy: number; v: View; moved: boolean }
+    | { kind: "pinch"; d0: number; mid: { x: number; y: number }; v: View }
+    | { kind: "ink"; id: number }
+    | { kind: "tap"; id: number; sx: number; sy: number }
+    | null
+  >(null);
+  /** The stroke being drawn, in map units, and what it would do. */
+  const [ink, setInk] = useState<{ points: P[]; hint: string | null; at: P } | null>(null);
+  const inkRef = useRef<P[] | null>(null);
   const onViewChangeRef = useRef(onViewChange);
   useLayoutEffect(() => {
     onViewChangeRef.current = onViewChange;
@@ -113,7 +140,18 @@ export function MapView({
     ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, -view.x * view.z * dpr, -view.y * view.z * dpr);
     ctx.globalAlpha = dimmed ? 0.35 : 1;
     drawMapLayout(ctx, layout, { selected, hover: hover === selected ? null : hover });
-  }, [layout, view, size, selected, hover, dimmed]);
+    ctx.globalAlpha = 1;
+    if (ink && ink.points.length > 1) {
+      ctx.strokeStyle = "#2f6df6";
+      ctx.lineWidth = 3 / view.z;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(ink.points[0].x, ink.points[0].y);
+      for (const p of ink.points.slice(1)) ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+    }
+  }, [layout, view, size, selected, hover, dimmed, ink]);
 
   const toMap = (sx: number, sy: number) => {
     const v = viewRef.current;
@@ -193,7 +231,22 @@ export function MapView({
     if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
       auto.current = false;
+      inkRef.current = null;
+      setInk(null);
       gesture.current = { kind: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, v: viewRef.current };
+      return;
+    }
+    if (tool === "draw" || tool === "link") {
+      // The pen: everything is a stroke (two fingers still pan and zoom).
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const m = toMap(p.x, p.y);
+      inkRef.current = [m];
+      setInk({ points: [m], hint: null, at: p });
+      gesture.current = { kind: "ink", id: e.pointerId };
+      return;
+    }
+    if (tool === "add" || tool === "erase") {
+      gesture.current = { kind: "tap", id: e.pointerId, sx: p.x, sy: p.y };
       return;
     }
     const hit = layout ? nodeAt(layout, toMap(p.x, p.y)) : null;
@@ -210,6 +263,14 @@ export function MapView({
     const p = local(e);
     if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, p);
     const g = gesture.current;
+    if (g?.kind === "ink" && g.id === e.pointerId && inkRef.current) {
+      const m = toMap(p.x, p.y);
+      const prev = inkRef.current[inkRef.current.length - 1];
+      if (Math.hypot(m.x - prev.x, m.y - prev.y) * viewRef.current.z < 2) return;
+      inkRef.current = [...inkRef.current, m];
+      setInk({ points: inkRef.current, hint: describe?.(inkRef.current, viewRef.current.z) ?? null, at: p });
+      return;
+    }
     if (g?.kind === "pan") {
       const dx = p.x - g.sx;
       const dy = p.y - g.sy;
@@ -226,7 +287,7 @@ export function MapView({
       const anchor = { x: g.v.x + g.mid.x / g.v.z, y: g.v.y + g.mid.y / g.v.z };
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
       setView({ z, x: anchor.x - mid.x / z, y: anchor.y - mid.y / z });
-    } else if (e.pointerType === "mouse" && layout) {
+    } else if (e.pointerType === "mouse" && layout && tool !== "draw" && tool !== "link") {
       const hit = nodeAt(layout, toMap(p.x, p.y));
       const key = hit?.key ?? null;
       if (key !== hover) setHover(key);
@@ -235,6 +296,20 @@ export function MapView({
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(e.pointerId);
     const g = gesture.current;
+    if (g?.kind === "ink") {
+      const pts = inkRef.current;
+      inkRef.current = null;
+      setInk(null);
+      gesture.current = null;
+      if (pts && e.type === "pointerup") onStroke?.(pts, viewRef.current.z);
+      return;
+    }
+    if (g?.kind === "tap") {
+      gesture.current = null;
+      const p = local(e);
+      if (e.type === "pointerup" && Math.hypot(p.x - g.sx, p.y - g.sy) < 8) onTap?.(toMap(p.x, p.y), viewRef.current.z);
+      return;
+    }
     if (g?.kind === "pan" && !g.moved) onSelect(null);
     setPanning(false);
     if (pointers.current.size < 2) gesture.current = null;
@@ -247,14 +322,16 @@ export function MapView({
       role="application"
       aria-label="Mind map. Click a node to select it; Tab adds a child, Enter a sibling, F2 renames, Delete removes, arrow keys move between nodes."
       className="relative h-full w-full touch-none overflow-hidden outline-none select-none"
-      style={{ cursor: hover !== null ? "pointer" : panning ? "grabbing" : "grab" }}
+      style={{
+        cursor: tool === "draw" || tool === "link" ? "crosshair" : tool === "add" ? "copy" : tool === "erase" ? "cell" : hover !== null ? "pointer" : panning ? "grabbing" : "grab",
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onPointerLeave={() => setHover(null)}
       onDoubleClick={(e) => {
-        if (!layout) return;
+        if (!layout || tool !== "select") return;
         const p = local(e);
         const hit = nodeAt(layout, toMap(p.x, p.y));
         if (hit) onOpen(hit.key);
@@ -264,6 +341,15 @@ export function MapView({
       data-view={`${view.x.toFixed(1)},${view.y.toFixed(1)},${view.z.toFixed(3)}`}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
+      {ink?.hint ? (
+        <span
+          className="pointer-events-none absolute z-10 rounded-full bg-[#2f6df6] px-2.5 py-1 text-xs font-bold whitespace-nowrap text-[#fff] shadow-float"
+          style={{ left: ink.at.x + 14, top: ink.at.y + 14 }}
+          data-testid="mindmap-stroke-hint"
+        >
+          {ink.hint}
+        </span>
+      ) : null}
       {/* The nodes as a list, for screen readers (and tests): where each one is drawn, and picking it. */}
       <ul className="sr-only" aria-label="Nodes">
         {layout?.nodes.map((n) => (
