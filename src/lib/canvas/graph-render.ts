@@ -1,6 +1,7 @@
 import { contourSegments, derivativeAt, fmtNum, integrate, niceLevels, riemann, solveODE, type F1, type F2 } from "@/lib/math/calculus";
 import { compiledVarsOrError, ExprError, formatTick, niceStep, stripLhs, type CompiledVars } from "@/lib/math/expr";
 import type { GraphElement, GraphFunction, GraphKind } from "./schema";
+import { drawNumberLine, drawPlanePoints, numberLineX } from "./plot-render";
 import { drawSurface, type SurfaceFn } from "./surface-render";
 
 /** A graph with a surface in it is drawn in 3D. */
@@ -14,6 +15,12 @@ export const is3d = (el: Pick<GraphElement, "fns">) => el.fns.some((f) => f.kind
  * every expression. Everything is vector, in world units, so it stays crisp
  * when zoomed and exports like the rest of the canvas.
  */
+
+/** The graph's text size, in world units: from its smaller side, or its length for a number line. */
+export function graphFont(el: Pick<GraphElement, "w" | "h" | "mode">) {
+  if (el.mode === "numberline") return Math.max(10, Math.min(30, Math.min(el.w / 40, el.h / 7)));
+  return Math.max(9, Math.min(28, Math.min(el.w, el.h) / 22));
+}
 
 export const kindOf = (fn: Pick<GraphFunction, "kind">): GraphKind => fn.kind ?? "y";
 
@@ -194,7 +201,7 @@ export function drawGraph(ctx: Ctx, el: GraphElement) {
   const { xMin, xMax, yMin, yMax } = graphRanges(el);
   const { x, y, w, h } = el;
   const unit = Math.min(w, h);
-  const font = Math.max(9, Math.min(28, unit / 22));
+  const font = graphFont(el);
   const t = ctx.getTransform();
   const screenScale = Math.hypot(t.a, t.b) || 1;
 
@@ -224,6 +231,10 @@ export function drawGraph(ctx: Ctx, el: GraphElement) {
     if (fns.length) drawSurface(ctx, el, fns, font, plot);
     ctx.restore();
     drawLegend(ctx, el, plot, font, []);
+    return;
+  }
+  if (el.mode === "numberline") {
+    drawNumberLine(ctx, el, plot, font, xMin, xMax);
     return;
   }
   const px = (vx: number) => plot.x + ((vx - xMin) / (xMax - xMin)) * plot.w;
@@ -564,6 +575,7 @@ export function drawGraph(ctx: Ctx, el: GraphElement) {
       if (most) notes.push({ text: `Strongest |F| ≈ ${fmtNum(most)}`, color });
     }
   }
+  notes.push(...drawPlanePoints(ctx, el, px, py, font, lw));
   ctx.restore();
 
   drawLegend(ctx, el, plot, font, notes);
@@ -617,10 +629,10 @@ function drawLegend(ctx: Ctx, el: GraphElement, plot: { x: number; y: number; w:
 /** The graph's x and y at a point on the element (world units), for clicks in the editor. */
 export function graphPointAt(el: GraphElement, wx: number, wy: number): { x: number; y: number } | null {
   const { xMin, xMax, yMin, yMax } = graphRanges(el);
-  const unit = Math.min(el.w, el.h);
-  const font = Math.max(9, Math.min(28, unit / 22));
+  const font = graphFont(el);
   const pad = font * 0.6;
   const plot = { x: el.x + pad, y: el.y + pad, w: el.w - pad * 2, h: el.h - pad * 2 };
   if (wx < plot.x || wx > plot.x + plot.w || wy < plot.y || wy > plot.y + plot.h) return null;
+  if (el.mode === "numberline") return { x: numberLineX(el, plot, font, xMin, xMax, wx), y: 0 };
   return { x: xMin + ((wx - plot.x) / plot.w) * (xMax - xMin), y: yMax - ((wy - plot.y) / plot.h) * (yMax - yMin) };
 }

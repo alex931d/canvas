@@ -48,6 +48,7 @@ import type { RenderEnv } from "@/lib/canvas/render";
 import {
   TEXT_LINE_HEIGHT,
   type CanvasElement,
+  type CodeLang,
   type FlashcardElement,
   type FrameElement,
   type GraphElement,
@@ -66,6 +67,7 @@ import type { DrawEffect } from "@/lib/preferences";
 import { publishScene, publishView } from "@/lib/canvas/view-bus";
 import { EquationEditor, type EquationValue } from "../equation-editor";
 import { FlashcardEditor } from "../flashcard-editor";
+import { codeHeight } from "@/lib/canvas/code-render";
 import { graphPointAt, is3d } from "@/lib/canvas/graph-render";
 import { GraphEditor, type GraphEditorHandle } from "../graph-editor";
 import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanban-editor";
@@ -138,6 +140,7 @@ export function Board({
   askAiLocked = false,
   onTracePicture,
   onNewMindmap,
+  onNewCode,
   onOpenFrame,
   onPresentFrame,
   onSummariseFrame,
@@ -145,6 +148,7 @@ export function Board({
   onMindmapFrame,
   onOpenMindmap,
   onOpenTheorem,
+  onOpenCode,
   studyLocked = false,
   onSaveFlashcard,
   onDraft,
@@ -186,6 +190,8 @@ export function Board({
   onTracePicture?: () => void;
   /** The Mind map key: a new mind map, in its editor. */
   onNewMindmap?: () => void;
+  /** Q: a new code block. */
+  onNewCode?: () => void;
   /** A frame's title was double-clicked: show it in the slides panel. */
   onOpenFrame?: (id: string) => void;
   /** Present the slides, starting from this frame. */
@@ -200,6 +206,8 @@ export function Board({
   onOpenMindmap?: (id: string) => void;
   /** Change a definition / theorem card (in the math tools). */
   onOpenTheorem?: (id: string) => void;
+  /** Open a code block's editor. */
+  onOpenCode?: (id: string) => void;
   /** Summaries and tests are part of the membership and this person isn't a member. */
   studyLocked?: boolean;
   /** Keep a flashcard on the canvas in the study deck too. */
@@ -817,7 +825,7 @@ export function Board({
       dispatch({ type: "update", elements: [result] });
     }
     setSelected([original.id]);
-    if (propsRef.current.tool === "graph") setTool("select");
+    if (["graph", "numberline", "coordgrid"].includes(propsRef.current.tool)) setTool("select");
   };
 
   const openGraph = (el: GraphElement) => {
@@ -1085,6 +1093,14 @@ export function Board({
     return el.id;
   };
 
+  const insertCode = (lang: CodeLang, source: string): string | null => {
+    if (readOnly) return null;
+    const z = camRef.current.z;
+    const w = round1(Math.min(560, viewport.w * 0.6) / z);
+    const h = round1(codeHeight({ source, w }));
+    return insertFigure([{ type: "code", x: 0, y: 0, w, h, lang, source } as FigurePart])[0] ?? null;
+  };
+
   /** A picture of a frame and the words in it, for summaries and tests. */
   const captureFrame = (id: string): ChatCapture | null => {
     const frame = elementsRef.current.find((el) => el.id === id);
@@ -1103,6 +1119,7 @@ export function Board({
   useImperativeHandle(ref, () => ({
     insertFlashcards,
     insertMindmap,
+    insertCode,
     captureFrame,
     goToFrame,
     frameSelection,
@@ -1229,8 +1246,9 @@ export function Board({
         e.currentTarget.setPointerCapture(e.pointerId);
         return;
       }
-      const at = g.fns.some((f) => f.kind === "slope") ? graphPointAt(g, w.x, w.y) : null;
-      if (at && graphEditorRef.current?.addSeed(at)) return;
+      // A click on the graph plots a point or draws a solution, when the editor wants one.
+      const at = graphPointAt(g, w.x, w.y);
+      if (at && graphEditorRef.current?.click(at)) return;
       finishGraphEdit(true);
       return;
     }
@@ -1355,7 +1373,9 @@ export function Board({
       case "kanban":
         placeKanban(p);
         return;
-      case "graph": {
+      case "graph":
+      case "numberline":
+      case "coordgrid": {
         const hit = hitTestAll(elementsRef.current, p, hitTolerance());
         if (hit?.type === "graph") {
           openGraph(hit);
@@ -1621,6 +1641,7 @@ export function Board({
     else if (hit?.type === "flashcard") flipCard(hit);
     else if (hit?.type === "mindmap") onOpenMindmap?.(hit.id);
     else if (hit?.type === "theorem") onOpenTheorem?.(hit.id);
+    else if (hit?.type === "code") onOpenCode?.(hit.id);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -1723,6 +1744,7 @@ export function Board({
       case "action":
         if (command.action === "media") fileInputRef.current?.click();
         else if (command.action === "mindmap") onNewMindmap?.();
+        else if (command.action === "code") onNewCode?.();
         else onTracePicture?.();
         break;
     }
@@ -1962,6 +1984,7 @@ export function Board({
             else if (el.type === "flashcard") setCardEdit(el.id);
             else if (el.type === "mindmap") onOpenMindmap?.(el.id);
             else if (el.type === "theorem") onOpenTheorem?.(el.id);
+            else if (el.type === "code") onOpenCode?.(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}

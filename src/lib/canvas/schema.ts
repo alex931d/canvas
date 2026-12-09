@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SHAPE_KINDS } from "./shapes";
 
 /**
  * Shape of a drawing as stored in the `drawings.data` JSONB column.
@@ -78,9 +79,11 @@ export const rectElementSchema = z.object({
   w: coord,
   h: coord,
   sketch: sketchSchema.optional(),
+  /** Another shape in the same box (a rectangle without one). */
+  shape: z.enum(SHAPE_KINDS).optional(),
 });
 
-export const ellipseElementSchema = rectElementSchema.extend({
+export const ellipseElementSchema = rectElementSchema.omit({ shape: true }).extend({
   type: z.literal("ellipse"),
 });
 
@@ -177,6 +180,21 @@ export const graphParamSchema = z.object({
 });
 
 /** A plot of up to six functions of x on a grid. */
+export const graphPointSchema = z.object({
+  x: z.number().min(-1e6).max(1e6),
+  y: z.number().min(-1e6).max(1e6),
+  label: z.string().max(12).optional(),
+  color,
+  open: z.boolean().optional(),
+});
+export const graphIntervalSchema = z.object({
+  a: z.number().min(-1e6).max(1e6).nullable(),
+  b: z.number().min(-1e6).max(1e6).nullable(),
+  aOpen: z.boolean(),
+  bOpen: z.boolean(),
+  color,
+});
+
 export const graphElementSchema = z.object({
   id,
   type: z.literal("graph"),
@@ -184,7 +202,7 @@ export const graphElementSchema = z.object({
   y: coord,
   w: z.number().min(40).max(1e5),
   h: z.number().min(40).max(1e5),
-  fns: z.array(graphFunctionSchema).min(1).max(6),
+  fns: z.array(graphFunctionSchema).max(6),
   /** Slider constants for the expressions. */
   params: z.array(graphParamSchema).max(5).optional(),
   xMin: range,
@@ -194,6 +212,14 @@ export const graphElementSchema = z.object({
   grid: z.boolean(),
   /** For surfaces: how the 3D view is turned (degrees round the z axis) and tilted (degrees above the floor). */
   view: z.object({ yaw: z.number().min(-720).max(720), pitch: z.number().min(0).max(90) }).optional(),
+  /** A coordinate plane (the default), or a number line (x only). */
+  mode: z.enum(["plane", "numberline"]).optional(),
+  /** Plotted points: labelled dots (hollow when `open`, for a number line's excluded ends). */
+  points: z.array(graphPointSchema).max(40).optional(),
+  /** Join the points in order: a path, or a closed polygon. */
+  join: z.enum(["path", "polygon"]).optional(),
+  /** Number lines: shaded intervals; a null end runs off that way. */
+  intervals: z.array(graphIntervalSchema).max(6).optional(),
 });
 
 /** An animated GIF, kept byte-for-byte as uploaded so it keeps animating. */
@@ -279,6 +305,22 @@ export const MINDMAP_SOURCE_MAX = 20_000;
  * A mind map, written in Orbit (src/lib/mindmap/orbit.ts) and drawn fitted
  * into its box. Double-clicking opens the code and map side by side.
  */
+export const CODE_LANG_NAMES = ["python", "javascript", "typescript", "java", "c", "cpp", "csharp", "sql", "html", "css", "text"] as const;
+/** A block of code: coloured on the board, edited and run (Python, JavaScript) in its editor; the last run's output underneath. */
+export const codeElementSchema = z.object({
+  id,
+  type: z.literal("code"),
+  x: coord,
+  y: coord,
+  w: z.number().min(80).max(1e5),
+  h: z.number().min(30).max(1e5),
+  lang: z.enum(CODE_LANG_NAMES),
+  title: z.string().max(80).optional(),
+  source: z.string().max(20_000),
+  output: z.string().max(8_000).optional(),
+  outputError: z.boolean().optional(),
+});
+
 export const THEOREM_KIND_NAMES = ["definition", "theorem", "lemma", "proposition", "corollary", "example", "remark", "proof"] as const;
 /** A definition, theorem or proof card: numbered by the drawing, with $math$ in its body. */
 export const theoremElementSchema = z.object({
@@ -338,6 +380,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   flashcardElementSchema,
   mindmapElementSchema,
   theoremElementSchema,
+  codeElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -369,6 +412,8 @@ export type ImageElement = z.infer<typeof imageElementSchema>;
 export type MathElement = z.infer<typeof mathElementSchema>;
 export type GraphElement = z.infer<typeof graphElementSchema>;
 export type GraphFunction = z.infer<typeof graphFunctionSchema>;
+export type GraphPoint = z.infer<typeof graphPointSchema>;
+export type GraphInterval = z.infer<typeof graphIntervalSchema>;
 export type GraphParam = z.infer<typeof graphParamSchema>;
 export type GifElement = z.infer<typeof gifElementSchema>;
 export type VideoElement = z.infer<typeof videoElementSchema>;
@@ -380,6 +425,8 @@ export type KanbanElement = z.infer<typeof kanbanElementSchema>;
 export type FrameElement = z.infer<typeof frameElementSchema>;
 export type FlashcardElement = z.infer<typeof flashcardElementSchema>;
 export type MindmapElement = z.infer<typeof mindmapElementSchema>;
+export type CodeElement = z.infer<typeof codeElementSchema>;
+export type CodeLang = CodeElement["lang"];
 export type TheoremElement = z.infer<typeof theoremElementSchema>;
 export type TheoremKind = TheoremElement["kind"];
 export type ShapeElement = RectElement | EllipseElement;

@@ -83,14 +83,22 @@ export class DraftSession {
           grid: true,
         };
         break;
+      case "numberline":
+        draft = { id, type: "graph", mode: "numberline", x, y, w: 0, h: 0, fns: [], xMin: -10, xMax: 10, yMin: -1, yMax: 1, grid: false };
+        break;
+      case "coordgrid":
+        draft = { id, type: "graph", x, y, w: 0, h: 0, fns: [], xMin: -10, xMax: 10, yMin: -10, yMax: 10, grid: true };
+        break;
       case "frame":
         draft = { id, type: "frame", x, y, w: 0, h: 0, ...extra.slide() };
         break;
       case "rect":
       case "ellipse":
+      case "shape":
         draft = {
           id,
-          type: tool,
+          type: tool === "ellipse" ? "ellipse" : "rect",
+          ...(tool === "shape" ? { shape: s.shapeKind } : {}),
           color: s.color,
           size: s.shapeSize,
           fill: s.fill ? s.color : null,
@@ -206,8 +214,10 @@ export class DraftSession {
     switch (d.type) {
       case "graph": {
         if (d.w * z >= 40 && d.h * z >= 40) return { ...d, w: Math.max(40, d.w), h: Math.max(40, d.h) } satisfies GraphElement;
-        const w = round1(clamp(480 / z, 80, 4000));
-        const h = round1(clamp(320 / z, 60, 3000));
+        // A click: a number line is long and short, a grid square, a graph a little wide.
+        const [cw, ch] = d.mode === "numberline" ? [640, 150] : d.fns.length === 0 ? [420, 420] : [480, 320];
+        const w = round1(clamp(cw / z, 80, 4000));
+        const h = round1(clamp(ch / z, 60, 3000));
         return { ...d, x: round1(this.origin.x - w / 2), y: round1(this.origin.y - h / 2), w, h };
       }
       case "frame":
