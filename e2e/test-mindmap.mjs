@@ -218,7 +218,7 @@ check("putting the cursor in a node's code selects it on the map", (await select
 await tap("[data-testid=mindmap-reference-toggle]");
 check("the reference explains the language", /color = "blue"/.test(await page.$eval("[data-testid=mindmap-reference]", (n) => n.textContent)));
 await tap("[data-testid=mindmap-reference-toggle]");
-const mine = await code();
+let mine = await code();
 await page.click("[data-testid=mindmap-examples]");
 await page.waitForSelector("[data-ui=menu]");
 await page.$$eval("[data-ui=menu] [role=menuitem]", (items) => items.find((i) => /Derivative/.test(i.textContent)).click());
@@ -239,6 +239,118 @@ await tap("[data-testid=mindmap-download]");
 const dl = await waitFor(() => page.evaluate(() => window.__downloads.length > 0));
 const got = await page.evaluate(() => window.__downloads[0]);
 check("Download saves the map as a picture named after it", dl && got.name === "Cells.png" && got.href.startsWith("blob:"), JSON.stringify(got));
+
+// ------------------------------------------------------------ drawing on the map, with its tools
+/** A point on the map near `p` that's clear of every node (and of the tools in the corner). */
+const clearNear = (p) =>
+  page.evaluate(({ x, y }) => {
+    const r = document.querySelector("[data-testid=mindmap-view]").getBoundingClientRect();
+    const boxes = [...document.querySelectorAll("[data-node-key]")].map((b) => b.dataset.box.split(",").map(Number));
+    const free = (px, py) =>
+      px > r.x + 80 && px < r.right - 40 && py > r.y + 110 && py < r.bottom - 90 && boxes.every(([bx, by, bw, bh]) => px < r.x + bx - 50 || px > r.x + bx + bw + 50 || py < r.y + by - 50 || py > r.y + by + bh + 50);
+    for (let d = 0; d < 600; d += 15)
+      for (let a = 0; a < 360; a += 20) {
+        const px = x + d * Math.cos((a * Math.PI) / 180);
+        const py = y + d * Math.sin((a * Math.PI) / 180);
+        if (free(px, py)) return { x: px, y: py };
+      }
+    return null;
+  }, p);
+const line = (a, b, n = 14) => Array.from({ length: n + 1 }, (_, i) => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n }));
+async function stroke(pts, { peek } = {}) {
+  await page.mouse.move(pts[0].x, pts[0].y);
+  await page.mouse.down();
+  for (const p of pts.slice(1)) await page.mouse.move(p.x, p.y, { steps: 2 });
+  const hint = peek ? await page.$eval("[data-testid=mindmap-stroke-hint]", (n) => n.textContent).catch(() => null) : null;
+  await page.mouse.up();
+  await sleep(300);
+  return hint;
+}
+async function nameIt(text) {
+  await page.waitForSelector("[data-testid=mindmap-rename-input]", { timeout: 4000 });
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  await sleep(250);
+}
+await tap("[data-testid=mindmap-fit]");
+await sleep(300);
+await tap("[data-testid=mindmap-tool-draw]");
+check(
+  "the map has tools: Draw is on, and says what it does",
+  (await page.$eval("[data-testid=mindmap-tool-draw]", (b) => b.getAttribute("aria-pressed"))) === "true" &&
+    /Draw out from an idea/.test(await page.$eval("[data-testid=mindmap-tool-help]", (n) => n.textContent)),
+);
+const membrane = await nodePoint("Membrane");
+const out1 = await clearNear({ x: membrane.x, y: membrane.y + 120 });
+const hint1 = await stroke(line(membrane, out1), { peek: true });
+check("while drawing out of an idea, the pen says what letting go does", /New idea under “Membrane”/.test(hint1 ?? ""), hint1);
+await nameIt("Cholesterol");
+check("drawing out of an idea adds one under it, in the code", /node "Membrane" do\n(.|\n)*node "Cholesterol"\n  end/.test(await code()), await code());
+
+const hint2 = await stroke(line(await nodePoint("Nucleus (DNA)"), await nodePoint("Phospholipids")), { peek: true });
+check("drawing from one idea to another links them", (await code()).includes('  link("Nucleus (DNA)", "Phospholipids")\nend'), await code());
+check("(the pen said so first)", /Link “Nucleus \(DNA\)” to “Phospholipids”/.test(hint2 ?? ""), hint2);
+
+const spot = await clearNear({ x: membrane.x, y: membrane.y - 160 });
+const loop = Array.from({ length: 31 }, (_, i) => ({ x: spot.x + 45 * Math.cos((i / 30) * 2 * Math.PI), y: spot.y + 32 * Math.sin((i / 30) * 2 * Math.PI) }));
+await stroke(loop);
+await nameIt("Lysosome");
+check("a loop in empty space adds an oval idea", /node "Lysosome" \{ (side = "(left|right)", )?shape = "circle" \}/.test(await code()), await code());
+
+const ribo = await page.evaluate(() => {
+  const b = [...document.querySelectorAll("[data-node-key]")].find((n) => n.textContent.trim() === "Ribosome");
+  const [x, y, w, h] = b.dataset.box.split(",").map(Number);
+  const r = document.querySelector("[data-testid=mindmap-view]").getBoundingClientRect();
+  return { x: r.x + x, y: r.y + y + h / 2, w };
+});
+await stroke(Array.from({ length: 16 }, (_, i) => ({ x: ribo.x + 4 + (i % 2) * (ribo.w - 8), y: ribo.y + (i % 3) - 1 })));
+check("a scribble over an idea deletes it", !(await code()).includes('"Ribosome"') && !(await labels()).includes("Ribosome"), await code());
+
+await page.keyboard.press("n");
+check("N picks Add ideas", (await page.$eval("[data-testid=mindmap-tool-add]", (b) => b.getAttribute("aria-pressed"))) === "true");
+await clickNode("Organelles");
+await nameIt("Golgi");
+check("Add ideas: clicking an idea adds one under it", /for i = 1, 3 do node\("Step " \.\. i\) end\n    node "Golgi"\n  end/.test(await code()), await code());
+
+await tap("[data-testid=mindmap-tool-link]");
+await stroke(line(await nodePoint("Golgi"), await nodePoint("Lysosome")));
+check("Link: dragging between two ideas links them", (await code()).includes('link("Golgi", "Lysosome")'), await code());
+
+await tap("[data-testid=mindmap-tool-erase]");
+await clickNode("Cholesterol");
+check("Erase: clicking an idea deletes it", !(await code()).includes("Cholesterol"), await code());
+const linkMid = await page.evaluate(() => {
+  // A point on the Golgi–Lysosome link's curve (as the map draws it) that's clear of every idea.
+  const boxes = [...document.querySelectorAll("[data-node-key]")].map((b) => [b.textContent.trim(), ...b.dataset.box.split(",").map(Number)]);
+  const pt = (label) => {
+    const [, x, y, w, h] = boxes.find((b) => b[0] === label);
+    return { x: x + w / 2, y: y + h / 2 };
+  };
+  const a = pt("Golgi");
+  const z = pt("Lysosome");
+  const dx = z.x - a.x;
+  const dy = z.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const view = document.querySelector("[data-testid=mindmap-view]");
+  const zoom = Number(view.dataset.view.split(",")[2]);
+  const bow = Math.min(120 * zoom, len * 0.3);
+  const c = { x: (a.x + z.x) / 2 - (dy / len) * bow, y: (a.y + z.y) / 2 + (dx / len) * bow };
+  const r = view.getBoundingClientRect();
+  for (let i = 1; i < 40; i++) {
+    const t = i / 40;
+    const x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * z.x;
+    const y = (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * z.y;
+    if (boxes.every(([, bx, by, bw, bh]) => x < bx - 12 || x > bx + bw + 12 || y < by - 12 || y > by + bh + 12)) return { x: r.x + x, y: r.y + y };
+  }
+  return null;
+});
+await page.mouse.click(linkMid.x, linkMid.y);
+await sleep(250);
+check("and clicking a link removes it", !(await code()).includes('link("Golgi", "Lysosome")') && (await code()).includes('link("Nucleus (DNA)", "Phospholipids")'), await code());
+await page.keyboard.press("v");
+check("V goes back to Select", (await page.$eval("[data-testid=mindmap-tool-select]", (b) => b.getAttribute("aria-pressed"))) === "true" && !(await page.$("[data-testid=mindmap-tool-help]")));
+await shot("mindmap-drawn");
+mine = await code();
 
 // ------------------------------------------------------------ back on the canvas
 await tap("[data-testid=mindmap-done]");

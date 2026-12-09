@@ -6,20 +6,25 @@ import { EditorView } from "@codemirror/view";
 import {
   BookOpen,
   CircleAlert,
+  CirclePlus,
   Copy,
   CornerDownLeft,
   Download,
+  Eraser,
   Expand,
   Flag,
   LoaderCircle,
   Lock,
   Minus,
   MoreHorizontal,
+  MousePointer2,
   Network,
   Palette,
   Pencil,
+  PenLine,
   Plus,
   Sparkles,
+  Spline,
   SquareDashed,
   Trash2,
   X,
@@ -31,13 +36,14 @@ import { Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Popov
 import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
 import { subscribeMath } from "@/lib/math/layout";
 import { drawMapLayout, mindmapView, type MindmapView } from "@/lib/mindmap/draw";
-import { addChild, addSibling, deleteNode, lockedReason, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
+import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, lockedReason, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
+import { describeMeaning, linkAt, nearest, strokeMeaning } from "@/lib/mindmap/gesture";
 import { MAP_PAPER, type LaidNode, type MapLayout } from "@/lib/mindmap/layout";
 import { NODE_COLORS, NODE_SHAPES, type NodeShape } from "@/lib/mindmap/orbit";
 import { EXAMPLES, REFERENCE } from "@/lib/mindmap/reference";
 import { cn } from "@/lib/utils";
 import { noteAiCallsLeft } from "@/components/editor/ai-allowance";
-import { MapView, type MapViewHandle, type View } from "./map-view";
+import { MapView, type MapTool, type MapViewHandle, type View } from "./map-view";
 import { orbitExtensions } from "./orbit-cm";
 
 /*
@@ -49,6 +55,21 @@ import { orbitExtensions } from "./orbit-cm";
  */
 
 const SHAPE_LABEL: Record<NodeShape, string> = { pill: "Pill", box: "Box", plain: "Underlined", circle: "Oval" };
+
+/** The map's tools: what each is called, its key, and what it does. */
+const TOOLS: { tool: MapTool; label: string; key: string; icon: typeof Pencil; help: string }[] = [
+  { tool: "select", label: "Select", key: "V", icon: MousePointer2, help: "Click an idea to work on it; drag the paper to move around." },
+  {
+    tool: "draw",
+    label: "Draw",
+    key: "P",
+    icon: PenLine,
+    help: "Draw out from an idea to add one, from one idea to another to link them, a loop for a new oval (or box), or scribble over an idea to delete it.",
+  },
+  { tool: "add", label: "Add ideas", key: "N", icon: CirclePlus, help: "Click an idea to add one under it, or click the paper to add one to the nearest idea." },
+  { tool: "link", label: "Link", key: "L", icon: Spline, help: "Drag from one idea to another to draw a dashed link between them." },
+  { tool: "erase", label: "Erase", key: "E", icon: Eraser, help: "Click an idea to delete it (and what's under it), or a dashed link to remove it." },
+];
 
 /** The smallest change that turns a into b. */
 function diff(a: string, b: string) {
@@ -99,6 +120,7 @@ export function MindmapEditor({
   if (view.ok && lastGood !== view.layout) setLastGood(view.layout);
   const layout = view.ok ? view.layout : lastGood;
   const [selected, setSelected] = useState<number | null>(null);
+  const [tool, setTool] = useState<MapTool>("select");
   const [renaming, setRenaming] = useState<{ key: number; value: string } | null>(null);
   const [showRef, setShowRef] = useState(false);
   const [pane, setPane] = useState<"code" | "map">("map");
@@ -219,6 +241,103 @@ export function MindmapEditor({
   const doAddSibling = () => sel && apply(addSibling(codeRef.current, sel.node, "New idea"), { label: true, rename: true });
   const doDelete = () => sel && apply(deleteNode(codeRef.current, sel.node), { from: sel.parent?.node.src.from });
   const doOption = (key: string, value: string | null) => sel && apply(setOption(codeRef.current, sel.node, key, value), { from: sel.node.src.from });
+
+  /** A new idea under `parent`, with options like side and shape, then naming it. */
+  const addIdea = (parent: LaidNode, opts: [string, string][] = []) => {
+    const r = addChild(codeRef.current, parent.node, "New idea");
+    if (!r.ok) return apply(r);
+    let code = r.code;
+    for (const [k, v] of opts) {
+      const now = mindmapView(code);
+      const n = now.ok ? now.layout.nodes.find((x) => x.node.src.label?.from === r.at) : undefined;
+      if (!n) break;
+      const o = setOption(code, n.node, k, v);
+      if (!o.ok) break;
+      code = o.code;
+    }
+    apply({ ok: true, code, at: r.at }, { label: true, rename: true });
+  };
+
+  /** A dashed link from one idea to another: link("A", "B"), giving either an id first if its label is used twice. */
+  const linkIdeas = (a: LaidNode, b: LaidNode) => {
+    const l = layoutRef.current;
+    if (!l) return;
+    if (l.links.some((x) => (x.from.key === a.key && x.to.key === b.key) || (x.from.key === b.key && x.to.key === a.key)))
+      return void toast.info("Those two are linked already.", { id: "mindmap-edit" });
+    let code = codeRef.current;
+    const names: string[] = [];
+    for (const key of [a.key, b.key]) {
+      const now = mindmapView(code);
+      if (!now.ok) return;
+      const all = now.layout.nodes.map((x) => x.node);
+      const n = all.find((x) => x.key === key);
+      if (!n) return;
+      let name = linkName(n, all);
+      if (name === null) {
+        // Two ideas share this label: give this one an id to link by.
+        const id = freshId(n, all);
+        const o = setOption(code, n, "id", quote(id));
+        if (!o.ok) return apply(o);
+        code = o.code;
+        name = id;
+      }
+      names.push(name);
+    }
+    const now = mindmapView(code);
+    if (!now.ok) return;
+    apply(addLink(code, now.layout.root.node, names[0], names[1]));
+  };
+
+  /** What a pen stroke on the map does (see gesture.ts). */
+  const onStroke = (pts: { x: number; y: number }[], zoom: number) => {
+    const l = layoutRef.current;
+    if (!l || readOnly) return;
+    const m = strokeMeaning(l, pts, zoom);
+    if (tool === "link") {
+      if (m?.kind === "link") linkIdeas(m.from, m.to);
+      else if (m?.kind !== "select") toast.info("Drag from one idea to another to link them.", { id: "mindmap-edit" });
+      else selectNode(m.node.key);
+      return;
+    }
+    if (!m) return void toast.info(TOOLS[1].help, { id: "mindmap-edit" });
+    if (m.kind === "select") selectNode(m.node.key);
+    else if (m.kind === "link") linkIdeas(m.from, m.to);
+    else if (m.kind === "delete") apply(deleteNode(codeRef.current, m.node.node), { from: m.node.parent?.node.src.from });
+    else {
+      const opts: [string, string][] = [];
+      if (m.side) opts.push(["side", quote(m.side)]);
+      if (m.shape) opts.push(["shape", quote(m.shape)]);
+      addIdea(m.parent, opts);
+    }
+  };
+
+  /** A click with the add or erase tool. */
+  const onTap = (p: { x: number; y: number }, zoom: number) => {
+    const l = layoutRef.current;
+    if (!l || readOnly) return;
+    const hit = l.nodes.findLast((n) => p.x >= n.x - 4 && p.x <= n.x + n.w + 4 && p.y >= n.y - 4 && p.y <= n.y + n.h + 4) ?? null;
+    if (tool === "add") {
+      if (hit) return addIdea(hit);
+      const parent = nearest(l, p);
+      const side = l.mode === "mind" && parent.depth === 0 ? (p.x < parent.x + parent.w / 2 ? "left" : "right") : null;
+      return addIdea(parent, side ? [["side", quote(side)]] : []);
+    }
+    if (tool === "erase") {
+      if (hit) {
+        if (hit.depth === 0) return void toast.info("The centre can't be deleted.", { id: "mindmap-edit" });
+        return apply(deleteNode(codeRef.current, hit.node), { from: hit.parent?.node.src.from });
+      }
+      const link = linkAt(l, p, 8 / zoom);
+      if (link) apply(deleteLink(codeRef.current, link.src));
+    }
+  };
+  const describe = (pts: { x: number; y: number }[], zoom: number) => {
+    const l = layoutRef.current;
+    if (!l) return null;
+    const m = strokeMeaning(l, pts, zoom);
+    if (tool === "link" && m?.kind !== "link") return null;
+    return describeMeaning(m);
+  };
   const startRename = () => {
     if (!sel || readOnly) return;
     const why = lockedReason(sel.node, "label");
@@ -265,6 +384,14 @@ export function MindmapEditor({
       e.preventDefault();
       move(k.slice(5).toLowerCase() as "left" | "right" | "up" | "down");
       return;
+    }
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !readOnly) {
+      const t = TOOLS.find((x) => x.key.toLowerCase() === k.toLowerCase());
+      if (t) {
+        e.preventDefault();
+        setTool(t.tool);
+        return;
+      }
     }
     if (!sel) return;
     if (k === "Tab" && !readOnly) {
@@ -573,10 +700,53 @@ export function MindmapEditor({
                 }}
                 onKeyDown={onMapKey}
                 onViewChange={setMapView}
+                tool={readOnly ? "select" : tool}
+                onStroke={onStroke}
+                onTap={onTap}
+                describe={describe}
               />
 
+              {/* The tools: select, draw, add, link and erase. */}
+              {!readOnly ? (
+                <div
+                  data-map-overlay
+                  role="toolbar"
+                  aria-label="Map tools"
+                  aria-orientation="vertical"
+                  className="absolute top-3 left-3 z-10 flex flex-col gap-0.5 rounded-xl border bg-card p-1 shadow-float"
+                  data-testid="mindmap-tools"
+                >
+                  {TOOLS.map((t) => (
+                    <Button
+                      key={t.tool}
+                      size="icon-sm"
+                      variant={tool === t.tool ? "primary" : "ghost"}
+                      aria-label={`${t.label} (${t.key})`}
+                      aria-pressed={tool === t.tool}
+                      title={`${t.label} (${t.key}): ${t.help}`}
+                      onClick={() => {
+                        setTool(t.tool);
+                        document.querySelector<HTMLElement>("[data-testid=mindmap-view]")?.focus();
+                      }}
+                      data-testid={`mindmap-tool-${t.tool}`}
+                    >
+                      <t.icon />
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+              {!readOnly && tool !== "select" ? (
+                <p
+                  data-map-overlay
+                  className="absolute top-3 left-16 z-10 max-w-[min(440px,calc(100%-96px))] rounded-xl border bg-card px-3 py-2 text-[13px] leading-snug text-grey-500 shadow-float"
+                  data-testid="mindmap-tool-help"
+                >
+                  <strong className="text-grey-900">{TOOLS.find((t) => t.tool === tool)!.label}.</strong> {TOOLS.find((t) => t.tool === tool)!.help}
+                </p>
+              ) : null}
+
               {/* What you can do with the selected node, above it. */}
-              {sel && box && !renaming && !readOnly ? (
+              {sel && box && !renaming && !readOnly && tool === "select" ? (
                 <div
                   data-map-overlay
                   role="toolbar"

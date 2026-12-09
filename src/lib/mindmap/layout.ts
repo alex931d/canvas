@@ -53,7 +53,14 @@ export type LaidNode = {
   span: number;
 };
 
-export type LaidLink = { from: LaidNode; to: LaidNode; label: string | null; color: string };
+export type LaidLink = {
+  from: LaidNode;
+  to: LaidNode;
+  label: string | null;
+  color: string;
+  /** Where its link(…) call is in the code. */
+  src: { from: number; to: number };
+};
 export type MapLayout = {
   mode: MapLayoutKind;
   /** Some equations weren't typeset yet, so their sizes are guesses. */
@@ -234,7 +241,7 @@ export function layoutMap(map: MindMap, measure: Measure, math: MathMeasure = no
   const links: LaidLink[] = map.links.flatMap((l) => {
     const from = byKey.get(l.from.key);
     const to = byKey.get(l.to.key);
-    return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: colorOf(l.color) ?? "#6b6a72" }] : [];
+    return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: colorOf(l.color) ?? "#6b6a72", src: { from: l.at.from, to: l.at.to } }] : [];
   });
   if (mode === "tree") placeTree(root);
   else if (mode === "hasse") placeHasse(nodes, links);

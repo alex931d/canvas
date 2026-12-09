@@ -137,3 +137,58 @@ export function setOption(code: string, node: MapNode, key: string, value: strin
   const at = node.src.argsEnd;
   return { ok: true, code: splice(code, at, at, ` { ${key} = ${value} }`), at };
 }
+
+/** How link(…) can name a node: its id, or its label if no other node has it; null if neither works. */
+export function linkName(node: MapNode, nodes: MapNode[]): string | null {
+  if (node.id) return node.id;
+  return nodes.filter((n) => n.label === node.label).length === 1 ? node.label : null;
+}
+
+/** An id for a node, from its label, that no other node has. */
+export function freshId(node: MapNode, nodes: MapNode[]): string {
+  const base =
+    node.label
+      .toLowerCase()
+      .replace(/\$[^$]*\$/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 24) || "node";
+  const taken = new Set(nodes.map((n) => n.id).filter(Boolean));
+  let id = base;
+  for (let i = 2; taken.has(id); i++) id = `${base}-${i}`;
+  return id;
+}
+
+/**
+ * A dashed arrow from one node to another: link("A", "B") on its own line
+ * at the end of the map. Both must be nameable (see linkName).
+ */
+export function addLink(code: string, root: MapNode, from: string, to: string, existing: { from: string; to: string }[] = []): EditResult {
+  if (from === to) return { ok: false, error: "A link joins two different ideas." };
+  if (existing.some((l) => (l.from === from && l.to === to) || (l.from === to && l.to === from))) return { ok: false, error: "Those two are linked already." };
+  const end = root.src.blockEnd;
+  if (end === null) return { ok: false, error: "Links go inside the map's do … end: add a node first." };
+  const unit = indentUnit(code);
+  const text = `link(${quote(from)}, ${quote(to)})`;
+  const onOwnLine = code.slice(lineStart(code, end), end).trim() === "";
+  if (onOwnLine) {
+    const at = lineStart(code, end);
+    const indent = indentAt(code, end) + unit;
+    return { ok: true, code: splice(code, at, at, `${indent}${text}\n`), at: at + indent.length };
+  }
+  return { ok: true, code: splice(code, end, end, `${text} `), at: end };
+}
+
+/** Remove a link(…) call (and its line, if nothing else is on it). */
+export function deleteLink(code: string, at: { from: number; to: number }): EditResult {
+  if (!/^link\s*\(/.test(code.slice(at.from, at.to))) return { ok: false, error: "This link is made by code that does more, so change it in the code." };
+  let from = at.from;
+  let to = at.to;
+  const ls = lineStart(code, from);
+  const le = lineEnd(code, to);
+  if (code.slice(ls, from).trim() === "" && code.slice(to, le).trim() === "") {
+    from = ls;
+    to = Math.min(code.length, le + 1);
+  }
+  return { ok: true, code: splice(code, from, to, ""), at: from };
+}
