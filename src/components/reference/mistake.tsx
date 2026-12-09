@@ -23,7 +23,7 @@ export function MistakeList({ items }: { items: Mistake[] }) {
           </h2>
           <div className="mt-4 grid gap-3 sm:ml-11 sm:grid-cols-2">
             <div className="rounded-xl border-2 border-red/40 bg-red/5 p-4">
-              <p className="text-sm font-bold text-red">
+              <p className="text-sm font-bold text-[#b13e2f] dark:text-red">
                 <span aria-hidden>✗ </span>Wrong
               </p>
               <div className="mt-2 overflow-x-auto text-lg">

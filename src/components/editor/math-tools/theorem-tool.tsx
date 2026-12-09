@@ -185,7 +185,7 @@ export function TheoremTool({
       ) : null}
       {ready ? (
         <div
-          className="rounded-xl border-y border-r border-l-[5px] p-4 font-serif text-[17px] leading-relaxed text-grey-900"
+          className="paper rounded-xl border-y border-r border-l-[5px] p-4 font-serif text-[17px] leading-relaxed text-grey-900"
           style={{ background: style.fill, borderColor: kind === "proof" ? "#d9d6cf" : style.edge, borderLeftColor: style.edge }}
           data-testid="theorem-preview"
         >

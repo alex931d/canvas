@@ -205,7 +205,7 @@ export function ProofTool({ place, canInsert }: { place: Place; canInsert: boole
       ) : null}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => void runCheck()} disabled={check.status === "checking" || !proof.prove.trim()} className="bg-green hover:bg-[#1f6965]" data-testid="proof-check">
+        <Button onClick={() => void runCheck()} disabled={check.status === "checking" || !proof.prove.trim()} className="bg-green hover:bg-[#1f6965] dark:hover:bg-green/85" data-testid="proof-check">
           {check.status === "checking" ? <Loader2 className="animate-spin" /> : <Sparkles />} Check with AI
         </Button>
         <AddButton testId="proof-add" disabled={!canInsert || !proof.rows.some((r) => r.statement.trim())} onClick={() => void place((ink) => proofFigure(proof, verdict, ink))}>

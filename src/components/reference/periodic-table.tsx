@@ -37,7 +37,7 @@ export function PeriodicTableGrid({ current }: { current?: ChemicalElement }) {
                   aria-current={here ? "page" : undefined}
                   title={`${el.name}: ${formatWeight(el)}`}
                   className={cn(
-                    "relative flex aspect-square flex-col items-center justify-center rounded-[5px] text-grey-900 outline-none hover:ring-2 hover:ring-grey-900/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-grey-900",
+                    "paper relative flex aspect-square flex-col items-center justify-center rounded-[5px] text-grey-900 outline-none hover:ring-2 hover:ring-grey-900/60 focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-grey-900",
                     here && "ring-2 ring-grey-900",
                   )}
                   style={{ backgroundColor: CATEGORY_COLORS[el.category] }}

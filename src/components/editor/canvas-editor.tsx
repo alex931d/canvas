@@ -1217,7 +1217,7 @@ export function CanvasEditor({
             readOnly={readOnly}
             maxLength={120}
             aria-label="Drawing title"
-            className="headline min-w-0 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-2xl outline-none sm:text-[28px] md:-ml-2 md:text-[34px] [&:not([readonly])]:hover:bg-card/60 [&:not([readonly])]:focus-visible:bg-card [&:not([readonly])]:focus-visible:ring-2 [&:not([readonly])]:focus-visible:ring-ring"
+            className="headline min-w-28 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-2xl outline-none sm:text-[28px] md:-ml-2 md:text-[34px] [&:not([readonly])]:hover:bg-card/60 [&:not([readonly])]:focus-visible:bg-card [&:not([readonly])]:focus-visible:ring-2 [&:not([readonly])]:focus-visible:ring-ring"
           />
 
           <PeerAvatars peers={peers} />
@@ -1326,7 +1326,7 @@ export function CanvasEditor({
               aria-pressed={slidesOpen}
               data-testid="slides-button"
             >
-              <PresentationIcon /> <span className="max-xl:hidden">Slides</span>
+              <PresentationIcon /> <span className="max-2xl:hidden">Slides</span>
             </Button>
           </Tip>
 
@@ -1345,8 +1345,8 @@ export function CanvasEditor({
               aria-pressed={mathOpen}
               data-testid="math-tools-button"
             >
-              <Sigma /> <span className="max-xl:hidden">Math</span>
-              {locked("math-tools") ? <Lock className="size-3.5 opacity-60 max-xl:hidden" aria-label="Members" /> : null}
+              <Sigma /> <span className="max-2xl:hidden">Math</span>
+              {locked("math-tools") ? <Lock className="size-3.5 opacity-60 max-2xl:hidden" aria-label="Members" /> : null}
             </Button>
           </Tip>
 
@@ -1364,8 +1364,8 @@ export function CanvasEditor({
               aria-label="Chemistry"
               aria-pressed={chemOpen}
             >
-              <FlaskConical /> <span className="max-xl:hidden">Chemistry</span>
-              {locked("chemistry") ? <Lock className="size-3.5 opacity-60 max-xl:hidden" aria-label="Members" /> : null}
+              <FlaskConical /> <span className="max-2xl:hidden">Chemistry</span>
+              {locked("chemistry") ? <Lock className="size-3.5 opacity-60 max-2xl:hidden" aria-label="Members" /> : null}
             </Button>
           </Tip>
 
@@ -1418,8 +1418,8 @@ export function CanvasEditor({
               data-testid="study-button"
               data-locked={studyLocked || undefined}
             >
-              <BookOpenText /> <span className="max-xl:hidden">Study</span>
-              {studyLocked ? <Lock className="size-3.5 opacity-80 max-xl:hidden" aria-label="Members" /> : null}
+              <BookOpenText /> <span className="max-2xl:hidden">Study</span>
+              {studyLocked ? <Lock className="size-3.5 opacity-80 max-2xl:hidden" aria-label="Members" /> : null}
             </Button>
           </Tip>
 
@@ -1434,8 +1434,8 @@ export function CanvasEditor({
               data-testid="ai-chat-button"
               data-locked={chatLocked || undefined}
             >
-              <MessageCircleQuestion /> <span className="max-xl:hidden">AI chat</span>
-              {chatLocked ? <Lock className="size-3.5 opacity-80 max-xl:hidden" aria-label="Members" /> : null}
+              <MessageCircleQuestion /> <span className="max-2xl:hidden">AI chat</span>
+              {chatLocked ? <Lock className="size-3.5 opacity-80 max-2xl:hidden" aria-label="Members" /> : null}
             </Button>
           </Tip>
 

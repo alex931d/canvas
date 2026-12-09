@@ -16,7 +16,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-primary text-primary-foreground hover:bg-primary/85",
   secondary: "border border-border bg-transparent text-grey-900 hover:border-grey-300 hover:bg-muted aria-expanded:bg-muted",
   ghost: "text-grey-900 hover:bg-muted aria-expanded:bg-muted",
-  danger: "bg-red text-white hover:bg-[#b13e2f]",
+  danger: "bg-red text-white hover:bg-[#b13e2f] dark:hover:bg-red/85",
   /** On a page or a dark surface: the same hairline pill, on the card colour. */
   light: "border border-border bg-card text-grey-900 hover:border-grey-300 hover:bg-muted aria-expanded:bg-muted",
   link: "text-grey-900 underline underline-offset-4 hover:text-green",
