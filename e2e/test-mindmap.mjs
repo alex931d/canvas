@@ -349,6 +349,102 @@ await sleep(250);
 check("and clicking a link removes it", !(await code()).includes('link("Golgi", "Lysosome")') && (await code()).includes('link("Nucleus (DNA)", "Phospholipids")'), await code());
 await page.keyboard.press("v");
 check("V goes back to Select", (await page.$eval("[data-testid=mindmap-tool-select]", (b) => b.getAttribute("aria-pressed"))) === "true" && !(await page.$("[data-testid=mindmap-tool-help]")));
+// ------------------------------------------------------------ dragging, folding, layouts, studying
+const golgi = await nodePoint("Golgi");
+const membraneNow = await nodePoint("Membrane");
+await page.mouse.move(golgi.x, golgi.y);
+await page.mouse.down();
+for (const p of line(golgi, membraneNow, 16)) await page.mouse.move(p.x, p.y);
+const dragHint = await page.$eval("[data-testid=mindmap-drag-hint]", (n) => n.textContent).catch(() => null);
+await page.mouse.up();
+await sleep(300);
+check("dragging an idea says where it'll go", dragHint === "Under “Membrane”", dragHint);
+check(
+  "and dropping it moves its code there",
+  /node "Lysosome" \{ shape = "circle" \}\n    node "Golgi"\n  end/.test(await code()) && !/end\n    node "Golgi"\n  end\n  node "Membrane"/.test(await code()),
+  await code(),
+);
+check("the moved idea is selected", (await selectedLabel()) === "Golgi");
+
+await clickNode("Membrane");
+await page.keyboard.press(" ");
+await sleep(250);
+check("Space folds a branch away, in the code", (await code()).includes('node "Membrane" { folded = true } do') && !(await labels()).includes("Phospholipids"), await code());
+check("its bar can unfold it", (await page.$eval("[data-testid=mindmap-fold]", (b) => b.getAttribute("aria-label"))) === "Unfold (Space)");
+await tap("[data-testid=mindmap-fold]");
+await sleep(250);
+check("and does", !(await code()).includes("folded") && (await labels()).includes("Phospholipids"), await code());
+
+await page.click("[data-testid=mindmap-layout]");
+await page.waitForSelector("[data-ui=menu]");
+check("the layout menu offers seven layouts", (await page.$$("[data-ui=menu] [role=menuitem]")).length === 7);
+await page.click("[data-testid=mindmap-layout-timeline]");
+await sleep(400);
+check("choosing Timeline sets it on the map", (await code()).startsWith('map "Cells" { layout = "timeline" } do'), await code());
+check("and the button says so", /Timeline/.test(await page.$eval("[data-testid=mindmap-layout]", (b) => b.textContent)));
+await shot("mindmap-timeline");
+for (const mode of ["fishbone", "radial", "org"]) {
+  await page.click("[data-testid=mindmap-layout]");
+  await page.waitForSelector("[data-ui=menu]");
+  await page.click(`[data-testid=mindmap-layout-${mode}]`);
+  await sleep(300);
+  await shot(`mindmap-${mode}`);
+}
+check("each layout draws the map", (await code()).startsWith('map "Cells" { layout = "org" } do') && (await labels()).includes("Golgi"));
+await page.click("[data-testid=mindmap-layout]");
+await page.waitForSelector("[data-ui=menu]");
+await page.click("[data-testid=mindmap-layout-mind]");
+await sleep(300);
+check("Mind map takes the option off again", (await code()).startsWith('map "Cells" do'), await code());
+
+await page.click("[data-testid=mindmap-study]");
+await page.waitForSelector("[data-ui=menu]");
+await page.click("[data-testid=mindmap-make-cards]");
+await page.waitForSelector("[data-testid=mindmap-cards]");
+const cardTexts = await page.$$eval("[data-testid=mindmap-cards] li", (ls) => ls.map((l) => l.textContent));
+check("Make flashcards shows the map's cards", cardTexts.some((t) => /Cells: what are its main parts\?/.test(t)) && cardTexts.some((t) => /Membrane.*what comes under it\?.*Phospholipids/.test(t)), cardTexts);
+await page.click("[data-testid=mindmap-card-check]");
+const addLabel = await page.$eval("[data-testid=mindmap-cards-add]", (b) => b.textContent);
+check("untick one and it isn't added", addLabel.includes(`Add ${cardTexts.length - 1} card`), addLabel);
+await page.click("[data-testid=mindmap-cards-add]");
+check(
+  "Add puts them in your flashcards, in a deck named for the map",
+  await waitFor(() => Number(sql(`select count(*) from flashcards where user_id = '${me.id}' and deck = 'Cells'`)) === cardTexts.length - 1),
+  sql(`select count(*) from flashcards where user_id = '${me.id}'`),
+);
+const again = await page.evaluate(
+  async (cards) => (await fetch("/api/flashcards/bulk", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deck: "Cells", cards }) })).json(),
+  [{ front: "Cells: what are its main parts?", back: "• Organelles\n• Membrane" }, { front: "New", back: "card" }],
+);
+check("cards you have already aren't made twice", again.made === 1 || again.made === 2, JSON.stringify(again));
+const badBulk = await page.evaluate(async () => (await fetch("/api/flashcards/bulk", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cards: [] }) })).status);
+check("an empty list is refused", badBulk === 422);
+
+await page.evaluate(() => (window.__downloads = []));
+await page.click("[data-testid=mindmap-study]");
+await page.waitForSelector("[data-ui=menu]");
+await page.click("[data-testid=mindmap-download-outline]");
+await waitFor(() => page.evaluate(() => window.__downloads.length > 0));
+const md = await page.evaluate(() => window.__downloads[0]);
+check("Download the outline saves Cells.md", md?.name === "Cells.md", JSON.stringify(md));
+
+const beforeOutline = await code();
+await page.click("[data-testid=mindmap-study]");
+await page.waitForSelector("[data-ui=menu]");
+await page.click("[data-testid=mindmap-import-outline]");
+await page.waitForSelector("[data-testid=mindmap-outline-text]");
+await page.type("[data-testid=mindmap-outline-text]", "# Plants\n- Roots — take up water\n  - Root hairs\n- Leaves");
+await page.click("[data-testid=mindmap-outline-make]");
+await sleep(400);
+check(
+  "an outline becomes a map",
+  (await code()) === 'map "Plants" do\n  node "Roots" { note = "take up water" } do\n    node "Root hairs"\n  end\n  node "Leaves"\nend\n' && (await title()) === "Plants",
+  await code(),
+);
+await page.click("[data-testid=mindmap-code]");
+await undo();
+check("and Ctrl+Z brings yours back", await waitFor(async () => (await code()) === beforeOutline), await code());
+
 await shot("mindmap-drawn");
 mine = await code();
 

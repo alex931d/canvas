@@ -3,8 +3,9 @@
 // makes, its error messages, its limits, and editing the code from the map.
 //   npm run test:unit
 import { colorOf, run, starterCode, type MapNode, type MindMap } from "../src/lib/mindmap/orbit";
-import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, quote, renameNode, setOption } from "../src/lib/mindmap/edit";
-import { linkAt, strokeMeaning } from "../src/lib/mindmap/gesture";
+import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, moveNode, quote, renameNode, setOption } from "../src/lib/mindmap/edit";
+import { fromOutline, mapCards, toOutline } from "../src/lib/mindmap/study";
+import { dropTarget, knobAt, linkAt, strokeMeaning } from "../src/lib/mindmap/gesture";
 import { layoutMap, linkCurve, mathSegments, nodeAt } from "../src/lib/mindmap/layout";
 import { EXAMPLES, ORBIT_GUIDE } from "../src/lib/mindmap/reference";
 
@@ -215,7 +216,7 @@ for (const ex of EXAMPLES) check(`example runs: ${ex.name}`, run(ex.code).ok, !r
   const t = (label: string) => tl.nodes.find((n) => n.node.label === label)!;
   check("tree: children below, side by side", t("A").y > t("T").y && t("A").y === t("B").y && t("A").x < t("B").x && t("A1").y > t("A").y);
   check("layout only on the map", /Only the map has a layout/.test(err('map "M" do node "A" { layout = "tree" } end')?.message ?? ""));
-  check("layout values", /layout is "mind", "tree" or "hasse"/.test(err('map "M" { layout = "radial" } do end')?.message ?? ""));
+  check("layout values", /layout is "mind", "tree", .*"fishbone" or "hasse"/.test(err('map "M" { layout = "spiral" } do end')?.message ?? ""));
   check("default layout is mind", map('map "M" do end').layout === "mind");
   check("math segments", same(mathSegments("Area $\\pi r^2$ ok"), [{ math: false, text: "Area " }, { math: true, text: "\\pi r^2" }, { math: false, text: " ok" }]));
   check("no math, no segments", mathSegments("costs $5") === null);
@@ -282,6 +283,105 @@ for (const ex of EXAMPLES) check(`example runs: ${ex.name}`, run(ex.code).ok, !r
   const [a, z, k] = linkCurve(l1.links[0]);
   const onCurve = { x: 0.25 * a.x + 0.5 * k.x + 0.25 * z.x, y: 0.25 * a.y + 0.5 * k.y + 0.25 * z.y };
   check("a link is found on its curve, not far off", linkAt(l1, onCurve, 8) === l1.links[0] && linkAt(l1, { x: onCurve.x + 400, y: onCurve.y + 400 }, 8) === null);
+}
+
+// ---------------------------------------------------------------- folding, moving, layouts, studying
+{
+  const measure = (t: string, font: string) => t.length * parseFloat(/(\d+)px/.exec(font)![1]) * 0.55;
+  const src = `map "Cells" do
+  node "Organelles" do
+    node "Nucleus" { note = "holds the DNA" }
+    node "Ribosome"
+  end
+  node "Membrane" do
+    node "Proteins" do
+      node "Channels"
+    end
+  end
+  node "Types"
+end
+`;
+  // Folding.
+  const f = setOption(src, node(map(src), "Organelles"), "folded", "true");
+  check("fold writes folded = true", f.ok && f.code.includes('node "Organelles" { folded = true } do'), f.ok && f.code);
+  const fl = layoutMap(map((f as { code: string }).code), measure);
+  const org = fl.nodes.find((n) => n.node.label === "Organelles")!;
+  check("a folded branch isn't laid out, only counted", !fl.nodes.some((n) => n.node.label === "Nucleus") && org.hidden === 2 && !!org.knob, org.hidden);
+  check("its button is found", knobAt(fl, org.knob!, 10) === org);
+  check("the centre can't fold", layoutMap(map(`map "M" { folded = true } do node "A" end`), measure).nodes.length === 2);
+
+  // Moving.
+  const m0 = map(src);
+  const mv = moveNode(src, node(m0, "Ribosome"), node(m0, "Membrane"), "inside");
+  check("move under another idea", mv.ok && /node "Membrane" do\n    node "Proteins" do\n      node "Channels"\n    end\n    node "Ribosome"\n  end/.test(mv.code) && !/Nucleus" \{[^}]*\}\n    node "Ribosome"/.test(mv.code), mv.ok && mv.code);
+  check("and the label is found where it went", mv.ok && mv.code.slice(mv.at, mv.at + 10) === '"Ribosome"');
+  const mv2 = moveNode(src, node(m0, "Proteins"), node(m0, "Types"), "inside");
+  check("a branch moves with what's under it, re-indented, into an idea with no block", mv2.ok && mv2.code.includes('  node "Types" do\n    node "Proteins" do\n      node "Channels"\n    end\n  end'), mv2.ok && mv2.code);
+  const mv3 = moveNode(src, node(m0, "Types"), node(m0, "Organelles"), "before");
+  check("before an idea", mv3.ok && /map "Cells" do\n  node "Types"\n  node "Organelles" do/.test(mv3.code), mv3.ok && mv3.code);
+  const mv4 = moveNode(src, node(m0, "Nucleus"), node(m0, "Channels"), "after");
+  check("after an idea, deeper", mv4.ok && mv4.code.includes('      node "Channels"\n      node "Nucleus" { note = "holds the DNA" }\n'), mv4.ok && mv4.code);
+  check("every move still runs", [mv, mv2, mv3, mv4].every((r) => r.ok && run(r.code).ok));
+  check("not into its own branch", !moveNode(src, node(m0, "Membrane"), node(m0, "Channels"), "inside").ok);
+  check("not beside the centre", !moveNode(src, node(m0, "Types"), m0.root, "before").ok);
+  const loopy = map(`map "L" do\n  for i = 1, 2 do node("N" .. i) end\n  node "A"\nend`);
+  check("not an idea a loop makes", !moveNode(`map "L" do\n  for i = 1, 2 do node("N" .. i) end\n  node "A"\nend`, loopy.nodes[1], node(loopy, "A"), "inside").ok);
+
+  // Where a drop lands.
+  const ml = layoutMap(m0, measure);
+  const L = (t: string) => ml.nodes.find((n) => n.node.label === t)!;
+  const ty = L("Types");
+  const mid = { x: L("Nucleus").x + L("Nucleus").w / 2, y: L("Nucleus").y + L("Nucleus").h / 2 };
+  check("dropping on an idea's middle: under it", dropTarget(ml, ty, mid)?.where === "inside");
+  check("near its top edge: before it", dropTarget(ml, ty, { x: mid.x, y: L("Nucleus").y + 2 })?.where === "before");
+  check("near its bottom: after it", dropTarget(ml, ty, { x: mid.x, y: L("Nucleus").y + L("Nucleus").h - 2 })?.where === "after");
+  check("not on its own branch", dropTarget(ml, L("Membrane"), { x: L("Channels").x + 4, y: L("Channels").y + 4 }) === null);
+
+  // Every layout: nothing overlaps.
+  const overlaps = (l: ReturnType<typeof layoutMap>) => {
+    const out: string[] = [];
+    for (const a of l.nodes)
+      for (const b of l.nodes)
+        if (a.key < b.key && a.x < b.x + b.w - 1 && b.x < a.x + a.w - 1 && a.y < b.y + b.h - 1 && b.y < a.y + a.h - 1) out.push(`${a.node.label}/${b.node.label}`);
+    return out;
+  };
+  for (const ex of EXAMPLES) {
+    for (const mode of ["mind", "tree", "org", "radial", "timeline", "fishbone"]) {
+      const r = run(ex.code.replace(/\{ layout = "[a-z]+" \} /, "").replace(/^(map "[^"]*")/m, `$1 { layout = "${mode}" }`));
+      if (!r.ok) continue;
+      const l = layoutMap(r.map, measure);
+      const o = overlaps(l);
+      check(`${mode}: ${ex.name} has no overlaps`, o.length === 0 && Number.isFinite(l.bounds.w) && Number.isFinite(l.bounds.h), o.slice(0, 4));
+    }
+  }
+  const tl = layoutMap(map(`map "T" { layout = "timeline" } do node "1" node "2" node "3" end`), measure);
+  const evs = tl.nodes.filter((n) => n.depth === 1);
+  check("timeline: events left to right, above and below the line by turns", evs[0].x < evs[1].x && evs[1].x < evs[2].x && evs[0].y < 0 && evs[1].y > 0 && tl.deco.length === 1);
+  const fb = layoutMap(map(`map "Effect" { layout = "fishbone" } do node "A" do node "a1" end node "B" end`), measure);
+  check("fishbone: the effect at the head of the spine, causes to its left", fb.nodes.filter((n) => n.depth === 1).every((n) => n.x + n.w < fb.root.x) && fb.deco[0].to.x === fb.root.x);
+  const rad = layoutMap(map(`map "R" { layout = "radial" } do node "A" node "B" node "C" node "D" end`), measure);
+  const dist = rad.nodes.filter((n) => n.depth === 1).map((n) => Math.hypot(n.x + n.w / 2, n.y + n.h / 2));
+  check("radial: the branches on a ring", Math.max(...dist) - Math.min(...dist) < 1);
+
+  // Studying.
+  const cards = mapCards(m0);
+  check(
+    "cards: one per idea with ideas under it, one per note",
+    cards.some((c) => c.front === "Cells: what are its main parts?" && c.back === "• Organelles\n• Membrane\n• Types") &&
+      cards.some((c) => c.front === "Organelles: what comes under it?" && c.back === "• Nucleus\n• Ribosome") &&
+      cards.some((c) => c.front === "Proteins (in Membrane): what comes under it?") &&
+      cards.some((c) => c.front === "Nucleus (in Organelles)" && c.back === "holds the DNA") &&
+      cards.length === 5,
+    cards,
+  );
+  const outline = toOutline(m0);
+  check("outline: a heading and a nested list", outline.startsWith("# Cells\n\n- Organelles\n  - Nucleus — holds the DNA\n  - Ribosome\n- Membrane\n  - Proteins\n    - Channels\n- Types\n"), outline);
+  const back = fromOutline(outline);
+  check("and back again, the same map", back === src.replace('node "Types"\nend', 'node "Types"\nend'), back);
+  const plain = fromOutline("Biology\n  Cells\n    Nucleus\n  Plants\n* stray");
+  check("indented lines, any bullets", run(plain).ok && /map "My topic" do\n  node "Biology" do\n    node "Cells" do\n      node "Nucleus"\n    end\n    node "Plants"\n  end\n  node "stray"\nend/.test(plain), plain);
+  const headed = fromOutline("# Topic\n## Part one\n- a\n- b\n## Part two\n1. c");
+  check("headings make branches, lists go under them", /map "Topic" do\n  node "Part one" do\n    node "a"\n    node "b"\n  end\n  node "Part two" do\n    node "c"\n  end\nend/.test(headed), headed);
 }
 
 console.log(`orbit: ${passed} passed, ${failed} failed`);

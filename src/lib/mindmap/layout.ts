@@ -51,7 +51,19 @@ export type LaidNode = {
   children: LaidNode[];
   /** Subtree height, while laying out. */
   span: number;
+  /** How many ideas are folded away inside it (0 if it's open). */
+  hidden: number;
+  /** Where its fold button goes (for a node with a branch to fold), or null. */
+  knob: P | null;
+  /**
+   * The line from its parent, for layouts that draw their own (org chart,
+   * radial, timeline, fishbone); the mind map and tree draw curves.
+   */
+  edge: P[] | null;
 };
+
+/** A line the layout draws besides the edges: a timeline's axis or a fishbone's spine (with an arrowhead at `to`). */
+export type MapDeco = { from: P; to: P; color: string; width: number; dots?: P[] };
 
 export type LaidLink = {
   from: LaidNode;
@@ -68,6 +80,7 @@ export type MapLayout = {
   root: LaidNode;
   nodes: LaidNode[];
   links: LaidLink[];
+  deco: MapDeco[];
   /** Everything, padded: x, y can be negative (the centre is at 0, 0). */
   bounds: { x: number; y: number; w: number; h: number };
 };
@@ -123,7 +136,7 @@ function size(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string): 
   // A Hasse diagram's elements all look alike: no big centre.
   const look = cx.mode === "hasse" ? 1 : node.depth;
   const d = Math.min(look, 2);
-  const shape: NodeShape = node.shape ?? (look === 0 ? "pill" : look === 1 ? (cx.mode === "hasse" ? "box" : "pill") : cx.mode === "tree" ? "box" : "plain");
+  const shape: NodeShape = node.shape ?? defaultShape(cx.mode, look);
   const color = colorOf(node.color) ?? branch;
   const fontSize = SIZE[d];
   const weight = node.bold || look <= 1 ? 700 : 500;
@@ -190,12 +203,41 @@ function size(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string): 
     parent,
     children: [],
     span: 0,
+    hidden: 0,
+    knob: null,
+    edge: null,
   };
 }
+
+/** Each layout's usual shape for a node at this depth. */
+function defaultShape(mode: MapLayoutKind, depth: number): NodeShape {
+  switch (mode) {
+    case "hasse":
+    case "org":
+      return "box";
+    case "radial":
+      return depth <= 1 ? "pill" : "box";
+    case "timeline":
+      return depth === 0 ? "pill" : depth === 1 ? "box" : "plain";
+    case "fishbone":
+      return depth <= 1 ? "box" : "plain";
+    case "tree":
+      return depth <= 1 ? "pill" : "box";
+    default:
+      return depth <= 1 ? "pill" : "plain";
+  }
+}
+
+const countAll = (n: MapNode): number => n.children.reduce((t, c) => t + 1 + countAll(c), 0);
 
 function build(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string, out: LaidNode[]): LaidNode {
   const laid = size(cx, node, parent, branch);
   out.push(laid);
+  if (node.folded && node.children.length && node.depth > 0) {
+    // Folded: its branch isn't laid out, only counted.
+    laid.hidden = countAll(node);
+    return laid;
+  }
   node.children.forEach((c, i) => {
     // The centre's children each start a branch colour; deeper ones keep their parent's.
     const own =
@@ -243,10 +285,16 @@ export function layoutMap(map: MindMap, measure: Measure, math: MathMeasure = no
     const to = byKey.get(l.to.key);
     return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: colorOf(l.color) ?? "#6b6a72", src: { from: l.at.from, to: l.at.to } }] : [];
   });
+  const deco: MapDeco[] = [];
   if (mode === "tree") placeTree(root);
   else if (mode === "hasse") placeHasse(nodes, links);
+  else if (mode === "org") placeOrg(root);
+  else if (mode === "radial") placeRadial(root, nodes);
+  else if (mode === "timeline") placeTimeline(root, deco);
+  else if (mode === "fishbone") placeFishbone(root, deco);
   else placeMind(root);
-  return finish(mode, cx.pending, root, nodes, links);
+  for (const n of nodes) if (!n.knob) n.knob = knobOf(mode, n);
+  return finish(mode, cx.pending, root, nodes, links, deco);
 }
 
 function placeMind(root: LaidNode) {
@@ -376,7 +424,281 @@ function placeHasse(nodes: LaidNode[], links: LaidLink[]) {
   });
 }
 
-function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: LaidNode[], links: LaidLink[]): MapLayout {
+const KNOB = 13;
+
+/** Where a node's fold button goes when its layout didn't say: past the side its branch grows from. */
+function knobOf(mode: MapLayoutKind, n: LaidNode): P | null {
+  if (n.depth === 0 || mode === "hasse" || (!n.children.length && !n.hidden)) return null;
+  const lineY = n.shape === "plain" ? n.y + n.h : n.y + n.h / 2;
+  if (mode === "tree" || mode === "org") {
+    // An org chart's list hangs from the left: the button goes below, off to the right.
+    return { x: n.x + n.w / 2, y: n.y + n.h + KNOB };
+  }
+  if (n.side === 1) return { x: n.x + n.w + KNOB, y: lineY };
+  if (n.side === -1) return { x: n.x - KNOB, y: lineY };
+  return { x: n.x + n.w / 2, y: n.y + n.h + KNOB };
+}
+
+const ORG_GAP_X = 26;
+const ORG_GAP_Y = 46;
+const ORG_INDENT = 26;
+const ORG_LIST_GAP = 10;
+
+/**
+ * An org chart: a tree growing down with square connectors. A node (not
+ * the top) whose children are all leaves lists them under itself instead of
+ * spreading them out, which keeps wide charts narrow.
+ */
+function placeOrg(root: LaidNode) {
+  const listed = (n: LaidNode) => n.depth > 0 && n.children.length > 1 && n.children.every((c) => !c.children.length);
+  const width = (n: LaidNode): number => {
+    if (listed(n)) {
+      for (const c of n.children) width(c);
+      n.span = Math.max(n.w, ORG_INDENT + Math.max(...n.children.map((c) => c.w)));
+      return n.span;
+    }
+    const kids = n.children.reduce((t, c) => t + width(c), 0) + ORG_GAP_X * Math.max(0, n.children.length - 1);
+    n.span = Math.max(n.w, kids);
+    return n.span;
+  };
+  width(root);
+  const put = (n: LaidNode, left: number, top: number) => {
+    n.side = 0;
+    if (listed(n)) {
+      n.x = left;
+      n.y = top;
+      let y = top + n.h + ORG_LIST_GAP;
+      const railX = n.x + ORG_INDENT / 2;
+      for (const c of n.children) {
+        c.side = 0;
+        c.x = n.x + ORG_INDENT;
+        c.y = y;
+        c.edge = [
+          { x: railX, y: n.y + n.h },
+          { x: railX, y: c.y + c.h / 2 },
+          { x: c.x, y: c.y + c.h / 2 },
+        ];
+        y += c.h + ORG_LIST_GAP;
+      }
+      return;
+    }
+    n.x = left + (n.span - n.w) / 2;
+    n.y = top;
+    const kids = n.children.reduce((t, c) => t + c.span, 0) + ORG_GAP_X * Math.max(0, n.children.length - 1);
+    let x = left + (n.span - kids) / 2;
+    const below = n.y + n.h + ORG_GAP_Y;
+    for (const c of n.children) {
+      put(c, x, below);
+      x += c.span + ORG_GAP_X;
+      const from = { x: n.x + n.w / 2, y: n.y + n.h };
+      const to = { x: c.x + c.w / 2, y: c.y };
+      const midY = n.y + n.h + ORG_GAP_Y / 2;
+      c.edge = [from, { x: from.x, y: midY }, { x: to.x, y: midY }, to];
+    }
+  };
+  put(root, -root.span / 2, -root.h / 2);
+}
+
+/**
+ * Radial: the centre in the middle and each level on a ring round it. Every
+ * branch gets a slice of the circle as big as the number of ideas at its
+ * tips, and a ring is pushed out until its ideas have room side by side.
+ */
+function placeRadial(root: LaidNode, nodes: LaidNode[]) {
+  const leaves = (n: LaidNode): number => (n.span = n.children.length ? n.children.reduce((t, c) => t + leaves(c), 0) : 1);
+  leaves(root);
+  const wedge = new Map<LaidNode, [number, number]>();
+  const share = (n: LaidNode, a0: number, a1: number) => {
+    wedge.set(n, [a0, a1]);
+    let a = a0;
+    for (const c of n.children) {
+      const da = ((a1 - a0) * c.span) / n.span;
+      share(c, a, a + da);
+      a += da;
+    }
+  };
+  share(root, -Math.PI / 2, (Math.PI * 3) / 2);
+  const depthMax = Math.max(...nodes.map((n) => n.depth));
+  const diag = (n: LaidNode) => Math.hypot(n.w, n.h);
+  const radius: number[] = [0];
+  for (let d = 1; d <= depthMax; d++) {
+    const ring = nodes.filter((n) => n.depth === d);
+    const prev = nodes.filter((n) => n.depth === d - 1);
+    let r = radius[d - 1] + Math.max(...prev.map(diag)) / 2 + Math.max(...ring.map(diag)) / 2 + 36;
+    // Room for each idea along its slice of the ring.
+    for (const n of ring) {
+      const [a0, a1] = wedge.get(n)!;
+      r = Math.max(r, (Math.max(n.w, n.h) + 18) / Math.max(1e-3, a1 - a0));
+    }
+    radius[d] = Math.min(r, radius[d - 1] + 900);
+  }
+  for (const n of nodes) {
+    const [a0, a1] = wedge.get(n)!;
+    const a = n.depth === 0 ? 0 : (a0 + a1) / 2;
+    const r = radius[n.depth];
+    const cx = r * Math.cos(a);
+    const cy = r * Math.sin(a);
+    n.x = cx - n.w / 2;
+    n.y = cy - n.h / 2;
+    n.side = n.depth === 0 ? 0 : cx < -1 ? -1 : 1;
+  }
+  for (const n of nodes) {
+    if (!n.parent) continue;
+    n.edge = [mid(n.parent), mid(n)];
+    if (n.children.length || n.hidden) {
+      const c = mid(n);
+      const len = Math.hypot(c.x, c.y) || 1;
+      const ux = c.x / len;
+      const uy = c.y / len;
+      const t = Math.min(Math.abs(ux) > 1e-6 ? (n.w / 2 + KNOB) / Math.abs(ux) : Infinity, Math.abs(uy) > 1e-6 ? (n.h / 2 + KNOB) / Math.abs(uy) : Infinity);
+      n.knob = { x: c.x + ux * t, y: c.y + uy * t };
+    }
+  }
+}
+
+/** Lay a node's descendants out as an indented list, top to bottom from `top`; returns the bottom. */
+function placeList(n: LaidNode, left: number, top: number, indent: number, gap: number): number {
+  let y = top;
+  for (const c of n.children) {
+    c.side = 1;
+    c.x = left;
+    c.y = y;
+    const railX = n.shape === "plain" ? n.x + 6 : Math.min(n.x + 14, left - 8);
+    const railTop = n.shape === "plain" ? n.y + n.h : n.y + n.h;
+    const lineY = c.shape === "plain" ? c.y + c.h : c.y + c.h / 2;
+    c.edge = [
+      { x: railX, y: railTop },
+      { x: railX, y: lineY },
+      { x: c.x, y: lineY },
+    ];
+    y = placeList(c, left + indent, y + c.h + gap, indent, gap);
+  }
+  return y;
+}
+/** How tall an indented list of a node's descendants is. */
+function listHeight(n: LaidNode, gap: number): number {
+  return n.children.reduce((t, c) => t + c.h + gap + listHeight(c, gap), 0);
+}
+function listWidth(n: LaidNode, indent: number, at = 0): number {
+  return Math.max(0, ...n.children.map((c) => Math.max(at + c.w, listWidth(c, indent, at + indent))));
+}
+
+const AXIS_GAP = 34;
+const EVENT_GAP = 30;
+
+/**
+ * A timeline: the centre at the start of a line, and its children (the
+ * events, in order) along it, above and below by turns. What's under an
+ * event is listed on its far side from the line.
+ */
+function placeTimeline(root: LaidNode, deco: MapDeco[]) {
+  root.side = 0;
+  root.x = -root.w;
+  root.y = -root.h / 2;
+  const gap = 6;
+  let x = 40;
+  const dots: P[] = [];
+  root.children.forEach((e, i) => {
+    const up = i % 2 === 0;
+    const listW = listWidth(e, 18);
+    const colW = Math.max(e.w, 20 + listW);
+    e.side = 0;
+    e.x = x;
+    e.y = up ? -AXIS_GAP - e.h : AXIS_GAP;
+    const tick = { x: e.x + Math.min(e.w / 2, 40), y: 0 };
+    dots.push(tick);
+    e.edge = [tick, { x: tick.x, y: up ? e.y + e.h : e.y }];
+    const h = listHeight(e, gap);
+    if (h) {
+      // Listed away from the line: above an event over it, below one under it.
+      const top = up ? e.y - 10 - h : e.y + e.h + 10;
+      placeList(e, e.x + 20, top, 18, gap);
+      if (up) {
+        // The rail runs up from the event's top edge.
+        for (const c of e.children) c.edge![0] = { x: c.edge![0].x, y: e.y };
+      }
+    }
+    e.knob = e.children.length || e.hidden ? { x: e.x + e.w + KNOB, y: e.y + e.h / 2 } : null;
+    x += colW + EVENT_GAP;
+  });
+  deco.push({ from: { x: root.x + root.w, y: 0 }, to: { x: Math.max(x, 120), y: 0 }, color: root.color, width: 3, dots });
+}
+
+const BONE_SLOPE = 0.55;
+const RIB_GAP = 10;
+
+/**
+ * A fishbone (Ishikawa) diagram: the centre is the effect, at the head of a
+ * spine; its children are causes on bones off the spine, above and below by
+ * turns; their children are ribs along the bone, and anything deeper is
+ * listed under its rib.
+ */
+function placeFishbone(root: LaidNode, deco: MapDeco[]) {
+  root.side = 0;
+  root.x = 0;
+  root.y = -root.h / 2;
+  const cursor = { top: -50, bottom: -50 };
+  let leftmost = -120;
+  root.children.forEach((cause, i) => {
+    const top = i % 2 === 0;
+    cause.side = 0;
+    // The ribs, and what's under them, from the cause's end of the bone to the spine.
+    const ribs = cause.children;
+    const blocks = ribs.map((r) => r.h + listHeight(r, 4));
+    const inner = blocks.reduce((t, b) => t + b + RIB_GAP, 0);
+    const H = Math.max(60, inner + 34);
+    const atSpine = cursor[top ? "top" : "bottom"];
+    const end = atSpine - H * BONE_SLOPE; // x where the bone meets the cause
+    const boneX = (y: number) => end + (H - Math.abs(y)) * BONE_SLOPE;
+    cause.x = end - cause.w / 2;
+    cause.y = top ? -H - cause.h : H;
+    cause.edge = [
+      { x: end, y: top ? -H : H },
+      { x: atSpine, y: 0 },
+    ];
+    // Ribs: their underline ends on the bone.
+    let y = top ? -H + 16 : 24;
+    ribs.forEach((rib, k) => {
+      rib.side = -1;
+      const lineY = y + rib.h;
+      // Clear of the bone along the whole height of its text.
+      const right = Math.min(boneX(y), boneX(lineY)) - 6;
+      rib.x = right - rib.w;
+      rib.y = y;
+      rib.edge = [
+        { x: right, y: lineY },
+        { x: boneX(lineY), y: lineY },
+      ];
+      let yy = y + rib.h + 4;
+      const list = (n: LaidNode, rail: number) => {
+        for (const c of n.children) {
+          c.side = -1;
+          const r = Math.min(rail - 8, boneX(yy) - 14, boneX(yy + c.h) - 14);
+          c.x = r - c.w;
+          c.y = yy;
+          c.edge = [
+            { x: rail, y: n.y + n.h },
+            { x: rail, y: c.y + c.h },
+            { x: r, y: c.y + c.h },
+          ];
+          yy += c.h + 4;
+          list(c, r - 10);
+        }
+      };
+      list(rib, right - 10);
+      y += blocks[k] + RIB_GAP;
+      leftmost = Math.min(leftmost, rib.x - 10, ...collect(rib).map((c) => c.x - 10));
+    });
+    cause.knob = cause.children.length || cause.hidden ? { x: cause.x + cause.w + KNOB, y: cause.y + cause.h / 2 } : null;
+    const widest = Math.max(cause.w / 2, ...ribs.map((r) => r.w + 20), ...ribs.flatMap((r) => collect(r).map((c) => c.w + 40)));
+    cursor[top ? "top" : "bottom"] = Math.min(end - widest + H * BONE_SLOPE * 0.2, atSpine - 90) - 30;
+    leftmost = Math.min(leftmost, cause.x - 20, end - widest);
+  });
+  deco.push({ from: { x: leftmost, y: 0 }, to: { x: root.x, y: 0 }, color: root.color, width: 4 });
+}
+const collect = (n: LaidNode): LaidNode[] => n.children.flatMap((c) => [c, ...collect(c)]);
+
+function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: LaidNode[], links: LaidLink[], deco: MapDeco[]): MapLayout {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -386,7 +708,20 @@ function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: La
     y0 = Math.min(y0, n.y);
     x1 = Math.max(x1, n.x + n.w);
     y1 = Math.max(y1, n.y + n.h);
+    if (n.knob) {
+      x0 = Math.min(x0, n.knob.x - 14);
+      x1 = Math.max(x1, n.knob.x + 14);
+      y0 = Math.min(y0, n.knob.y - 14);
+      y1 = Math.max(y1, n.knob.y + 14);
+    }
   }
+  for (const d of deco)
+    for (const p of [d.from, d.to]) {
+      x0 = Math.min(x0, p.x - 12);
+      x1 = Math.max(x1, p.x + 12);
+      y0 = Math.min(y0, p.y - 12);
+      y1 = Math.max(y1, p.y + 12);
+    }
   for (const l of mode === "hasse" ? [] : links) {
     // Cross-links bow outwards: leave room for them.
     const [, , c] = linkCurve(l);
@@ -396,7 +731,7 @@ function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: La
     y1 = Math.max(y1, c.y + 20);
   }
   const pad = 28;
-  return { mode, pending, root, nodes, links, bounds: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 } };
+  return { mode, pending, root, nodes, links, deco, bounds: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 } };
 }
 
 type P = { x: number; y: number };
