@@ -73,7 +73,7 @@ const TOOLS = [
     keys: ["Q"],
     text: "Python, JavaScript, Java, SQL and more, coloured on the page. Run Python and JavaScript right there and keep the output.",
   },
-  { name: "Mind maps", keys: ["N"], text: "Branch out ideas by clicking, or write the map as a few lines of text and watch it lay itself out." },
+  { name: "Mind maps", keys: ["N"], text: "Draw branches and links straight onto the map, or write it as a few lines of code. Each stroke is written into the code for you." },
   {
     name: "To-do boards",
     keys: ["K"],
