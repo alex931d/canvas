@@ -1,4 +1,5 @@
 import { normalizePresentation, type CanvasElement, type Presentation } from "@/lib/canvas/schema";
+import type { ChatMessage } from "./notify";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { Role } from "./access-types";
 import type { CollabDoc } from "./doc";
@@ -58,6 +59,9 @@ export type SyncEvents = {
   deleted: () => void;
   /** The server refused changes for good; they were undone locally. */
   rejected: (message: string) => void;
+  /** A chat message was posted, or deleted. */
+  message?: (m: ChatMessage) => void;
+  unmessage?: (id: string) => void;
 };
 
 type Options = {
@@ -429,6 +433,12 @@ export class DrawingSync {
         break;
       case "role":
         events.role(data.role as Role);
+        break;
+      case "message":
+        events.message?.(data as unknown as ChatMessage);
+        break;
+      case "unmessage":
+        if (typeof data.id === "string") events.unmessage?.(data.id);
         break;
       case "revoked":
         this.end();

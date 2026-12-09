@@ -10,6 +10,7 @@ import {
   FileUp,
   FlaskConical,
   Lock,
+  MessagesSquare,
   NotebookPen,
   Play,
   Presentation as PresentationIcon,
@@ -103,6 +104,8 @@ import { MathPanel, type MathTab } from "./math-tools/math-panel";
 import type { Place } from "./math-tools/shared";
 import { FlashcardDialog } from "./flashcard-dialog";
 import { PeerAvatars } from "./peer-avatars";
+import { DrawingChat, useDrawingChat } from "./drawing-chat";
+import type { ChatMessage } from "@/lib/collab/notify";
 import { Presenter } from "./presenter";
 import { ShareDialog } from "./share-dialog";
 import { SlidesPanel } from "./slides-panel";
@@ -268,6 +271,9 @@ export function CanvasEditor({
   const [presenting, setPresenting] = useState<{ startId: string | null } | null>(null);
   // One side panel at a time: they open in the same place.
   const [chatOpen, setChatOpenState] = useState(false);
+  /** The chat with the other people on a shared drawing. */
+  const [talkOpen, setTalkOpenState] = useState(false);
+  const talk = useDrawingChat(id, user?.id ?? null);
   /** The AI chat has been opened at least once: from then on it stays mounted, keeping its messages. */
   const [chatUsed, setChatUsed] = useState(false);
   /** A picture of part of the canvas, waiting to go with the next question. */
@@ -287,6 +293,7 @@ export function CanvasEditor({
   const setChemOpen = (open: boolean) => {
     setChemOpenState(open);
     if (open) {
+      setTalkOpenState(false);
       setSlidesOpenState(false);
       setMathOpenState(false);
       setChatOpenState(false);
@@ -296,6 +303,7 @@ export function CanvasEditor({
   const setMathOpen = (open: boolean) => {
     setMathOpenState(open);
     if (open) {
+      setTalkOpenState(false);
       setSlidesOpenState(false);
       setChemOpenState(false);
       setChatOpenState(false);
@@ -305,6 +313,7 @@ export function CanvasEditor({
   const setSlidesOpen = (open: boolean) => {
     setSlidesOpenState(open);
     if (open) {
+      setTalkOpenState(false);
       setChemOpenState(false);
       setMathOpenState(false);
       setChatOpenState(false);
@@ -317,10 +326,21 @@ export function CanvasEditor({
     if (open && chatLocked) return void setUpgrade("ai-chat");
     setChatOpenState(open);
     if (open) {
+      setTalkOpenState(false);
       setChatUsed(true);
       setChemOpenState(false);
       setMathOpenState(false);
       setSlidesOpenState(false);
+      setStudyOpenState(false);
+    }
+  };
+  const setTalkOpen = (open: boolean) => {
+    setTalkOpenState(open);
+    if (open) {
+      setChemOpenState(false);
+      setMathOpenState(false);
+      setSlidesOpenState(false);
+      setChatOpenState(false);
       setStudyOpenState(false);
     }
   };
@@ -330,6 +350,7 @@ export function CanvasEditor({
     if (open && studyLocked) return void setUpgrade("study-ai");
     setStudyOpenState(open);
     if (open) {
+      setTalkOpenState(false);
       setStudyUsed(true);
       setChemOpenState(false);
       setMathOpenState(false);
@@ -443,6 +464,31 @@ export function CanvasEditor({
     if (!titleFocused.current) setTitle(next);
   });
 
+  /** People who've joined since you opened the drawing (one toast each). */
+  const joinedRef = useRef(new Set<string>());
+  const announceJoin = (userId: string, name: string) => {
+    if (joinedRef.current.has(userId)) return;
+    joinedRef.current.add(userId);
+    // Not for the first presence round, which only says who was already here.
+    if (!syncReadyAt.current || performance.now() - syncReadyAt.current < 4000) return;
+    queueMicrotask(() =>
+      toast(`${name} joined`, { id: `join-${userId}`, duration: 4000, action: { label: "Chat", onClick: () => setTalkOpen(true) } }),
+    );
+  };
+  const syncReadyAt = useRef(0);
+
+  const onChatMessage = useEffectEvent((m: ChatMessage) => {
+    if (talk.receive(m))
+      toast(m.n, {
+        id: "chat-message",
+        description: m.body.length > 90 ? `${m.body.slice(0, 90)}…` : m.body,
+        duration: 5000,
+        action: { label: "Reply", onClick: () => setTalkOpen(true) },
+      });
+  });
+
+  const onChatUnmessage = useEffectEvent((messageId: string) => talk.remove(messageId));
+
   const onPresence = useEffectEvent((p: PresenceMessage) => {
     if (p.u === user?.id) return; // your own other tabs
     if (p.bye) peerDrafts.forget(p.c);
@@ -460,6 +506,7 @@ export function CanvasEditor({
         seenAt: Date.now(),
       };
       const i = prev.findIndex((x) => x.clientId === p.c);
+      if (i < 0 && !prev.some((x) => x.userId === p.u)) announceJoin(p.u, p.n);
       return i < 0 ? [...prev, next] : prev.map((x, k) => (k === i ? next : x));
     });
   });
@@ -519,6 +566,8 @@ export function CanvasEditor({
             title: onSyncTitle,
             presentation: setPresentation,
             role: onRole,
+            message: onChatMessage,
+            unmessage: onChatUnmessage,
             revoked: () => setEnded("revoked"),
             deleted: () => setEnded("deleted"),
             rejected: (message) => toast.error(message, { id: "rejected" }),
@@ -526,6 +575,7 @@ export function CanvasEditor({
         });
         syncRef.current = sync;
         sync.start();
+        syncReadyAt.current = performance.now();
         setReady(true);
       });
 
@@ -1154,6 +1204,30 @@ export function CanvasEditor({
 
           <PeerAvatars peers={peers} />
 
+          {browser ? null : (
+            <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
+              <Button
+                variant="light"
+                size="icon-md"
+                className="relative size-10 shrink-0"
+                onClick={() => setTalkOpen(!talkOpen)}
+                aria-label={talk.unread ? `Chat, ${talk.unread} new` : "Chat"}
+                aria-pressed={talkOpen}
+                data-testid="drawing-chat-button"
+              >
+                <MessagesSquare />
+                {talk.unread ? (
+                  <span
+                    className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[11px] font-bold text-white ring-2 ring-background"
+                    data-testid="drawing-chat-unread"
+                  >
+                    {talk.unread > 9 ? "9+" : talk.unread}
+                  </span>
+                ) : null}
+              </Button>
+            </Tip>
+          )}
+
           {role === "viewer" ? (
             <Badge tone="neutral" className="h-8 gap-1.5 px-3 text-sm shadow-none max-sm:hidden">
               <Eye /> View only
@@ -1488,6 +1562,21 @@ export function CanvasEditor({
           onResponse={noteAiCallsLeft}
         />
       ) : null}
+
+      {browser ? null : (
+        <DrawingChat
+          open={talkOpen}
+          onOpenChange={setTalkOpen}
+          drawingId={id}
+          me={user?.id ?? null}
+          isOwner={role === "owner"}
+          chat={talk}
+          othersHere={new Set(peers.map((p) => p.userId)).size}
+          viewPoint={() => boardRef.current?.viewPoint() ?? null}
+          onShow={(at) => boardRef.current?.lookAt(at)}
+          onShare={role === "owner" ? share : null}
+        />
+      )}
 
       {studyUsed && !browser ? (
         <StudyPanel
