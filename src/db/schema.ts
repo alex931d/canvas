@@ -730,6 +730,27 @@ export const drawingMembers = pgTable(
  * the drawing itself (drawings.data) always holds the result. Old rows are
  * pruned, so this is a short history, not an archive.
  */
+/**
+ * The chat beside a shared drawing: short messages between the people who
+ * can open it. A message can point at a place on the board (`at`), to jump
+ * to. Deleted with the drawing.
+ */
+export const drawingMessages = pgTable(
+  "drawing_messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    /** A spot on the board: the centre and zoom of the sender's view. */
+    at: jsonb("at").$type<{ x: number; y: number; z: number } | null>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("drawing_messages_drawing_idx").on(t.drawingId, t.createdAt)],
+).enableRLS();
+
 export const drawingChanges = pgTable(
   "drawing_changes",
   {
