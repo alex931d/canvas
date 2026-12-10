@@ -100,7 +100,9 @@ export function SelectionToolbar({
                 ? "Edit card"
                 : el?.type === "code"
                   ? "Edit code"
-                  : null;
+                  : el?.type === "lab"
+                    ? "Edit lab"
+                    : null;
   const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (
     <div
@@ -111,7 +113,7 @@ export function SelectionToolbar({
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* A mind map has its own AI (in its editor): no math check or chat about it. */}
-      {el?.type !== "mindmap" ? (
+      {el?.type !== "mindmap" && el?.type !== "lab" ? (
         <Button size="sm" className="bg-green hover:bg-green/90" onClick={onCheck} data-locked={checkLocked || undefined}>
           <Sparkles /> Check math
           {checkLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}

@@ -596,6 +596,8 @@ export function describeElement(el: CanvasElement) {
       return { ...base, kind: el.kind, title: el.title, body: el.body };
     case "code":
       return { ...base, lang: el.lang, title: el.title, source: el.source, ...(el.output !== undefined ? { output: el.output } : {}) };
+    case "lab":
+      return { ...base, sim: el.sim, params: el.params, graph: el.graph };
     case "line":
       return { ...base, type: el.arrow ? "arrow" : "line", from: [el.x1, el.y1], to: [el.x2, el.y2], color: el.color };
     case "rect":
