@@ -12,6 +12,7 @@ import { dashboardData, type TestSummary } from "@/lib/space/data";
 import { cn } from "@/lib/utils";
 import { listWorkspaces } from "@/lib/workspaces/data";
 import { canEditInWorkspace } from "@/lib/workspaces/roles";
+import { LearnStrip } from "@/components/learn/learn-strip";
 import { CourseCard, NewCourseButton } from "./courses";
 import { GoalRow, NewGoalButton } from "./goals";
 import { NotesGallery } from "./notes";
@@ -287,6 +288,9 @@ export async function Dashboard({ course }: { course: string | null }) {
             </div>
           )}
         </Section>
+
+        {/* ------------------------------------------------ learn: courses to buy */}
+        <LearnStrip userId={data.user.id} />
 
         {/* ------------------------------------------------ notes */}
         <div id="notes" className="scroll-mt-6">

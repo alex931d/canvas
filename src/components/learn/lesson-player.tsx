@@ -1,0 +1,896 @@
+"use client";
+
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Lightbulb,
+  MessageCircleQuestion,
+  Send,
+  Sparkles,
+  X,
+} from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import {
+  Button,
+  buttonClasses,
+  Input,
+  Textarea,
+  toast,
+} from "@/components/kit";
+import { ChatMarkdown } from "@/components/editor/chat-markdown";
+import { checkAnswer, readNumber } from "@/lib/learn/check";
+import type { Lesson, LessonStep, Question } from "@/lib/learn/types";
+import { cn } from "@/lib/utils";
+import { LearnGraph } from "./learn-graph";
+
+/*
+ * A lesson, one step at a time: reading, worked examples revealed a line at
+ * a time, a graph or physics lab to try, and practice that checks itself.
+ * The AI gives hints, marks written answers, makes more practice and answers
+ * questions about the lesson. Progress is saved as you go.
+ */
+
+const LearnLab = dynamic(() => import("./learn-lab").then((m) => m.LearnLab), {
+  ssr: false,
+  loading: () => (
+    <div className="aspect-[16/9] w-full animate-pulse rounded-lg border bg-muted" />
+  ),
+});
+
+type Props = {
+  course: { id: string; title: string };
+  lesson: Lesson;
+  position: { index: number; total: number };
+  next: { id: string; title: string } | null;
+  initial: { step: number; answers: Record<string, boolean>; done: boolean };
+  /** A preview of a course they don't own: no saving beyond this lesson. */
+  preview: boolean;
+};
+
+type Extra = {
+  prompt: string;
+  kind: "number" | "written";
+  value?: number | null;
+  answer: string;
+};
+
+async function ai<T>(body: object): Promise<T> {
+  const res = await fetch("/api/learn/ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok)
+    throw new Error(json.error ?? "The AI couldn't answer. Try again.");
+  return json as T;
+}
+
+const STEP_LABEL: Record<LessonStep["kind"], string> = {
+  read: "Read",
+  example: "Example",
+  graph: "Try it",
+  lab: "Try it",
+  practice: "Practice",
+};
+
+export function LessonPlayer({
+  course,
+  lesson,
+  position,
+  next,
+  initial,
+  preview,
+}: Props) {
+  const steps = lesson.steps;
+  const [at, setAt] = useState(() =>
+    Math.min(initial.done ? 0 : initial.step, steps.length - 1),
+  );
+  const [furthest, setFurthest] = useState(initial.step);
+  const [answers, setAnswers] = useState<Record<string, boolean>>(
+    initial.answers,
+  );
+  const [finished, setFinished] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const step = steps[at];
+
+  // Save progress (a moment after it changes).
+  const saved = useRef("");
+  useEffect(() => {
+    const payload = JSON.stringify({
+      course: course.id,
+      lesson: lesson.id,
+      step: furthest,
+      answers,
+      done: finished || initial.done,
+    });
+    if (payload === saved.current) return;
+    const t = setTimeout(() => {
+      saved.current = payload;
+      void fetch("/api/learn/progress", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+      });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [course.id, lesson.id, furthest, answers, finished, initial.done]);
+
+  const go = (i: number) => {
+    const n = Math.max(0, Math.min(steps.length - 1, i));
+    setAt(n);
+    setFurthest((f) => Math.max(f, n));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const practiced = Object.keys(answers).length;
+  const right = Object.values(answers).filter(Boolean).length;
+
+  if (finished)
+    return (
+      <div
+        className="box grid gap-4 px-6 py-8 text-center"
+        data-testid="lesson-done"
+      >
+        <p className="text-4xl" aria-hidden>
+          🎉
+        </p>
+        <h2 className="headline text-[30px]">Lesson done</h2>
+        <p className="text-grey-500">
+          {lesson.goal}
+          {practiced
+            ? ` You got ${right} of ${practiced} practice questions right.`
+            : ""}
+        </p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => (setFinished(false), go(0))}
+          >
+            Go through it again
+          </Button>
+          {next ? (
+            <Link
+              href={`/learn/${course.id}/${next.id}`}
+              className={buttonClasses({})}
+              data-testid="lesson-next-lesson"
+            >
+              Next: {next.title} <ArrowRight />
+            </Link>
+          ) : (
+            <Link href={`/learn/${course.id}`} className={buttonClasses({})}>
+              Back to the course
+            </Link>
+          )}
+        </div>
+        {preview ? (
+          <p className="text-sm text-grey-500">
+            That was the free lesson.{" "}
+            <Link href={`/learn/${course.id}`} className="underline">
+              Buy the course
+            </Link>{" "}
+            to keep going.
+          </p>
+        ) : null}
+      </div>
+    );
+
+  return (
+    <div className="grid gap-6" data-testid="lesson-player">
+      {/* Where you are: a segment per step. */}
+      <nav aria-label="Steps" className="grid gap-2">
+        <div className="flex items-center justify-between text-sm text-grey-500">
+          <span data-testid="lesson-progress">
+            Step {at + 1} of {steps.length} · {STEP_LABEL[step.kind]}
+          </span>
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="flex items-center gap-1.5 font-medium text-grey-900 hover:underline"
+            data-testid="ask-open"
+          >
+            <MessageCircleQuestion className="size-4" /> Ask about this lesson
+          </button>
+        </div>
+        <ol className="flex gap-1">
+          {steps.map((s, i) => (
+            <li key={i} className="flex-1">
+              <button
+                type="button"
+                onClick={() => i <= furthest && go(i)}
+                disabled={i > furthest}
+                aria-label={`Step ${i + 1}: ${s.title}`}
+                aria-current={i === at ? "step" : undefined}
+                className={cn(
+                  "block h-1.5 w-full rounded-full transition-colors",
+                  i === at
+                    ? "bg-grey-900"
+                    : i <= furthest
+                      ? "bg-green"
+                      : "bg-muted",
+                )}
+              />
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <article className="box grid gap-5 px-5 py-6 sm:px-8" key={at}>
+        <h2
+          className="headline text-[26px] sm:text-[30px]"
+          data-testid="lesson-step-title"
+        >
+          {step.title}
+        </h2>
+        <StepBody
+          step={step}
+          stepIndex={at}
+          course={course}
+          lesson={lesson}
+          answers={answers}
+          setAnswers={setAnswers}
+        />
+      </article>
+
+      <div className="flex items-center justify-between gap-2">
+        <Button
+          variant="secondary"
+          onClick={() => go(at - 1)}
+          disabled={at === 0}
+          data-testid="lesson-back"
+        >
+          <ArrowLeft /> Back
+        </Button>
+        {at < steps.length - 1 ? (
+          <Button onClick={() => go(at + 1)} data-testid="lesson-next">
+            Next <ArrowRight />
+          </Button>
+        ) : (
+          <Button
+            onClick={() => (setFurthest(steps.length - 1), setFinished(true))}
+            data-testid="lesson-finish"
+          >
+            <Check /> Finish lesson
+          </Button>
+        )}
+      </div>
+      <p className="text-center text-xs text-grey-500">
+        Lesson {position.index + 1} of {position.total} in {course.title}
+      </p>
+
+      {asking ? (
+        <AskPanel
+          course={course.id}
+          lesson={lesson.id}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function StepBody({
+  step,
+  stepIndex,
+  course,
+  lesson,
+  answers,
+  setAnswers,
+}: {
+  step: LessonStep;
+  stepIndex: number;
+  course: { id: string };
+  lesson: Lesson;
+  answers: Record<string, boolean>;
+  setAnswers: (
+    f: (a: Record<string, boolean>) => Record<string, boolean>,
+  ) => void;
+}) {
+  switch (step.kind) {
+    case "read":
+      return (
+        <div className="lesson-text">
+          <ChatMarkdown text={step.body} />
+        </div>
+      );
+    case "example":
+      return <Example problem={step.problem} steps={step.steps} />;
+    case "graph":
+      return (
+        <div className="grid gap-4">
+          <div className="lesson-text">
+            <ChatMarkdown text={step.body} />
+          </div>
+          <LearnGraph spec={step.graph} />
+          {step.ask ? <TryThis text={step.ask} /> : null}
+        </div>
+      );
+    case "lab":
+      return (
+        <div className="grid gap-4">
+          <div className="lesson-text">
+            <ChatMarkdown text={step.body} />
+          </div>
+          <LearnLab spec={step.lab} />
+          {step.ask ? <TryThis text={step.ask} /> : null}
+        </div>
+      );
+    case "practice":
+      return (
+        <div className="grid gap-5">
+          {step.questions.map((q, i) => (
+            <QuestionCard
+              key={i}
+              q={q}
+              id={`${stepIndex}.${i}`}
+              n={i + 1}
+              course={course.id}
+              lesson={lesson.id}
+              step={stepIndex}
+              index={i}
+              result={answers[`${stepIndex}.${i}`]}
+              onResult={(ok) =>
+                setAnswers((a) => ({
+                  ...a,
+                  [`${stepIndex}.${i}`]:
+                    (a[`${stepIndex}.${i}`] ?? false) || ok,
+                }))
+              }
+            />
+          ))}
+          <MorePractice course={course.id} lesson={lesson.id} />
+        </div>
+      );
+  }
+}
+
+function TryThis({ text }: { text: string }) {
+  return (
+    <div className="lesson-text rounded-lg border-l-4 border-gold bg-muted px-4 py-3 text-[15px]">
+      <p className="mb-1 font-semibold">Try this</p>
+      <ChatMarkdown text={text} />
+    </div>
+  );
+}
+
+function Example({ problem, steps }: { problem: string; steps: string[] }) {
+  const [shown, setShown] = useState(0);
+  return (
+    <div className="grid gap-4">
+      <div className="lesson-text rounded-lg bg-muted px-4 py-3">
+        <ChatMarkdown text={problem} />
+      </div>
+      <ol className="grid gap-3">
+        {steps.slice(0, shown).map((s, i) => (
+          <li key={i} className="lesson-text flex gap-3">
+            <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-grey-900 text-xs font-semibold text-white">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <ChatMarkdown text={s} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      {shown < steps.length ? (
+        <div className="flex gap-2">
+          <Button
+            variant="secondary"
+            onClick={() => setShown((n) => n + 1)}
+            data-testid="example-next"
+          >
+            {shown === 0 ? "Show the first step" : "Show the next step"}
+          </Button>
+          <Button variant="ghost" onClick={() => setShown(steps.length)}>
+            Show it all
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function QuestionCard({
+  q,
+  id,
+  n,
+  course,
+  lesson,
+  step,
+  index,
+  result,
+  onResult,
+}: {
+  q: Question;
+  id: string;
+  n: number;
+  course: string;
+  lesson: string;
+  step: number;
+  index: number;
+  result: boolean | undefined;
+  onResult: (ok: boolean) => void;
+}) {
+  const [text, setText] = useState("");
+  const [choice, setChoice] = useState<number | null>(null);
+  const [verdict, setVerdict] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(
+    result === true ? { ok: true, message: "You got this one." } : null,
+  );
+  const [tries, setTries] = useState(0);
+  const [solution, setSolution] = useState(false);
+  const [hint, setHint] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"hint" | "mark" | null>(null);
+  const tid = `q-${id.replace(".", "-")}`;
+
+  const check = async () => {
+    if (q.answer.type === "written") {
+      if (!text.trim()) return void toast.error("Write your answer first.");
+      setBusy("mark");
+      try {
+        const m = await ai<{ correct: boolean; feedback: string }>({
+          course,
+          lesson,
+          action: "mark",
+          step,
+          question: index,
+          answer: text,
+        });
+        setVerdict({ ok: m.correct, message: m.feedback });
+        onResult(m.correct);
+      } catch (e) {
+        toast.error((e as Error).message);
+      } finally {
+        setBusy(null);
+      }
+      return;
+    }
+    const v = checkAnswer(
+      q.answer,
+      q.answer.type === "choice" ? (choice ?? -1) : text,
+    );
+    if (q.answer.type === "choice" && choice === null)
+      return void toast.error("Pick an answer.");
+    setVerdict(v);
+    setTries((t) => t + 1);
+    onResult(v.ok);
+  };
+
+  const askHint = async () => {
+    setBusy("hint");
+    try {
+      const r = await ai<{ text: string }>({
+        course,
+        lesson,
+        action: "hint",
+        step,
+        question: index,
+        attempt: text || undefined,
+      });
+      setHint(r.text);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section
+      className="grid gap-3 rounded-lg border px-4 py-4"
+      data-testid={tid}
+    >
+      <div className="lesson-text flex gap-3">
+        <span className="font-semibold">{n}.</span>
+        <div className="min-w-0 flex-1">
+          <ChatMarkdown text={q.prompt} />
+        </div>
+      </div>
+
+      {q.answer.type === "choice" ? (
+        <div className="grid gap-2" role="radiogroup">
+          {q.answer.choices.map((c, i) => (
+            <button
+              key={i}
+              type="button"
+              role="radio"
+              aria-checked={choice === i}
+              onClick={() => (setChoice(i), setVerdict(null))}
+              className={cn(
+                "lesson-text rounded-lg border px-3 py-2 text-left transition-colors",
+                choice === i ? "border-grey-900 bg-muted" : "hover:bg-muted",
+              )}
+              data-testid={`${tid}-choice-${i}`}
+            >
+              <ChatMarkdown text={c} />
+            </button>
+          ))}
+        </div>
+      ) : q.answer.type === "written" ? (
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={4}
+          placeholder="Write your answer and working. $…$ for math."
+          data-testid={`${tid}-input`}
+        />
+      ) : (
+        <div className="flex items-center gap-2">
+          <Input
+            value={text}
+            onChange={(e) => (setText(e.target.value), setVerdict(null))}
+            onKeyDown={(e) => e.key === "Enter" && check()}
+            placeholder={
+              q.answer.type === "number"
+                ? "A number (7/2 and sqrt(2) work)"
+                : "An expression, like 2x + 1"
+            }
+            className="max-w-xs font-mono"
+            aria-label="Your answer"
+            data-testid={`${tid}-input`}
+          />
+          {q.answer.type === "number" && q.answer.unit ? (
+            <span className="text-sm text-grey-500">{q.answer.unit}</span>
+          ) : null}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={check}
+          disabled={busy !== null}
+          data-testid={`${tid}-check`}
+        >
+          {q.answer.type === "written"
+            ? busy === "mark"
+              ? "Marking…"
+              : "Mark my answer"
+            : "Check"}
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={askHint}
+          disabled={busy !== null}
+          data-testid={`${tid}-hint`}
+        >
+          <Lightbulb /> {busy === "hint" ? "Thinking…" : "Hint"}
+        </Button>
+        {(tries > 0 || verdict) && !solution ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSolution(true)}
+            data-testid={`${tid}-show-solution`}
+          >
+            Show the solution
+          </Button>
+        ) : null}
+        {verdict ? (
+          <span
+            className={cn(
+              "text-sm font-medium",
+              verdict.ok ? "text-green" : "text-red",
+            )}
+            role="status"
+            data-testid={`${tid}-verdict`}
+          >
+            {verdict.ok ? "✓ " : "✗ "}
+            {q.answer.type === "written"
+              ? verdict.ok
+                ? "Right."
+                : "Not yet."
+              : verdict.message}
+          </span>
+        ) : null}
+      </div>
+
+      {q.answer.type === "written" && verdict ? (
+        <div
+          className="lesson-text rounded-lg bg-muted px-3 py-2 text-[15px]"
+          data-testid={`${tid}-feedback`}
+        >
+          <ChatMarkdown text={verdict.message} />
+        </div>
+      ) : null}
+      {hint ? (
+        <div
+          className="lesson-text rounded-lg border-l-4 border-gold bg-muted px-3 py-2 text-[15px]"
+          data-testid={`${tid}-hint-text`}
+        >
+          <ChatMarkdown text={hint} />
+        </div>
+      ) : null}
+      {solution ? (
+        <div
+          className="lesson-text rounded-lg border px-3 py-2 text-[15px]"
+          data-testid={`${tid}-solution`}
+        >
+          <p className="mb-1 font-semibold">Solution</p>
+          <ChatMarkdown text={q.solution} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function MorePractice({ course, lesson }: { course: string; lesson: string }) {
+  const [extras, setExtras] = useState<Extra[]>([]);
+  const [busy, setBusy] = useState(false);
+  const more = async () => {
+    setBusy(true);
+    try {
+      const r = await ai<{ questions: Extra[] }>({
+        course,
+        lesson,
+        action: "practice",
+        avoid: extras.map((e) => e.prompt).slice(-12),
+      });
+      setExtras((e) => [...e, ...r.questions]);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="grid gap-4">
+      {extras.map((q, i) => (
+        <ExtraCard key={i} q={q} n={i + 1} course={course} lesson={lesson} />
+      ))}
+      <div>
+        <Button
+          variant="secondary"
+          onClick={more}
+          disabled={busy}
+          data-testid="more-practice"
+        >
+          <Sparkles />{" "}
+          {busy
+            ? "Writing questions…"
+            : extras.length
+              ? "Even more practice"
+              : "More practice"}
+        </Button>
+        <p className="mt-1.5 text-xs text-grey-500">
+          New questions like these, written by the AI.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ExtraCard({
+  q,
+  n,
+  course,
+  lesson,
+}: {
+  q: Extra;
+  n: number;
+  course: string;
+  lesson: string;
+}) {
+  const [text, setText] = useState("");
+  const [verdict, setVerdict] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+  const [solution, setSolution] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    if (q.kind === "number" && typeof q.value === "number") {
+      const v = readNumber(text);
+      if (v === null)
+        return setVerdict({ ok: false, message: "Type a number." });
+      const tol = Math.max(0.01, Math.abs(q.value) * 0.01);
+      return setVerdict(
+        Math.abs(v - q.value) <= tol
+          ? { ok: true, message: "Right." }
+          : { ok: false, message: "Not quite." },
+      );
+    }
+    if (!text.trim()) return void toast.error("Write your answer first.");
+    setBusy(true);
+    try {
+      const m = await ai<{ correct: boolean; feedback: string }>({
+        course,
+        lesson,
+        action: "mark-extra",
+        prompt: q.prompt,
+        model: q.answer,
+        answer: text,
+      });
+      setVerdict({ ok: m.correct, message: m.feedback });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section
+      className="grid gap-3 rounded-lg border border-dashed px-4 py-4"
+      data-testid={`extra-${n}`}
+    >
+      <div className="lesson-text flex gap-3">
+        <span className="font-semibold">
+          <Sparkles className="inline size-3.5" /> {n}.
+        </span>
+        <div className="min-w-0 flex-1">
+          <ChatMarkdown text={q.prompt} />
+        </div>
+      </div>
+      {q.kind === "number" ? (
+        <Input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && check()}
+          className="max-w-xs font-mono"
+          aria-label="Your answer"
+          data-testid={`extra-${n}-input`}
+        />
+      ) : (
+        <Textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          rows={3}
+          data-testid={`extra-${n}-input`}
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          onClick={check}
+          disabled={busy}
+          data-testid={`extra-${n}-check`}
+        >
+          {q.kind === "number" ? "Check" : busy ? "Marking…" : "Mark my answer"}
+        </Button>
+        {!solution ? (
+          <Button size="sm" variant="ghost" onClick={() => setSolution(true)}>
+            Show the solution
+          </Button>
+        ) : null}
+        {verdict ? (
+          <span
+            className={cn(
+              "text-sm font-medium",
+              verdict.ok ? "text-green" : "text-red",
+            )}
+            data-testid={`extra-${n}-verdict`}
+          >
+            {verdict.ok ? "✓ Right." : "✗ Not yet."}
+          </span>
+        ) : null}
+      </div>
+      {verdict && q.kind === "written" ? (
+        <div className="lesson-text rounded-lg bg-muted px-3 py-2 text-[15px]">
+          <ChatMarkdown text={verdict.message} />
+        </div>
+      ) : null}
+      {solution ? (
+        <div className="lesson-text rounded-lg border px-3 py-2 text-[15px]">
+          <ChatMarkdown text={q.answer} />
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function AskPanel({
+  course,
+  lesson,
+  onClose,
+}: {
+  course: string;
+  lesson: string;
+  onClose: () => void;
+}) {
+  const [turns, setTurns] = useState<
+    { role: "user" | "assistant"; content: string }[]
+  >([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise from scrollIntoView, which React would take for a cleanup.
+    end.current?.scrollIntoView({ block: "end" });
+  }, [turns]);
+  const send = async () => {
+    const question = text.trim();
+    if (!question || busy) return;
+    setText("");
+    setTurns((t) => [...t, { role: "user", content: question }]);
+    setBusy(true);
+    try {
+      const r = await ai<{ text: string }>({
+        course,
+        lesson,
+        action: "ask",
+        question,
+        history: turns.slice(-10),
+      });
+      setTurns((t) => [...t, { role: "assistant", content: r.text }]);
+    } catch (e) {
+      toast.error((e as Error).message);
+      setTurns((t) => t.slice(0, -1));
+      setText(question);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <aside
+      className="fixed inset-x-3 bottom-3 z-40 flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border bg-card shadow-xl sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[400px]"
+      aria-label="Ask about this lesson"
+      data-testid="ask-panel"
+    >
+      <div className="flex items-center justify-between border-b px-4 py-3">
+        <p className="font-semibold">Ask about this lesson</p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="rounded-md p-1 hover:bg-muted"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+      <div className="grid flex-1 content-start gap-3 overflow-y-auto px-4 py-3 text-[15px]">
+        {turns.length === 0 ? (
+          <p className="text-sm text-grey-500">
+            Ask anything about this lesson: why a step works, what a word means,
+            or for another example.
+          </p>
+        ) : null}
+        {turns.map((t, i) => (
+          <div
+            key={i}
+            className={cn(
+              "lesson-text rounded-xl px-3 py-2",
+              t.role === "user"
+                ? "ml-8 bg-grey-900 text-white"
+                : "mr-4 bg-muted",
+            )}
+            data-testid={t.role === "assistant" ? "ask-answer" : undefined}
+          >
+            {t.role === "user" ? t.content : <ChatMarkdown text={t.content} />}
+          </div>
+        ))}
+        {busy ? <p className="text-sm text-grey-500">Thinking…</p> : null}
+        <div ref={end} />
+      </div>
+      <form
+        className="flex gap-2 border-t px-3 py-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+      >
+        <Input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Your question"
+          aria-label="Your question"
+          data-testid="ask-input"
+        />
+        <Button
+          type="submit"
+          size="icon-md"
+          disabled={busy || !text.trim()}
+          aria-label="Send"
+          data-testid="ask-send"
+        >
+          <Send />
+        </Button>
+      </form>
+    </aside>
+  );
+}
