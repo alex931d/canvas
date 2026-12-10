@@ -8,6 +8,7 @@ import { drawFlashcard } from "./flashcard-render";
 import { drawTheorem, theoremNumbers } from "./theorem-render";
 import { drawCode } from "./code-render";
 import { drawMindmap } from "@/lib/mindmap/draw";
+import { drawLab, labLayout, labRun, posterTime } from "@/lib/lab/draw";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
 import {
@@ -16,6 +17,7 @@ import {
   type CanvasElement,
   type DrawingData,
   type FrameElement,
+  type LabElement,
   type LineElement,
   type MathElement,
   type MediaElement,
@@ -64,6 +66,10 @@ export type RenderEnv = {
   flashcardFlip?: ((id: string) => number | null) | null;
   /** Definition and theorem cards' numbers in the drawing (drawScene fills this in). */
   theoremNumbers?: ReadonlyMap<string, number> | null;
+  /** The moment a physics lab shows; left out, a still from most of the way through. */
+  labTime?: ((el: LabElement) => number) | null;
+  /** A physics lab's 3D picture at time t, `w` × `h` device pixels; null to draw a flat stand-in. */
+  labFrame?: ((el: LabElement, t: number, w: number, h: number) => CanvasImageSource | null) | null;
 };
 
 /**
@@ -352,6 +358,19 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
     case "code":
       drawCode(ctx, el);
       break;
+    case "lab": {
+      const run = labRun(el);
+      const t = env.labTime?.(el) ?? posterTime(run);
+      // The 3D picture at the size it shows on screen (device pixels), within reason.
+      const m = ctx.getTransform();
+      const k = Math.hypot(m.a, m.b);
+      const box = labLayout(el).scene;
+      const cap = Math.min(1, 1600 / Math.max(box.w * k, box.h * k, 1));
+      const w = Math.max(16, Math.round(box.w * k * cap));
+      const h = Math.max(16, Math.round(box.h * k * cap));
+      drawLab(ctx, el, env.labFrame?.(el, t, w, h) ?? null, t);
+      break;
+    }
     case "frame":
       if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
       break;

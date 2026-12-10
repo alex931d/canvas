@@ -68,6 +68,7 @@ import {
   type FlashcardElement,
   type FrameElement,
   type CodeElement,
+  type LabElement,
   type MindmapElement,
   type Presentation,
 } from "@/lib/canvas/schema";
@@ -97,6 +98,7 @@ const TestModal = dynamic(() => import("./test-modal").then((m) => m.TestModal),
 /** What a new code block starts with. */
 const CODE_STARTER = 'def greet(name):\n    return f"Hello, {name}!"\n\nfor name in ["Ada", "Alan"]:\n    print(greet(name))\n';
 const CodeEditor = dynamic(() => import("@/components/code/code-editor").then((m) => m.CodeEditor), { ssr: false });
+const LabEditor = dynamic(() => import("@/components/lab/lab-editor").then((m) => m.LabEditor), { ssr: false });
 const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor").then((m) => m.MindmapEditor), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
@@ -288,6 +290,8 @@ export function CanvasEditor({
   const [mindmapId, setMindmapId] = useState<string | null>(null);
   const [codeId, setCodeId] = useState<string | null>(null);
   const codeEl = codeId ? elements.find((e): e is CodeElement => e.id === codeId && e.type === "code") : undefined;
+  const [labId, setLabId] = useState<string | null>(null);
+  const labEl = labId ? elements.find((e): e is LabElement => e.id === labId && e.type === "lab") : undefined;
   const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
   // An editor whose element is deleted (by you, someone else, or undo) closes.
   const [seenElements, setSeenElements] = useState(elements);
@@ -298,6 +302,7 @@ export function CanvasEditor({
     const gone = (id: string | null) => !!id && before.has(id) && !now.has(id);
     if (gone(codeId)) setCodeId(null);
     if (gone(mindmapId)) setMindmapId(null);
+    if (gone(labId)) setLabId(null);
     if (gone(theoremEditId)) setTheoremEditId(null);
   }
   const testKey = useRef(0);
@@ -914,6 +919,9 @@ export function CanvasEditor({
     } else if (action === "code") {
       const newId = boardRef.current?.insertCode("python", CODE_STARTER);
       if (newId) setCodeId(newId);
+    } else if (action === "lab") {
+      const newId = boardRef.current?.insertLab("projectile");
+      if (newId) setLabId(newId);
     } else traceInputRef.current?.click();
   }
 
@@ -1509,12 +1517,14 @@ export function CanvasEditor({
             onMindmapFrame={(frameId) => void mindmapFromFrame(frameId)}
             onOpenMindmap={setMindmapId}
             onOpenCode={setCodeId}
+            onOpenLab={setLabId}
             onOpenTheorem={(id) => {
               setTheoremEditId(id);
               openMathTab("theorem");
             }}
             onNewMindmap={() => runAction("mindmap")}
             onNewCode={() => runAction("code")}
+            onNewLab={() => runAction("lab")}
             studyLocked={studyLocked}
             onSaveFlashcard={(card) => void saveCardToDeck(card)}
             onDraft={onDraft}
@@ -1625,6 +1635,18 @@ export function CanvasEditor({
           onDone={(next) => {
             setCodeId(null);
             if (!readOnly && JSON.stringify(next) !== JSON.stringify(codeEl)) dispatch({ type: "update", elements: [next] });
+          }}
+        />
+      ) : null}
+
+      {labEl ? (
+        <LabEditor
+          key={labEl.id}
+          element={labEl}
+          readOnly={readOnly}
+          onDone={(next) => {
+            setLabId(null);
+            if (!readOnly && JSON.stringify(next) !== JSON.stringify(labEl)) dispatch({ type: "update", elements: [next] });
           }}
         />
       ) : null}

@@ -1,3 +1,4 @@
+import { labSummary } from "@/lib/lab/draw";
 import { elementBounds, padRect, polygonBounds, unionRects, type Point, type Rect } from "@/lib/canvas/geometry";
 import { renderRegion, type RenderEnv } from "@/lib/canvas/render";
 import type { CanvasElement, TextElement } from "@/lib/canvas/schema";
@@ -90,7 +91,9 @@ export function textOf(elements: readonly CanvasElement[]): string {
           ? [el.source]
           : el.type === "kanban"
             ? [el.title, ...el.columns.flatMap((c) => c.cards.map((k) => `${c.title}: ${k.text}`))]
-            : [],
+            : el.type === "lab"
+              ? [labSummary(el)]
+              : [],
     )
     .join("\n")
     .slice(0, 2000);
