@@ -5,6 +5,7 @@ import editorScreenshot from "@/components/landing/editor.webp";
 import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
 import { CatCard } from "@/components/landing/cat-card";
+import { MindmapPlayground } from "@/components/landing/mindmap-playground";
 import { FeatureVideo } from "@/components/landing/feature-video";
 import { Window } from "@/components/landing/membership-features";
 import { Button, Kbd } from "@/components/kit";
@@ -374,6 +375,25 @@ export default function WelcomePage() {
                 </p>
               </Reveal>
             </div>
+          </div>
+        </section>
+
+        {/* ------------------------------------------------------------ a mind map to play with */}
+        <section aria-labelledby="mindmap-title" className={cn(OUTER, "pb-20 sm:pb-28")}>
+          <div className={cn(INNER, "grid items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14")}>
+            <Reveal>
+              <SectionHeading id="mindmap-title">Open up a mind map</SectionHeading>
+              <p className="mt-4 text-lg leading-relaxed text-grey-500">
+                Every idea on this one is hidden. Click a question mark to open it, and the ideas under it grow out. Can you find all of them?
+              </p>
+              <p className="mt-4 leading-relaxed text-grey-500">
+                In the app, mind maps are written as a few lines of code or drawn straight onto the map, in seven layouts and seven styles. You can
+                practise them the same way: every idea hidden, opened one at a time, with a score at the end.
+              </p>
+            </Reveal>
+            <Reveal delay={0.06}>
+              <MindmapPlayground />
+            </Reveal>
           </div>
         </section>
 

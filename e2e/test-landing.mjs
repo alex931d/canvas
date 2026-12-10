@@ -53,7 +53,7 @@ const outline = await page.evaluate(() => ({
   login: [...document.querySelectorAll("a[href='/login']")].map((a) => a.textContent.trim()),
   text: document.body.innerText,
 }));
-check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 8, outline.h2.join(" | "));
+check("one h1, then a heading per section", outline.h1.length === 1 && outline.h2.length === 9, outline.h2.join(" | "));
 check("header, main and footer landmarks", outline.landmarks);
 check(
   "drawing for free and the $5 membership are on the page, self-hosting isn't",
