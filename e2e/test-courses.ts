@@ -5,6 +5,7 @@
 // currency dollars that would be read as math.
 //   npm run test:unit
 import { checkAnswer } from "../src/lib/learn/check";
+import { isBuiltInCover } from "../src/lib/space/shared";
 import { COURSES } from "../src/lib/learn/catalog";
 import { compileVars } from "../src/lib/math/expr";
 import { SIMS } from "../src/lib/lab/physics";
@@ -28,6 +29,8 @@ check(
 );
 for (const c of COURSES) {
   check(`${c.id}: has lessons`, c.lessons.length >= 8, c.lessons.length);
+  check(`${c.id}: no Markdown tables (the lesson renderer has none)`, !/\n\|/.test(JSON.stringify(c).replace(/\\n/g, "\n")));
+  check(`${c.id}: cover is a built-in cover`, isBuiltInCover(c.cover), c.cover);
   check(
     `${c.id}: lesson ids unique`,
     new Set(c.lessons.map((l) => l.id)).size === c.lessons.length,
@@ -57,11 +60,15 @@ for (const c of COURSES) {
       if (s.kind === "graph" || s.kind === "lab")
         texts.push(s.body, s.ask ?? "");
       if (s.kind === "graph") {
-        const vars = ["x", ...(s.graph.params ?? []).map((p) => p.name)];
+        const names = (s.graph.params ?? []).map((p) => p.name);
         for (const f of s.graph.fns) {
+          const kind = f.kind ?? "y";
+          const vars = [...(kind === "y" ? ["x"] : kind === "param" ? ["t"] : kind === "polar" ? ["theta", "t"] : ["x", "y"]), ...names];
           let ok = true;
           try {
-            compileVars(f.expr, vars);
+            if (kind === "xy" && f.expr.includes("=")) for (const side of f.expr.split("=")) compileVars(side, vars);
+            else compileVars(f.expr, vars);
+            if (f.expr2) compileVars(f.expr2, vars);
           } catch {
             ok = false;
           }
