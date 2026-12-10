@@ -377,7 +377,7 @@ check("and does", !(await code()).includes("folded") && (await labels()).include
 
 await page.click("[data-testid=mindmap-layout]");
 await page.waitForSelector("[data-ui=menu]");
-check("the layout menu offers seven layouts", (await page.$$("[data-ui=menu] [role=menuitem]")).length === 7);
+check("the layout menu offers seven layouts", (await page.$$("[data-ui=menu] [data-testid^=mindmap-layout-]")).length === 7);
 await page.click("[data-testid=mindmap-layout-timeline]");
 await sleep(400);
 check("choosing Timeline sets it on the map", (await code()).startsWith('map "Cells" { layout = "timeline" } do'), await code());
@@ -444,6 +444,99 @@ check(
 await page.click("[data-testid=mindmap-code]");
 await undo();
 check("and Ctrl+Z brings yours back", await waitFor(async () => (await code()) === beforeOutline), await code());
+
+// ------------------------------------------------------------ styles, finding, focusing, practising, presenting
+const mapBg = () => page.$eval("section[aria-label=Map]", (n) => getComputedStyle(n).backgroundColor);
+await page.click("[data-testid=mindmap-layout]");
+await page.waitForSelector("[data-ui=menu]");
+check("the look menu has seven styles too", (await page.$$("[data-ui=menu] [data-testid^=mindmap-look-]")).length === 7);
+await page.click("[data-testid=mindmap-look-chalk]");
+await sleep(300);
+check("Chalkboard sets the style on the map", (await code()).startsWith('map "Cells" { style = "chalk" } do'), await code());
+check("and the map sits on a chalkboard", (await mapBg()) === "rgb(36, 56, 47)", await mapBg());
+await shot("mindmap-chalk");
+await page.click("[data-testid=mindmap-layout]");
+await page.waitForSelector("[data-ui=menu]");
+await page.click("[data-testid=mindmap-look-classic]");
+await sleep(300);
+check("Classic takes it off again", (await code()).startsWith('map "Cells" do') && (await mapBg()) === "rgb(251, 250, 247)");
+
+await page.focus("[data-testid=mindmap-view]");
+await page.keyboard.down("Control");
+await page.keyboard.press("f");
+await page.keyboard.up("Control");
+await page.waitForSelector("[data-testid=mindmap-search-input]");
+await page.waitForFunction(() => document.activeElement?.dataset.testid === "mindmap-search-input");
+await page.keyboard.type("pho");
+const count = () => page.$eval("[data-testid=mindmap-search-count]", (n) => n.textContent);
+check("Ctrl+F finds ideas as you type", (await count()) === "1 of 1", await count());
+await page.keyboard.press("Enter");
+await sleep(200);
+check("Enter goes to the match", (await selectedLabel()) === "Phospholipids");
+await page.click("[data-testid=mindmap-search-input]", { clickCount: 3 });
+await page.keyboard.type("zzz");
+check("and says when nothing matches", (await count()) === "None");
+await page.keyboard.press("Escape");
+check("Escape closes it", !(await page.$("[data-testid=mindmap-search-bar]")));
+
+await clickNode("Membrane");
+await page.keyboard.press(" ");
+await sleep(250);
+await tap("[data-testid=mindmap-search]");
+await page.waitForSelector("[data-testid=mindmap-search-input]");
+await page.type("[data-testid=mindmap-search-input]", "golgi");
+await page.keyboard.press("Enter");
+await sleep(300);
+check("finding an idea in a folded branch unfolds it", !(await code()).includes("folded") && (await selectedLabel()) === "Golgi", await code());
+await page.keyboard.press("Escape");
+
+await tap("[data-testid=mindmap-fit]");
+await sleep(300);
+await clickNode("Organelles");
+await page.keyboard.press("f");
+await sleep(300);
+check("F focuses on the selected branch", /Focused on Organelles/.test(await page.$eval("[data-testid=mindmap-focus-chip]", (n) => n.textContent).catch(() => "")));
+await shot("mindmap-focus");
+await tap("[data-testid=mindmap-focus-clear]");
+check("Show all brings the rest back", !(await page.$("[data-testid=mindmap-focus-chip]")));
+
+await page.click("[data-testid=mindmap-study]");
+await page.waitForSelector("[data-ui=menu]");
+await page.click("[data-testid=mindmap-practise]");
+await page.waitForSelector("[data-testid=mindmap-practice]");
+const pcount = () => page.$eval("[data-testid=mindmap-practice-count]", (n) => n.textContent);
+const total = Number(/of (\d+)/.exec(await pcount())[1]);
+check("Practise recall hides every idea but the centre, and the code", total === (await labels()).length - 1 && !!(await page.$("[data-testid=mindmap-code-hidden]")), `${await pcount()} ${(await labels()).length}`);
+await shot("mindmap-practice");
+await page.focus("[data-testid=mindmap-view]");
+await page.keyboard.press(" ");
+check("Space shows the next one and asks if you knew it", !!(await page.waitForSelector("[data-testid=mindmap-practice-knew]", { timeout: 2000 }).catch(() => null)));
+await page.keyboard.press("2");
+for (let i = 1; i < total; i++) {
+  await tap("[data-testid=mindmap-practice-show]");
+  await page.waitForSelector("[data-testid=mindmap-practice-knew]");
+  await tap("[data-testid=mindmap-practice-knew]");
+}
+await page.waitForSelector("[data-testid=mindmap-practice-done]");
+check("at the end, the score", new RegExp(`You knew ${total - 1} of ${total}`).test(await page.$eval("[data-testid=mindmap-practice-done]", (n) => n.textContent)));
+await tap("[data-testid=mindmap-practice-again]");
+check("and the missed ones to practise again", /0 of 1/.test(await pcount()), await pcount());
+await page.keyboard.press("Escape");
+check("Escape stops practising, and the code comes back", !(await page.$("[data-testid=mindmap-practice]")) && !(await page.$("[data-testid=mindmap-code-hidden]")));
+
+await tap("[data-testid=mindmap-present]");
+await page.waitForSelector("[data-testid=mindmap-presenter]");
+const ptitle = () => page.$eval("[data-testid=mindmap-presenter-title]", (n) => n.textContent);
+check("Present starts with the big picture", (await ptitle()) === "Cells", await ptitle());
+await page.keyboard.press("ArrowRight");
+await sleep(600);
+check("then a branch at a time", (await ptitle()) === "Organelles", await ptitle());
+await shot("mindmap-present");
+await tap("[data-testid=mindmap-presenter-next]");
+check("the count moves on", /^3 \/ \d+$/.test(await page.$eval("[data-testid=mindmap-presenter-count]", (n) => n.textContent)));
+await page.keyboard.press("Escape");
+await sleep(200);
+check("Escape ends the presentation, back in the editor", !(await page.$("[data-testid=mindmap-presenter]")) && !!(await page.$("[data-testid=mindmap-editor]")));
 
 await shot("mindmap-drawn");
 mine = await code();
