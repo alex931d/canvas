@@ -2,6 +2,7 @@ import { Eye, Lock, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { LocalDate, LocalTime } from "@/components/local-time";
 import { Button, Skeleton } from "@/components/kit";
+import { LearnStrip } from "@/components/learn/learn-strip";
 import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { MEMBERSHIP } from "@/lib/billing/plan";
@@ -253,6 +254,10 @@ export async function FreeOverview({ ended }: { ended: boolean }) {
       />
 
       <BrowserGallery member={false} />
+
+      <div className="mt-8">
+        <LearnStrip userId={user.id} limit={4} />
+      </div>
 
       <section aria-label="Member features" className="mt-8 grid gap-3 sm:grid-cols-2">
         {[

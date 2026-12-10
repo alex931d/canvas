@@ -940,3 +940,51 @@ export const studyEvents = pgTable(
     uniqueIndex("study_events_once_idx").on(t.userId, t.kind, t.ref).where(sql`${t.ref} is not null`),
   ],
 ).enableRLS();
+
+/**
+ * Learn courses bought (src/lib/learn): one row per person and course,
+ * from a paid Stripe Checkout session (recorded by the return page or the
+ * webhook, whichever comes first; the session id keeps it to one).
+ */
+export const coursePurchases = pgTable(
+  "course_purchases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The course's id in src/lib/learn/courses ("calc1"). */
+    courseId: text("course_id").notNull(),
+    /** What was paid, in cents, and the currency. */
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull().default("usd"),
+    stripeSessionId: text("stripe_session_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("course_purchases_user_course_idx").on(t.userId, t.courseId),
+    uniqueIndex("course_purchases_session_idx").on(t.stripeSessionId),
+  ],
+).enableRLS();
+
+/** How far someone is through a Learn lesson: the furthest step, practice answered, done. */
+export const lessonProgress = pgTable(
+  "lesson_progress",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: text("course_id").notNull(),
+    lessonId: text("lesson_id").notNull(),
+    /** The furthest step reached (0-based). */
+    step: integer("step").notNull().default(0),
+    /** Practice questions answered right / tried, by "step.question". */
+    answers: jsonb("answers").$type<Record<string, boolean>>().notNull().default({}),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.courseId, t.lessonId] }), index("lesson_progress_user_course_idx").on(t.userId, t.courseId)],
+).enableRLS();
+
+export type CoursePurchase = typeof coursePurchases.$inferSelect;
+export type LessonProgressRow = typeof lessonProgress.$inferSelect;

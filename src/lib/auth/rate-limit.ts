@@ -78,6 +78,8 @@ function makeLimiters() {
     aiChatByUser: bucket("aiChatByUser", 20, 6),
     /** Answers in an AI test (marking is part of the test, not an AI use): 40, then one every 2 s, per user. */
     aiTestTurnsByUser: bucket("aiTestTurnsByUser", 40, 2),
+    /** AI help inside Learn lessons (hints, marking, questions, practice): 30, then one every 4 s, per user. */
+    learnAiByUser: bucket("learnAiByUser", 30, 4),
     /** Proof checks and AI worksheets: 10, then one every 30 s, per user. */
     aiToolsByUser: bucket("aiToolsByUser", 10, 30),
     /** 10 trips to Stripe (checkout or billing portal), then one every 10 s, per user. */

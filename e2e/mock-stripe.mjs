@@ -114,7 +114,7 @@ function subscriptionFor(session) {
 }
 
 /** What the API returns for a session (the line items and subscription data stay private). */
-const PRIVATE_SESSION_FIELDS = new Set(["line_items", "subscription_data"]);
+const PRIVATE_SESSION_FIELDS = new Set(["line_items", "subscription_data", "product"]);
 const publicSession = (session) =>
   Object.fromEntries(Object.entries(session).filter(([key]) => !PRIVATE_SESSION_FIELDS.has(key)));
 
@@ -180,6 +180,14 @@ const server = http.createServer(async (req, res) => {
       cancel_url: params.cancel_url,
       line_items: params.line_items,
       subscription_data: params.subscription_data,
+      metadata: params.metadata ?? {},
+      // One-time payments (Learn courses): what the line items add up to.
+      amount_total: Object.values(params.line_items ?? {}).reduce(
+        (sum, i) => sum + Number(i?.price_data?.unit_amount ?? 0) * Number(i?.quantity ?? 1),
+        0,
+      ),
+      currency: Object.values(params.line_items ?? {})[0]?.price_data?.currency ?? "usd",
+      product: Object.values(params.line_items ?? {})[0]?.price_data?.product_data?.name ?? null,
       url: null,
     };
     session.url = `${SELF}/c/pay/${session.id}`;
@@ -257,6 +265,14 @@ const server = http.createServer(async (req, res) => {
     const session = sessions.get(m[1]);
     if (!session) return page(res, "Checkout expired", "");
     const customer = customers.get(session.customer);
+    if (session.mode === "payment")
+      return page(
+        res,
+        `Pay for ${session.product ?? "your purchase"}`,
+        `<p>US$${(session.amount_total / 100).toFixed(2)} once, for ${customer?.email ?? "you"}.</p>
+         ${button(`/c/pay/${session.id}/complete`, "pay", "Pay")}
+         <p><a id="back" href="${session.cancel_url}">Back to canvas</a></p>`,
+      );
     return page(
       res,
       "Subscribe to Studiables membership",
@@ -269,6 +285,11 @@ const server = http.createServer(async (req, res) => {
   if ((m = path.match(/^\/c\/pay\/([^/]+)\/complete$/)) && req.method === "POST") {
     const session = sessions.get(m[1]);
     if (!session || session.status !== "open") return page(res, "Checkout expired", "");
+    if (session.mode === "payment") {
+      Object.assign(session, { status: "complete", payment_status: "paid" });
+      deliverLater(["checkout.session.completed", publicSession(session)]);
+      return redirect(res, session.success_url.replace("{CHECKOUT_SESSION_ID}", session.id));
+    }
     const sub = subscriptionFor(session);
     Object.assign(session, { status: "complete", payment_status: "paid", subscription: sub.id });
     deliverLater(

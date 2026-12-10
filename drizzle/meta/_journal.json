@@ -176,6 +176,13 @@
       "when": 1796830110522,
       "tag": "0024_drawing_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796878865958,
+      "tag": "0025_learn_courses",
+      "breakpoints": true
     }
   ]
 }

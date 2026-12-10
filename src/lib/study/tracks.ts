@@ -11,6 +11,25 @@ const s = (title: string, detail: string): TrackStep => ({ title, detail });
 
 export const TRACKS: Track[] = [
   {
+    id: "precalc",
+    title: "Pre-calculus",
+    subject: "Pre-calculus",
+    blurb: "Functions, graphs, exponentials, logarithms and trigonometry.",
+    note: "Graph everything you meet: moving a slider shows what each part of an equation does faster than any rule.",
+    steps: [
+      s("Functions", "Function notation, domain and range, composition, and inverse functions."),
+      s("Moving graphs", "Shifts, stretches and reflections of graphs, and reading them from the equation, including vertex form a(x - h)^2 + k."),
+      s("Lines and slope", "Slope from two points, point-slope and slope-intercept form, and parallel and perpendicular lines."),
+      s("Quadratics", "Solving by factoring, completing the square and the quadratic formula; the discriminant."),
+      s("Polynomials and rational functions", "Degree, end behaviour, zeros and the factor theorem; vertical and horizontal asymptotes."),
+      s("Exponential functions", "Growth and decay, compound interest, half-life and the number e."),
+      s("Logarithms", "Logarithms as inverse exponentials, the log laws, and solving exponential equations."),
+      s("Angles and the unit circle", "Radians, the unit circle, exact values of sine and cosine, and signs by quadrant."),
+      s("Graphs of sine and cosine", "Amplitude, period, phase shift and midline of y = A sin(B(x - C)) + D."),
+      s("Identities and trig equations", "Pythagorean, double-angle and sum identities, and solving trigonometric equations on an interval."),
+    ],
+  },
+  {
     id: "calc1",
     title: "Calculus I",
     subject: "Calculus",
@@ -71,6 +90,25 @@ export const TRACKS: Track[] = [
       s("Green's theorem", "Green's theorem for circulation and flux in the plane."),
       s("Surface integrals", "Parametric surfaces, surface integrals and flux."),
       s("Stokes' and the divergence theorem", "Curl and divergence, Stokes' theorem and the divergence theorem."),
+    ],
+  },
+  {
+    id: "physics1",
+    title: "Physics I: Mechanics",
+    subject: "Physics",
+    blurb: "Motion, forces, energy, momentum, orbits and oscillations.",
+    note: "Draw a diagram for every problem, and predict an answer before you run the lab: a wrong prediction teaches more than a right one.",
+    steps: [
+      s("Motion in one dimension", "Position, velocity and acceleration, their graphs, and the constant-acceleration equations, including free fall."),
+      s("Vectors and projectiles", "Splitting velocity into components, and time of flight, range and greatest height of a projectile."),
+      s("Newton's laws", "Free-body diagrams, F = ma, weight and normal force, and third-law pairs."),
+      s("Friction and inclines", "Static and kinetic friction, components of weight on a slope, and when a block slips."),
+      s("Work, energy and power", "Work, kinetic and potential energy, the work-energy theorem, conservation of energy and power."),
+      s("Momentum and collisions", "Momentum, impulse, conservation of momentum, elastic and inelastic collisions, and restitution."),
+      s("Circular motion", "Centripetal acceleration v^2/r, the force that provides it, and period."),
+      s("Gravitation and orbits", "Newton's law of gravitation, circular orbit speed, Kepler's three laws and escape speed."),
+      s("Simple harmonic motion", "Restoring force F = -kx, period 2π√(m/k), maximum speed and energy of an oscillator."),
+      s("Pendulums", "Period 2π√(L/g), what it does and doesn't depend on, and where the small-swing formula breaks down."),
     ],
   },
   {
