@@ -12,14 +12,27 @@ import type { LabSim } from "@/lib/canvas/schema";
  */
 
 export type GraphSpec = {
-  /** Up to four functions of x ("x^2 - a"), each with a colour. */
+  /**
+   * Up to four curves, as the canvas's graph draws them (src/lib/canvas/schema.ts):
+   * y = f(x) by default; "param" x = expr(t), y = expr2(t); "polar" r = f(theta);
+   * "xy" an equation or contours of f(x, y); "slope" dy/dx = f(x, y);
+   * "vector" F = (expr, expr2); "surface" z = f(x, y), drawn in 3D.
+   */
   fns: {
     expr: string;
+    expr2?: string;
+    kind?: "y" | "param" | "polar" | "xy" | "slope" | "vector" | "surface";
     color?: string;
     tangent?: number;
     derivative?: boolean;
     area?: { a: number; b: number };
+    /** param and polar: the range of t or theta. */
+    t?: [number, number];
+    /** slope: where solution curves start. */
+    seeds?: { x: number; y: number }[];
   }[];
+  /** For a surface: how the 3D view is turned and tilted (degrees). */
+  view?: { yaw: number; pitch: number };
   /** Sliders for constants used in fns. */
   params?: {
     name: "a" | "b" | "c" | "h" | "k" | "m" | "n";

@@ -1,8 +1,14 @@
+import { CALC1 } from "./courses/calc1";
+import { CALC2 } from "./courses/calc2";
+import { CALC3 } from "./courses/calc3";
+import { PHYSICS1 } from "./courses/physics1";
+import { LINALG } from "./courses/linalg";
+import { CIRCUITS } from "./courses/circuits";
 import { PRECALC } from "./courses/precalc";
 import type { Course, Lesson } from "./types";
 
 /** Every course you can buy, in the order they're shown. */
-export const COURSES: Course[] = [PRECALC];
+export const COURSES: Course[] = [PRECALC, CALC1, CALC2, CALC3, PHYSICS1, LINALG, CIRCUITS];
 
 export const courseById = (id: string): Course | undefined =>
   COURSES.find((c) => c.id === id);

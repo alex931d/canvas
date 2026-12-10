@@ -42,6 +42,10 @@ export function LearnGraph({ spec }: { spec: GraphSpec }) {
         h,
         fns: spec.fns.map((f, i) => ({
           expr: f.expr,
+          ...(f.expr2 ? { expr2: f.expr2 } : {}),
+          ...(f.kind ? { kind: f.kind } : {}),
+          ...(f.t ? { tMin: f.t[0], tMax: f.t[1] } : {}),
+          ...(f.seeds ? { seeds: f.seeds } : {}),
           color: f.color ?? COLORS[i % COLORS.length],
           ...(f.tangent !== undefined ? { tangent: f.tangent } : {}),
           ...(f.derivative ? { derivative: true } : {}),
@@ -67,6 +71,7 @@ export function LearnGraph({ spec }: { spec: GraphSpec }) {
         yMin: spec.y[0],
         yMax: spec.y[1],
         grid: true,
+        ...(spec.view ? { view: spec.view } : {}),
         points: spec.points?.map((p) => ({
           x: p.x,
           y: p.y,

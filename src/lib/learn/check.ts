@@ -49,6 +49,8 @@ export function sameExpression(
   vars: string[] = ["x"],
   opts: { upToConstant?: boolean; domain?: [number, number] } = {},
 ): boolean {
+  // The parser reads names in lower case, so "L" and "l" are one variable.
+  vars = vars.map((v) => v.toLowerCase());
   let f: (env: number[]) => number;
   let g: (env: number[]) => number;
   try {
@@ -103,7 +105,7 @@ export function checkAnswer(answer: Answer, input: string | number): Verdict {
       try {
         compileVars(
           text.replace(/−/g, "-").replace(/π/g, "pi"),
-          answer.vars ?? ["x"],
+          (answer.vars ?? ["x"]).map((v) => v.toLowerCase()),
         );
       } catch (e) {
         return {
