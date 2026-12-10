@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildModel, type ModelName } from "./mindmap-models";
 
 /*
  * The WebGL side of MindmapPlayground: a small mind map floating in 3D.
@@ -10,8 +11,8 @@ import * as THREE from "three";
  * Loaded on demand (three.js is big), only where WebGL works.
  */
 
-/** `model` is a .glb shown in place of the orb once the idea is open. */
-export type PlayIdea = { label: string; model?: string; children?: PlayIdea[] };
+/** `make` names a low-poly model (mindmap-models.ts) shown in place of the orb once the idea is open. */
+export type PlayIdea = { label: string; make?: ModelName; children?: PlayIdea[] };
 export type MindmapScene = {
   resize: (w: number, h: number) => void;
   setRunning: (on: boolean) => void;
@@ -139,8 +140,8 @@ export function createMindmapScene(canvas: HTMLCanvasElement, root: PlayIdea, cb
   const nodes: Node[] = [];
   const make = (idea: PlayIdea, depth: number, parent: Node | null, color: THREE.Color): Node => {
     const r = depth === 0 ? 0.78 : depth === 1 ? 0.42 : 0.3;
-    const mat = new THREE.MeshStandardMaterial({ color: depth === 0 ? color : HIDDEN, roughness: 0.45, metalness: 0.05 });
-    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 3), mat);
+    const mat = new THREE.MeshStandardMaterial({ color: depth === 0 ? color : HIDDEN, roughness: 0.55, metalness: 0, flatShading: true });
+    const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat);
     const mark = markSprite();
     mark.scale.setScalar(r * 1.5);
     const node: Node = {
@@ -204,49 +205,32 @@ export function createMindmapScene(canvas: HTMLCanvasElement, root: PlayIdea, cb
   world.add(top.label);
   for (const c of top.children) c.grow = 0;
 
-  // Real 3D models for the ideas that have one, loaded after the map is up.
-  let gone = false;
-  void (async () => {
-    const want = nodes.filter((n) => n.idea.model);
-    if (!want.length) return;
-    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-      import("three/examples/jsm/loaders/GLTFLoader.js"),
-      import("three/examples/jsm/libs/meshopt_decoder.module.js"),
-    ]);
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-    await Promise.all(
-      want.map(async (n) => {
-        try {
-          const gltf = await loader.loadAsync(n.idea.model!);
-          if (gone) return;
-          const obj = gltf.scene;
-          // Only the meshes: the file's own lights and cameras would fight ours.
-          const extra: THREE.Object3D[] = [];
-          obj.traverse((o) => {
-            if ((o as THREE.Light).isLight || (o as THREE.Camera).isCamera) extra.push(o);
-          });
-          for (const o of extra) o.removeFromParent();
-          // Fit it to the orb: about as big, standing on the same centre.
-          const r = n.mesh.geometry.parameters.radius;
-          const box = new THREE.Box3().setFromObject(obj);
-          const size = box.getSize(new THREE.Vector3());
-          const fit = (r * (n.depth === 0 ? 2.9 : 2.6)) / Math.max(size.x, size.y, size.z);
-          const centre = box.getCenter(new THREE.Vector3());
-          const holder = new THREE.Group();
-          obj.position.copy(centre).multiplyScalar(-fit);
-          obj.scale.setScalar(fit);
-          holder.add(obj);
-          holder.visible = n.revealed;
-          n.mesh.add(holder);
-          n.model = holder;
-          n.lift = (size.y * fit) / 2 + (n.depth === 0 ? 0.45 : 0.32);
-          if (!running) renderer.render(scene, camera);
-        } catch {
-          // No model: the orb stays, which is fine.
-        }
-      }),
-    );
-  })();
+  // Real 3D models for the ideas that have one.
+  const animated: ((t: number) => void)[] = [];
+  /** Put `obj` where the orb is, about as big, standing on the same centre. */
+  const attach = (n: Node, obj: THREE.Object3D) => {
+    const r = n.mesh.geometry.parameters.radius;
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = box.getSize(new THREE.Vector3());
+    const fit = (r * (n.depth === 0 ? 3.1 : 3.3)) / Math.max(size.x, size.y, size.z);
+    const centre = box.getCenter(new THREE.Vector3());
+    const holder = new THREE.Group();
+    const inner = new THREE.Group();
+    inner.position.copy(centre).multiplyScalar(-fit);
+    inner.scale.setScalar(fit);
+    inner.add(obj);
+    holder.add(inner);
+    holder.visible = n.revealed;
+    n.mesh.add(holder);
+    n.model = holder;
+    n.lift = (size.y * fit) / 2 + (n.depth === 0 ? 0.45 : 0.32);
+  };
+  for (const n of nodes) {
+    if (!n.idea.make) continue;
+    const built = buildModel(n.idea.make);
+    attach(n, built.object);
+    if (built.update) animated.push(built.update);
+  }
 
   const total = nodes.length - 1;
   let found = 0;
@@ -366,6 +350,7 @@ export function createMindmapScene(canvas: HTMLCanvasElement, root: PlayIdea, cb
       spinX = Math.max(-0.5, Math.min(0.6, spinX + velX));
     }
     world.rotation.set(spinX, spinY, 0);
+    if (!calm) for (const f of animated) f(t);
 
     for (const n of nodes) {
       if (n.grow !== null && n.grow < 1) n.grow = Math.min(1, n.grow + dt * 1.6);
@@ -379,7 +364,7 @@ export function createMindmapScene(canvas: HTMLCanvasElement, root: PlayIdea, cb
       const pop = n.revealed ? 1 + Math.sin(n.open * Math.PI) * 0.35 : 1;
       const s = Math.max(0.001, (n.depth === 0 ? 1 : n.grow === null ? 0 : Math.min(1, n.grow * 1.4)) * pop * (1 + n.hover * 0.18));
       n.mesh.scale.setScalar(s);
-      n.mesh.rotation.y = t * 0.4 + n.phase;
+      n.mesh.rotation.y = n.model && n.depth > 0 ? Math.sin(t * 0.7 + n.phase) * 0.6 : t * 0.4 + n.phase;
       if (n.model) {
         n.model.visible = n.revealed;
         n.mesh.material.visible = !n.revealed;
@@ -500,7 +485,6 @@ export function createMindmapScene(canvas: HTMLCanvasElement, root: PlayIdea, cb
       }
     },
     dispose() {
-      gone = true;
       running = false;
       if (raf) cancelAnimationFrame(raf);
       canvas.removeEventListener("pointerdown", onDown);
