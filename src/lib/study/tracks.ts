@@ -11,6 +11,25 @@ const s = (title: string, detail: string): TrackStep => ({ title, detail });
 
 export const TRACKS: Track[] = [
   {
+    id: "precalc",
+    title: "Pre-calculus",
+    subject: "Pre-calculus",
+    blurb: "Functions, graphs, exponentials, logarithms and trigonometry.",
+    note: "Graph everything you meet: moving a slider shows what each part of an equation does faster than any rule.",
+    steps: [
+      s("Functions", "Function notation, domain and range, composition, and inverse functions."),
+      s("Moving graphs", "Shifts, stretches and reflections of graphs, and reading them from the equation, including vertex form a(x - h)^2 + k."),
+      s("Lines and slope", "Slope from two points, point-slope and slope-intercept form, and parallel and perpendicular lines."),
+      s("Quadratics", "Solving by factoring, completing the square and the quadratic formula; the discriminant."),
+      s("Polynomials and rational functions", "Degree, end behaviour, zeros and the factor theorem; vertical and horizontal asymptotes."),
+      s("Exponential functions", "Growth and decay, compound interest, half-life and the number e."),
+      s("Logarithms", "Logarithms as inverse exponentials, the log laws, and solving exponential equations."),
+      s("Angles and the unit circle", "Radians, the unit circle, exact values of sine and cosine, and signs by quadrant."),
+      s("Graphs of sine and cosine", "Amplitude, period, phase shift and midline of y = A sin(B(x - C)) + D."),
+      s("Identities and trig equations", "Pythagorean, double-angle and sum identities, and solving trigonometric equations on an interval."),
+    ],
+  },
+  {
     id: "calc1",
     title: "Calculus I",
     subject: "Calculus",

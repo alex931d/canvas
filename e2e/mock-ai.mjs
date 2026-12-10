@@ -221,6 +221,37 @@ createServer((req, res) => {
       res.end(JSON.stringify([{ error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" } }]));
       return;
     }
+    // Learn lessons (src/lib/ai/learn.ts): hints, marking, questions, more practice.
+    try {
+      const json = JSON.parse(body);
+      const system = String(json.messages?.[0]?.content ?? "");
+      if (/ lesson on Studiables|practice question on Studiables/.test(system)) {
+        const user = String(json.messages[json.messages.length - 1].content ?? "");
+        let content;
+        if (/Give ONE hint/.test(system)) content = "Think about which two numbers **multiply** to the last term and **add** to the middle one.";
+        else if (/You mark a student's answer/.test(system)) {
+          const answer = user.split("Student's answer:")[1] ?? "";
+          const correct = /sin\s*2x|2\s*\\?sin\s*x\s*\\?cos\s*x|42/.test(answer);
+          content = JSON.stringify({ correct, feedback: correct ? "Yes: expanding and using $\\sin^2 x + \\cos^2 x = 1$ is exactly it." : "Not yet: expand the square first, then look for $\\sin^2 x + \\cos^2 x$." });
+        } else if (/You write practice questions/.test(system))
+          content = JSON.stringify({
+            questions: [
+              { prompt: "What is $6 \\times 7$?", kind: "number", value: 42, answer: "$6 \\times 7 = 42$." },
+              { prompt: "Explain why $f(x) = x^2$ has no inverse on all real numbers.", kind: "written", value: null, answer: "It fails the horizontal line test: $f(2) = f(-2) = 4$." },
+              { prompt: "Solve $x + 5 = 12$.", kind: "number", value: 7, answer: "$x = 12 - 5 = 7$." },
+            ],
+          });
+        else content = `About this lesson: you asked **${user.slice(0, 80)}**. A function gives each input exactly one output, so $f(3) = 10$ for $f(x) = x^2 + 1$.`;
+        writeFileSync("/tmp/mock-ai-learn.json", JSON.stringify({ system: system.slice(0, 6000), user, turns: json.messages.length - 2 }));
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content } }] }));
+        }, 150);
+        return;
+      }
+    } catch {
+      /* not a lesson */
+    }
     // The AI chat (src/lib/ai/tutor.ts): a Markdown answer with math, saying
     // what it was asked and whether a picture came with it.
     try {

@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { BillingNotConfiguredError, stripe, webhookSecret } from "@/lib/billing/stripe";
 import { syncStripeCustomer } from "@/lib/billing/sync";
+import { recordPaidSession } from "@/lib/learn/billing";
 
 /**
  * Stripe calls this when a membership changes: checkout finished, renewed,
@@ -45,6 +46,20 @@ export async function POST(request: Request) {
   }
 
   if (!EVENTS.has(event.type)) return Response.json({ received: true, ignored: event.type });
+
+  // A Learn course bought once (not a membership): record it, and that's all.
+  if (event.type === "checkout.session.completed") {
+    const session = event.data.object as Stripe.Checkout.Session;
+    if (session.mode === "payment") {
+      try {
+        const course = await recordPaidSession(session);
+        return Response.json({ received: true, course });
+      } catch (err) {
+        console.error(`[learn] couldn't record ${session.id}:`, err);
+        return new Response("Couldn't record the course", { status: 500 });
+      }
+    }
+  }
   const customerId = customerOf(event);
   if (!customerId) return Response.json({ received: true, ignored: "no customer" });
 
