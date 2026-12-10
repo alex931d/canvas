@@ -49,6 +49,7 @@ import {
   TEXT_LINE_HEIGHT,
   type CanvasElement,
   type CodeLang,
+  type LabSim,
   type FlashcardElement,
   type FrameElement,
   type GraphElement,
@@ -67,6 +68,10 @@ import type { DrawEffect } from "@/lib/preferences";
 import { EquationEditor, type EquationValue } from "../equation-editor";
 import { FlashcardEditor } from "../flashcard-editor";
 import { codeHeight } from "@/lib/canvas/code-render";
+import { labRun, posterTime } from "@/lib/lab/draw";
+import { loopTime } from "@/lib/lab/physics";
+import { newLab } from "@/lib/lab/defaults";
+import type { LabStage } from "@/components/lab/lab-stage";
 import { graphPointAt, is3d } from "@/lib/canvas/graph-render";
 import { GraphEditor, type GraphEditorHandle } from "../graph-editor";
 import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanban-editor";
@@ -140,6 +145,7 @@ export function Board({
   onTracePicture,
   onNewMindmap,
   onNewCode,
+  onNewLab,
   onOpenFrame,
   onPresentFrame,
   onSummariseFrame,
@@ -148,6 +154,7 @@ export function Board({
   onOpenMindmap,
   onOpenTheorem,
   onOpenCode,
+  onOpenLab,
   studyLocked = false,
   onSaveFlashcard,
   onDraft,
@@ -191,6 +198,8 @@ export function Board({
   onNewMindmap?: () => void;
   /** Q: a new code block. */
   onNewCode?: () => void;
+  /** W: a new physics lab. */
+  onNewLab?: () => void;
   /** A frame's title was double-clicked: show it in the slides panel. */
   onOpenFrame?: (id: string) => void;
   /** Present the slides, starting from this frame. */
@@ -207,6 +216,8 @@ export function Board({
   onOpenTheorem?: (id: string) => void;
   /** Open a code block's editor. */
   onOpenCode?: (id: string) => void;
+  /** Open a physics lab's editor. */
+  onOpenLab?: (id: string) => void;
   /** Summaries and tests are part of the membership and this person isn't a member. */
   studyLocked?: boolean;
   /** Keep a flashcard on the canvas in the study deck too. */
@@ -299,6 +310,10 @@ export function Board({
   /** Flashcards turning over: when each flip started (performance.now()). */
   const flipsRef = useRef(new Map<string, number>());
   const reduceMotion = useReducedMotion();
+  const reduceMotionRef = useRef(reduceMotion);
+  useEffect(() => {
+    reduceMotionRef.current = reduceMotion;
+  }, [reduceMotion]);
   const effect: DrawEffect = reduceMotion ? "off" : drawEffect;
   const cardEffects = !reduceMotion && boardEffects;
 
@@ -342,6 +357,9 @@ export function Board({
       }
       return t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
     },
+    // Physics labs play on a loop (a still with reduced motion), their 3D drawn by the shared stage.
+    labTime: (el) => (reduceMotionRef.current ? posterTime(labRun(el)) : loopTime(labRun(el), performance.now() / 1000, el.speed)),
+    labFrame: (el, t, w, h) => labStageRef.current?.frame(el, t, w, h) ?? null,
     // Selected frames and the one under the pointer: drawn stronger.
     get activeFrameIds() {
       const ids = new Set(propsRef.current.selected);
@@ -350,7 +368,7 @@ export function Board({
     },
   };
   /** For pictures of the board (checking maths, flashcards): no frame outlines. */
-  const pictureEnv = (): RenderEnv => ({ getImage: env.getImage, getMedia: env.getMedia });
+  const pictureEnv = (): RenderEnv => ({ getImage: env.getImage, getMedia: env.getMedia, labFrame: env.labFrame });
 
   // ------------------------------------------------------------- helpers
 
@@ -571,6 +589,40 @@ export function Board({
       images.tick(performance.now(), new Set(), new Set());
     };
   }, [hasMedia, images, schedulePaint]);
+
+  // Physics labs: load the 3D (three.js) once there's a lab, and keep the ones in view playing.
+  const labStageRef = useRef<LabStage | null>(null);
+  const labIds = elements
+    .filter((e) => e.type === "lab")
+    .map((e) => e.id)
+    .join(",");
+  useEffect(() => {
+    if (!labIds) return;
+    let live = true;
+    let raf = 0;
+    void import("@/components/lab/lab-stage").then(({ LabStage }) => {
+      if (!live) return;
+      labStageRef.current ??= new LabStage();
+      labStageRef.current.prune(new Set(labIds.split(",")));
+      schedulePaint();
+      if (reduceMotion) return;
+      const tick = () => {
+        raf = requestAnimationFrame(tick);
+        const canvas = canvasRef.current;
+        if (!canvas || document.hidden) return;
+        const c = camRef.current;
+        const dpr = window.devicePixelRatio || 1;
+        const view = { x: c.x, y: c.y, w: canvas.width / dpr / c.z, h: canvas.height / dpr / c.z };
+        if (elementsRef.current.some((el) => el.type === "lab" && rectsIntersect(elementBounds(el), view))) schedulePaint();
+      };
+      raf = requestAnimationFrame(tick);
+    });
+    return () => {
+      live = false;
+      cancelAnimationFrame(raf);
+    };
+  }, [labIds, reduceMotion, schedulePaint]);
+  useEffect(() => () => labStageRef.current?.dispose(), []);
 
   // Share this tab's selection with the others.
   useEffect(() => {
@@ -1124,6 +1176,15 @@ export function Board({
     return insertFigure([{ type: "code", x: 0, y: 0, w, h, lang, source } as FigurePart])[0] ?? null;
   };
 
+  /** A new physics lab in view, selected; its id. */
+  const insertLab = (sim: LabSim): string | null => {
+    if (readOnly) return null;
+    const z = camRef.current.z;
+    const w = round1(Math.min(720, viewport.w * 0.6) / z);
+    const h = round1(w * 0.56);
+    return insertFigure([{ type: "lab", x: 0, y: 0, w, h, ...newLab(sim) } as FigurePart])[0] ?? null;
+  };
+
   /** A picture of a frame and the words in it, for summaries and tests. */
   const captureFrame = (id: string): ChatCapture | null => {
     const frame = elementsRef.current.find((el) => el.id === id);
@@ -1143,6 +1204,7 @@ export function Board({
     insertFlashcards,
     insertMindmap,
     insertCode,
+    insertLab,
     captureFrame,
     goToFrame,
     viewPoint,
@@ -1667,6 +1729,7 @@ export function Board({
     else if (hit?.type === "mindmap") onOpenMindmap?.(hit.id);
     else if (hit?.type === "theorem") onOpenTheorem?.(hit.id);
     else if (hit?.type === "code") onOpenCode?.(hit.id);
+    else if (hit?.type === "lab") onOpenLab?.(hit.id);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -1770,6 +1833,7 @@ export function Board({
         if (command.action === "media") fileInputRef.current?.click();
         else if (command.action === "mindmap") onNewMindmap?.();
         else if (command.action === "code") onNewCode?.();
+        else if (command.action === "lab") onNewLab?.();
         else onTracePicture?.();
         break;
     }
@@ -2008,6 +2072,7 @@ export function Board({
             else if (el.type === "mindmap") onOpenMindmap?.(el.id);
             else if (el.type === "theorem") onOpenTheorem?.(el.id);
             else if (el.type === "code") onOpenCode?.(el.id);
+            else if (el.type === "lab") onOpenLab?.(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}

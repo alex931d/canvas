@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  Atom,
   ChartSpline,
   CodeXml,
   Circle,
@@ -77,7 +78,7 @@ export const TOOLS: ToolDef[] = [
 export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand"];
 
 /** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
-export type ActionId = "media" | "trace" | "mindmap" | "code";
+export type ActionId = "media" | "trace" | "mindmap" | "code" | "lab";
 export type ActionDef = { id: ActionId; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
 
 export const IMAGE_ACTION: ActionDef = {
@@ -119,6 +120,16 @@ export const CODE_ACTION: ActionDef = {
   words: "code programming python javascript java c sql html css snippet run",
 };
 
+/** A physics lab: a live 3D experiment with sliders and a graph (src/components/lab). */
+export const LAB_ACTION: ActionDef = {
+  id: "lab",
+  label: "Physics lab",
+  key: "w",
+  Icon: Atom,
+  hint: "Live 3D experiments: projectiles, pendulums, springs, crashes, orbits",
+  words: "physics simulation experiment projectile pendulum spring collision momentum orbit gravity planet 3d mechanics",
+};
+
 /** A slot in the tool dock: one tool, or a group of related ones behind one button. */
 export type ToolGroup = { id: string; label: string; items: (Tool | ActionId)[] };
 
@@ -131,7 +142,7 @@ export class ToolRegistry {
   static readonly shared = new ToolRegistry();
 
   readonly tools: readonly ToolDef[] = TOOLS;
-  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION];
+  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION];
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
@@ -140,13 +151,13 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "frame", "media", "trace"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "frame", "media", "trace"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));
   private readonly byKey = new Map<string, ToolDef | ActionDef>([
     ...TOOLS.map((t) => [t.key, t] as const),
-    ...[IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION].map((a) => [a.key, a] as const),
+    ...[IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION].map((a) => [a.key, a] as const),
   ]);
 
   private constructor() {}
@@ -160,7 +171,7 @@ export class ToolRegistry {
   }
 
   isAction(id: Tool | ActionId): id is ActionId {
-    return id === "media" || id === "trace" || id === "mindmap" || id === "code";
+    return id === "media" || id === "trace" || id === "mindmap" || id === "code" || id === "lab";
   }
 
   /** The tool or action a single key picks, if any. */

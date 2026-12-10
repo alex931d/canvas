@@ -16,7 +16,7 @@
     "membership": "node scripts/membership.mjs",
     "role": "node scripts/role.mjs",
     "test:e2e": "node e2e/test-landing.mjs && node e2e/test-auth.mjs && node e2e/test-two-factor.mjs && node e2e/test-google.mjs && node e2e/test-account.mjs && node e2e/test-email-queue.mjs && node e2e/test-billing.mjs && node e2e/test.mjs && node e2e/test-quota.mjs && node e2e/test-input.mjs && node e2e/test-dock.mjs && node e2e/test-free.mjs && node e2e/test-trace.mjs && node e2e/test-frames.mjs && node e2e/test-workspaces.mjs && node e2e/test-collab.mjs && node e2e/test-live.mjs && node e2e/test-chat.mjs && node e2e/test-study.mjs && node e2e/test-math-tools.mjs && node e2e/test-boards.mjs && node e2e/test-admin.mjs && node e2e/test-seasons.mjs && node e2e/test-settings.mjs && node e2e/test-api.mjs && node e2e/test-tools.mjs && node e2e/test-ai-chat.mjs && node e2e/test-study-ai.mjs && node e2e/test-mindmap.mjs && node e2e/test-space.mjs && node e2e/test-contrast.mjs",
-    "test:unit": "tsx e2e/unit.ts && tsx e2e/test-orbit.ts && tsx e2e/test-highermath.ts && tsx e2e/test-rate-limit.mts"
+    "test:unit": "tsx e2e/unit.ts && tsx e2e/test-lab.ts && tsx e2e/test-orbit.ts && tsx e2e/test-highermath.ts && tsx e2e/test-rate-limit.mts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -40,6 +40,7 @@
     "@oslojs/encoding": "^1.1.0",
     "@oslojs/otp": "^1.1.0",
     "arctic": "^3.7.0",
+    "cannon-es": "^0.20.0",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
     "gifuct-js": "^2.1.2",
