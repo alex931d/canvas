@@ -15,12 +15,38 @@ import type { MindmapScene, PlayIdea } from "./mindmap-scene";
 
 const MAP: PlayIdea = {
   label: "Photosynthesis",
-  model: "/models/plant.glb",
+  make: "plant",
   children: [
-    { label: "Needs", children: [{ label: "Light" }, { label: "Water" }, { label: "CO₂" }] },
-    { label: "Light reactions", children: [{ label: "Chlorophyll" }, { label: "Water is split" }, { label: "Makes ATP" }] },
-    { label: "Calvin cycle", children: [{ label: "Fixes CO₂" }, { label: "Makes glucose" }] },
-    { label: "Gives off", children: [{ label: "Oxygen" }, { label: "Glucose", model: "/models/avocado.glb" }] },
+    {
+      label: "Needs",
+      children: [
+        { label: "Light", make: "sun" },
+        { label: "Water", make: "water" },
+        { label: "CO₂", make: "co2" },
+      ],
+    },
+    {
+      label: "Light reactions",
+      children: [
+        { label: "Chlorophyll", make: "leaf" },
+        { label: "Water is split", make: "split" },
+        { label: "Makes ATP", make: "atp" },
+      ],
+    },
+    {
+      label: "Calvin cycle",
+      children: [
+        { label: "Fixes CO₂", make: "fix" },
+        { label: "Makes glucose", make: "glucose" },
+      ],
+    },
+    {
+      label: "Gives off",
+      children: [
+        { label: "Oxygen", make: "oxygen" },
+        { label: "Sugar for food", make: "fruit" },
+      ],
+    },
   ],
 };
 const count = (i: PlayIdea): number => (i.children ?? []).reduce((t, c) => t + 1 + count(c), 0);
@@ -135,7 +161,7 @@ export function MindmapPlayground({ className }: { className?: string }) {
         {mode === "live" ? <p className="hidden rounded-full bg-[#fbfaf7]/90 px-3 py-1.5 text-sm text-[#6b6a72] sm:block">Click a ? to open it. Drag to spin.</p> : null}
       </div>
       {mode === "live" ? (
-        <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 px-4 pt-4 pb-7">
+        <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 p-4">
           <Button
             size="sm"
             variant="light"
@@ -164,18 +190,6 @@ export function MindmapPlayground({ className }: { className?: string }) {
             <RotateCcw /> Start again
           </Button>
         </div>
-      ) : null}
-      {mode !== "plain" ? (
-        <p className="absolute inset-x-0 bottom-1.5 truncate px-4 text-center text-[10px] text-[#6b6a72]">
-          Plant by Rico Cilliers and Eric Chadwick (
-          <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" rel="license noreferrer" target="_blank">
-            CC BY 4.0
-          </a>
-          ), avocado by Microsoft, from the{" "}
-          <a className="underline" href="https://github.com/KhronosGroup/glTF-Sample-Assets" rel="noreferrer" target="_blank">
-            glTF samples
-          </a>
-        </p>
       ) : null}
       <p className="sr-only" aria-live="polite">
         {said}
