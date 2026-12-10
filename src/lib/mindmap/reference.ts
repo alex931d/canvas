@@ -24,6 +24,7 @@ export const REFERENCE: RefSection[] = [
       { code: '{ layout = "radial" }', says: "Rings round the centre, a slice for each branch." },
       { code: '{ layout = "timeline" }', says: "The centre's children are events along a line, in order." },
       { code: '{ layout = "fishbone" }', says: "Causes on bones off a spine to the centre (the effect)." },
+      { code: '{ style = "chalk" }', says: "How it looks: classic, sketch, chalk, blueprint, pastel, mono (ink) or neon." },
       { code: 'map "Divisors of 12" { layout = "hasse" }', says: "A Hasse diagram: links become lines too, and rows go by level." },
       { code: 'node "Area $\\pi r^2$"', says: "Math between $ signs is typeset, written in LaTeX." },
     ],
@@ -225,6 +226,7 @@ Rules:
 - Options go in braces right after the label: color (${COLORS}, or "#rrggbb"), shape (${SHAPES}), note (a short line under the label), side ("left" or "right", top-level branches only), bold (true), id (a name for links).
 - link(a, b) or link(a, b, "words") draws a dashed arrow between two nodes, found by id or by label (labels used in links must be unique).
 - It's Lua underneath: local variables, tables like { "a", "b" }, for i, v in ipairs(t) do … end, for i = 1, n do … end, if … then … end, local function f(x) … end, .. to join text. node(expr) takes any expression as the label, and node(label, { … }) takes options.
+- The map can take a style: "sketch", "chalk", "blueprint", "pastel", "mono" or "neon" (only if asked for a look).
 - A node can take folded = true to fold its branch away (only use it if asked).
 - The map can take { layout = "tree" } (a tree growing down), "org" (an org chart), "radial" (rings round the centre), "timeline" (the centre's children are events in order along a line; good for history), "fishbone" (causes of an effect: the centre is the effect, its children are categories of cause, theirs the causes), or { layout = "hasse" } (a Hasse diagram of a partial order: the map is the top element, each node sits below its parent, and link(upper, lower) adds more covering lines, drawn plain). Use the default mind map unless another fits clearly better.
 - Comments start with --. Don't use any other syntax or library functions than these, standard math/string/table, and print.

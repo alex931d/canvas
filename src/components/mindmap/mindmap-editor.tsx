@@ -6,8 +6,10 @@ import { EditorView } from "@codemirror/view";
 import {
   BookOpen,
   Check,
+  ChevronDown,
   ChevronsDownUp,
   ChevronsUpDown,
+  ChevronUp,
   CircleAlert,
   CirclePlus,
   Copy,
@@ -15,6 +17,8 @@ import {
   Download,
   Eraser,
   Expand,
+  Eye,
+  Focus,
   Flag,
   GraduationCap,
   LayoutTemplate,
@@ -28,6 +32,8 @@ import {
   Pencil,
   PenLine,
   Plus,
+  Presentation,
+  Search,
   Sparkles,
   Spline,
   SquareDashed,
@@ -37,14 +43,15 @@ import {
 import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger, Popover, PopoverContent, PopoverTrigger, toast } from "@/components/kit";
+import { Button, Kbd, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger, toast } from "@/components/kit";
 import { MINDMAP_SOURCE_MAX } from "@/lib/canvas/schema";
 import { subscribeMath } from "@/lib/math/layout";
 import { drawMapLayout, mindmapView, type MindmapView } from "@/lib/mindmap/draw";
 import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, lockedReason, moveNode, quote, renameNode, setOption, type EditResult } from "@/lib/mindmap/edit";
 import { describeMeaning, linkAt, nearest, strokeMeaning, type Drop } from "@/lib/mindmap/gesture";
-import { fromOutline, mapCards, toOutline, type MapCard } from "@/lib/mindmap/study";
-import { MAP_PAPER, type LaidNode, type MapLayout } from "@/lib/mindmap/layout";
+import { cardsAbout, fromOutline, mapCards, toOutline, type MapCard } from "@/lib/mindmap/study";
+import { MAP_STYLES, STYLES, type MapStyleName } from "@/lib/mindmap/styles";
+import { type LaidNode, type MapLayout } from "@/lib/mindmap/layout";
 import { MAP_LAYOUTS, NODE_COLORS, NODE_SHAPES, run, type MapLayoutKind, type NodeShape } from "@/lib/mindmap/orbit";
 import { EXAMPLES, REFERENCE } from "@/lib/mindmap/reference";
 import { cn } from "@/lib/utils";
@@ -52,6 +59,7 @@ import { noteAiCallsLeft } from "@/components/editor/ai-allowance";
 import { MapView, type MapTool, type MapViewHandle, type View } from "./map-view";
 import { orbitExtensions } from "./orbit-cm";
 import { MapCardsDialog, OutlineDialog } from "./study-dialogs";
+import { MapPresenter } from "./map-presenter";
 
 /*
  * The mind map editor: Orbit code on the left, the live map on the right.
@@ -139,6 +147,13 @@ export function MindmapEditor({
   const [selected, setSelected] = useState<number | null>(null);
   const [tool, setTool] = useState<MapTool>("select");
   const [cards, setCards] = useState<MapCard[] | null>(null);
+  const [presenting, setPresenting] = useState(false);
+  /** One branch shown, the rest faded. */
+  const [focusKey, setFocusKey] = useState<number | null>(null);
+  /** Finding ideas by name: what's typed and which match is current. */
+  const [search, setSearch] = useState<{ query: string; index: number } | null>(null);
+  /** Recall practice: the ideas still hidden, the one just shown, what you knew and didn't. */
+  const [practice, setPractice] = useState<{ order: number[]; hidden: Set<number>; shown: number | null; right: Set<number>; wrong: Set<number> } | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [renaming, setRenaming] = useState<{ key: number; value: string } | null>(null);
   const [showRef, setShowRef] = useState(false);
@@ -330,6 +345,131 @@ export function MindmapEditor({
     setCards(mapCards(r.map));
   };
 
+  // ---------------------------------------------------------------- focus, search, practice, style
+
+  const branchKeys = (n: LaidNode): number[] => [n.key, ...n.children.flatMap(branchKeys)];
+  const focusOn = (key: number | null) => {
+    setFocusKey(key);
+    const n = key === null ? null : layoutRef.current?.nodes.find((x) => x.key === key);
+    requestAnimationFrame(() => (n ? mapRef.current?.frame(branchKeys(n)) : mapRef.current?.fit()));
+  };
+
+  /** Every idea whose words have what's typed, in the map's order (folded ones too). */
+  const matches = useMemo(() => {
+    const q = search?.query.trim().toLowerCase();
+    if (!q) return [];
+    const r = run(code);
+    return r.ok ? r.map.nodes.filter((n) => n.label.toLowerCase().includes(q) || (n.note ?? "").toLowerCase().includes(q)) : [];
+  }, [search?.query, code]);
+  /** Go to a match: unfold what hides it, select it and bring it into view. */
+  const goToMatch = (index: number) => {
+    if (!matches.length) return;
+    const i = ((index % matches.length) + matches.length) % matches.length;
+    setSearch((s) => (s ? { ...s, index: i } : s));
+    const target = matches[i];
+    if (layoutRef.current?.nodes.some((n) => n.key === target.key)) {
+      selectNode(target.key);
+      return;
+    }
+    // In a folded branch: unfold the ideas above it, top down.
+    let current = codeRef.current;
+    for (let guard = 0; guard < 50; guard++) {
+      const r = run(current);
+      if (!r.ok) return;
+      const chain: typeof r.map.nodes = [];
+      const find = (n: (typeof r.map.nodes)[number], trail: typeof chain): boolean => {
+        if (n.key === target.key) return chain.push(...trail), true;
+        return n.children.some((c) => find(c, [...trail, n]));
+      };
+      find(r.map.root, []);
+      const folded = chain.find((n) => n.folded);
+      if (!folded) {
+        const t = r.map.nodes.find((n) => n.key === target.key)!;
+        return apply({ ok: true, code: current, at: t.src.from }, { from: t.src.from });
+      }
+      const o = setOption(current, folded, "folded", null);
+      if (!o.ok) return apply(o);
+      current = o.code;
+    }
+  };
+
+  const startPractice = (only?: Set<number>) => {
+    const l = layoutRef.current;
+    if (!l) return;
+    const order: number[] = [];
+    const queue = [...l.root.children];
+    while (queue.length) {
+      const n = queue.shift()!;
+      if (!only || only.has(n.key)) order.push(n.key);
+      queue.push(...n.children);
+    }
+    if (!order.length) return void toast.info("Add some ideas to the map to practise.", { id: "mindmap-edit" });
+    selectNode(null);
+    setTool("select");
+    setFocusKey(null);
+    setSearch(null);
+    setPractice({ order, hidden: new Set(order), shown: null, right: new Set(), wrong: new Set() });
+    requestAnimationFrame(() => mapRef.current?.fit());
+  };
+  /** Show the next hidden idea (or the one clicked). */
+  const reveal = (key?: number) => {
+    setPractice((p) => {
+      if (!p || p.shown !== null) return p;
+      const k = key ?? p.order.find((x) => p.hidden.has(x));
+      if (k === undefined || !p.hidden.has(k)) return p;
+      const hidden = new Set(p.hidden);
+      hidden.delete(k);
+      requestAnimationFrame(() => mapRef.current?.reveal(k));
+      return { ...p, hidden, shown: k };
+    });
+  };
+  const judge = (knew: boolean) =>
+    setPractice((p) => {
+      if (!p || p.shown === null) return p;
+      const right = new Set(p.right);
+      const wrong = new Set(p.wrong);
+      (knew ? right : wrong).add(p.shown);
+      return { ...p, shown: null, right, wrong };
+    });
+  const practiceDone = !!practice && practice.shown === null && practice.hidden.size === 0;
+
+  /** How the map's drawn now: faded for focus and search, blanks and rings in practice. */
+  const look = useMemo(() => {
+    if (practice) {
+      const marks = new Map<number, string>();
+      for (const k of practice.right) marks.set(k, "#2f9e6e");
+      for (const k of practice.wrong) marks.set(k, "#d1452f");
+      const next = practice.shown ?? practice.order.find((x) => practice.hidden.has(x));
+      if (next !== undefined) marks.set(next, "#2f6df6");
+      return { hide: practice.hidden, marks };
+    }
+    if (search && matches.length) {
+      const keys = new Set(matches.map((m) => m.key));
+      const marks = new Map<number, string>();
+      for (const k of keys) marks.set(k, "#e8b400");
+      const cur = matches[search.index % matches.length];
+      if (cur) marks.set(cur.key, "#d27a2c");
+      return { fade: (k: number) => (keys.has(k) ? 1 : 0.28), marks };
+    }
+    if (focusKey !== null && layout) {
+      const n = layout.nodes.find((x) => x.key === focusKey);
+      if (n) {
+        const keep = new Set(branchKeys(n));
+        for (let p = n.parent; p; p = p.parent) keep.add(p.key);
+        return { fade: (k: number) => (keep.has(k) ? 1 : 0.12) };
+      }
+    }
+    return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- branchKeys is pure
+  }, [practice, search, matches, focusKey, layout]);
+
+  /** The map's style: { style = "…" } on the map (none for classic). */
+  const setStyle = (name: MapStyleName) => {
+    const l = layoutRef.current;
+    if (!l || readOnly) return;
+    apply(setOption(codeRef.current, l.root.node, "style", name === "classic" ? null : quote(name)), { from: l.root.node.src.from });
+  };
+
   /** A new idea under `parent`, with options like side and shape, then naming it. */
   const addIdea = (parent: LaidNode, opts: [string, string][] = []) => {
     const r = addChild(codeRef.current, parent.node, "New idea");
@@ -468,6 +608,25 @@ export function MindmapEditor({
   const onMapKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (renaming) return;
     const k = e.key;
+    if (practice) {
+      if ((k === " " || k === "Enter") && practice.shown === null) {
+        e.preventDefault();
+        reveal();
+      } else if ((k === "1" || k === "y") && practice.shown !== null) judge(true);
+      else if ((k === "2" || k === "n") && practice.shown !== null) judge(false);
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k.toLowerCase() === "f") {
+      e.preventDefault();
+      setSearch((s) => s ?? { query: "", index: 0 });
+      requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-testid=mindmap-search-input]")?.focus());
+      return;
+    }
+    if (k.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey && !e.altKey && sel && (sel.children.length || focusKey === sel.key)) {
+      e.preventDefault();
+      focusOn(focusKey === sel.key ? null : sel.key);
+      return;
+    }
     if (k.startsWith("Arrow")) {
       e.preventDefault();
       move(k.slice(5).toLowerCase() as "left" | "right" | "up" | "down");
@@ -545,7 +704,7 @@ export function MindmapEditor({
     canvas.height = Math.ceil(b.h * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.fillStyle = MAP_PAPER;
+    ctx.fillStyle = layout.style.paper;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(scale, 0, 0, scale, -b.x * scale, -b.y * scale);
     drawMapLayout(ctx, layout);
@@ -602,6 +761,26 @@ export function MindmapEditor({
           aria-describedby={undefined}
           onEscapeKeyDown={(e) => {
             // Esc first leaves renaming, then the selection, then the editor.
+            if (presenting) {
+              e.preventDefault();
+              setPresenting(false);
+              return;
+            }
+            if (practice) {
+              e.preventDefault();
+              setPractice(null);
+              return;
+            }
+            if (search) {
+              e.preventDefault();
+              setSearch(null);
+              return;
+            }
+            if (focusKey !== null && !renaming && selected === null) {
+              e.preventDefault();
+              focusOn(null);
+              return;
+            }
             if (renaming || (document.activeElement?.closest("[data-testid=mindmap-view]") && selected !== null)) e.preventDefault();
           }}
           // Keys here are the editor's: the board behind keeps its shortcuts (Delete, undo) to itself.
@@ -653,9 +832,25 @@ export function MindmapEditor({
                       {layout.mode === m ? <Check className="ml-auto size-4" /> : null}
                     </MenuItem>
                   ))}
+                  <MenuSeparator />
+                  <MenuLabel>Style</MenuLabel>
+                  {MAP_STYLES.map((name) => (
+                    <MenuItem key={name} onSelect={() => setStyle(name)} data-testid={`mindmap-look-${name}`}>
+                      <span
+                        className="size-4 shrink-0 rounded-full border"
+                        style={{ background: `linear-gradient(135deg, ${STYLES[name].paper} 50%, ${STYLES[name].palette[0]} 50%)` }}
+                        aria-hidden
+                      />
+                      {STYLES[name].label}
+                      {layout.style.name === name ? <Check className="ml-auto size-4" /> : null}
+                    </MenuItem>
+                  ))}
                 </MenuContent>
               </Menu>
             ) : null}
+            <Button size="sm" variant="ghost" className="max-sm:hidden" onClick={() => setPresenting(true)} disabled={!layout} title="Present the map, a branch at a time" data-testid="mindmap-present">
+              <Presentation /> Present
+            </Button>
             <Menu>
               <MenuTrigger asChild>
                 <Button size="sm" variant="ghost" className="max-sm:hidden" data-testid="mindmap-study">
@@ -663,6 +858,9 @@ export function MindmapEditor({
                 </Button>
               </MenuTrigger>
               <MenuContent align="end">
+                <MenuItem onSelect={() => startPractice()} disabled={!layout} data-testid="mindmap-practise">
+                  Practise recall
+                </MenuItem>
                 <MenuItem onSelect={openCards} data-testid="mindmap-make-cards">
                   Make flashcards…{aiLocked ? <Lock className="ml-auto size-3.5 opacity-60" /> : null}
                 </MenuItem>
@@ -805,20 +1003,26 @@ export function MindmapEditor({
                 </div>
               ) : null}
               {showRef ? <Reference onClose={() => setShowRef(false)} /> : null}
+              {practice ? (
+                <div className="absolute inset-0 z-20 grid place-items-center bg-grey-900 p-8 text-center text-sm text-grey-300" data-testid="mindmap-code-hidden">
+                  The code is hidden while you practise, so it doesn&apos;t give the answers away.
+                </div>
+              ) : null}
             </section>
 
             {/* The map. */}
             <section
               aria-label="Map"
               // The map's own paper, in either theme: its colours are made for it (as on the canvas).
-              className={cn("relative min-h-0 min-w-0 flex-1 bg-[#fbfaf7] [background-image:radial-gradient(#ddd8cf_1px,transparent_1px)] [background-size:22px_22px]", pane === "code" && "max-md:hidden")}
+              className={cn("relative min-h-0 min-w-0 flex-1 [background-size:22px_22px]", pane === "code" && "max-md:hidden")}
+              style={{ backgroundColor: (layout?.style ?? STYLES.classic).paper, backgroundImage: `radial-gradient(${(layout?.style ?? STYLES.classic).dots} 1px, transparent 1px)` }}
             >
               <MapView
                 ref={mapRef}
                 layout={layout}
                 selected={sel?.key ?? null}
                 dimmed={!view.ok}
-                onSelect={selectNode}
+                onSelect={practice ? (key) => key !== null && practice.hidden.has(key) && reveal(key) : selectNode}
                 onOpen={(key) => {
                   selectNode(key);
                   const n = layoutRef.current?.nodes.find((x) => x.key === key);
@@ -832,16 +1036,17 @@ export function MindmapEditor({
                 }}
                 onKeyDown={onMapKey}
                 onViewChange={setMapView}
-                tool={readOnly ? "select" : tool}
-                onMove={readOnly ? undefined : doMove}
-                onFold={readOnly ? undefined : doFold}
+                tool={readOnly || practice ? "select" : tool}
+                onMove={readOnly || practice ? undefined : doMove}
+                onFold={readOnly || practice ? undefined : doFold}
+                look={look}
                 onStroke={onStroke}
                 onTap={onTap}
                 describe={describe}
               />
 
               {/* The tools: select, draw, add, link and erase. */}
-              {!readOnly ? (
+              {!readOnly && !practice ? (
                 <div
                   data-map-overlay
                   role="toolbar"
@@ -869,7 +1074,7 @@ export function MindmapEditor({
                   ))}
                 </div>
               ) : null}
-              {!readOnly && tool !== "select" ? (
+              {!readOnly && !practice && tool !== "select" ? (
                 <p
                   data-map-overlay
                   className="absolute top-3 left-16 z-10 max-w-[min(440px,calc(100%-96px))] rounded-xl border bg-card px-3 py-2 text-[13px] leading-snug text-grey-500 shadow-float"
@@ -880,7 +1085,7 @@ export function MindmapEditor({
               ) : null}
 
               {/* What you can do with the selected node, above it. */}
-              {sel && box && !renaming && !readOnly && tool === "select" ? (
+              {sel && box && !renaming && !readOnly && !practice && tool === "select" ? (
                 <div
                   data-map-overlay
                   role="toolbar"
@@ -911,6 +1116,19 @@ export function MindmapEditor({
                       <Button size="icon-sm" variant="ghost" onClick={startRename} aria-label="Rename (F2)" title="Rename (F2)" data-testid="mindmap-rename">
                         <Pencil />
                       </Button>
+                      {sel.children.length ? (
+                        <Button
+                          size="icon-sm"
+                          variant={focusKey === sel.key ? "secondary" : "ghost"}
+                          onClick={() => focusOn(focusKey === sel.key ? null : sel.key)}
+                          aria-label={focusKey === sel.key ? "Show the whole map (F)" : "Focus on this branch (F)"}
+                          aria-pressed={focusKey === sel.key}
+                          title={focusKey === sel.key ? "Show the whole map (F)" : "Focus on this branch (F)"}
+                          data-testid="mindmap-focus"
+                        >
+                          <Focus />
+                        </Button>
+                      ) : null}
                       {sel.depth > 0 && sel.node.children.length ? (
                         <Button
                           size="icon-sm"
@@ -1012,6 +1230,7 @@ export function MindmapEditor({
                 />
               ) : null}
 
+              {presenting && layout ? <MapPresenter layout={layout} onClose={() => setPresenting(false)} /> : null}
               <MapCardsDialog
                 open={cards !== null}
                 onOpenChange={(o) => !o && setCards(null)}
@@ -1042,10 +1261,173 @@ export function MindmapEditor({
                 <Button size="icon-sm" variant="ghost" aria-label="Fit the map" title="Fit the map" onClick={() => mapRef.current?.fit()} data-testid="mindmap-fit">
                   <Expand />
                 </Button>
+                <Button
+                  size="icon-sm"
+                  variant={search ? "secondary" : "ghost"}
+                  aria-label="Find an idea (Ctrl+F)"
+                  title="Find an idea (Ctrl+F)"
+                  disabled={!!practice}
+                  onClick={() => {
+                    setSearch((x) => (x ? null : { query: "", index: 0 }));
+                    requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[data-testid=mindmap-search-input]")?.focus());
+                  }}
+                  data-testid="mindmap-search"
+                >
+                  <Search />
+                </Button>
               </div>
 
+              {/* Finding an idea. */}
+              {search ? (
+                <div
+                  data-map-overlay
+                  className="absolute top-3 left-1/2 z-20 flex w-[min(420px,calc(100%-120px))] -translate-x-1/2 items-center gap-1 rounded-xl border bg-card py-1 pr-1 pl-3 shadow-float"
+                  data-testid="mindmap-search-bar"
+                >
+                  <Search className="size-4 shrink-0 text-grey-500" aria-hidden />
+                  <input
+                    className="min-w-0 flex-1 bg-transparent py-1 text-sm outline-none placeholder:text-grey-500"
+                    placeholder="Find an idea"
+                    aria-label="Find an idea"
+                    value={search.query}
+                    onChange={(e) => setSearch({ query: e.target.value, index: 0 })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        // Enter goes to the match, then on to the next one.
+                        goToMatch(e.shiftKey ? search.index - 1 : selected === matches[search.index % (matches.length || 1)]?.key ? search.index + 1 : search.index);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        goToMatch(search.index + 1);
+                      } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        goToMatch(search.index - 1);
+                      }
+                    }}
+                    data-testid="mindmap-search-input"
+                  />
+                  <span className="shrink-0 px-1 text-xs text-grey-500 tabular-nums" data-testid="mindmap-search-count">
+                    {search.query.trim() ? (matches.length ? `${(search.index % matches.length) + 1} of ${matches.length}` : "None") : ""}
+                  </span>
+                  <Button size="icon-sm" variant="ghost" aria-label="Previous match" disabled={matches.length < 2} onClick={() => goToMatch(search.index - 1)}>
+                    <ChevronUp />
+                  </Button>
+                  <Button size="icon-sm" variant="ghost" aria-label="Next match" disabled={!matches.length} onClick={() => goToMatch(search.index + 1)} data-testid="mindmap-search-next">
+                    <ChevronDown />
+                  </Button>
+                  <Button size="icon-sm" variant="ghost" aria-label="Stop finding" onClick={() => setSearch(null)}>
+                    <X />
+                  </Button>
+                </div>
+              ) : null}
+
+              {/* Focused on one branch. */}
+              {focusKey !== null && !search && !practice ? (
+                <div
+                  data-map-overlay
+                  className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-3 text-sm shadow-float"
+                  data-testid="mindmap-focus-chip"
+                >
+                  <Focus className="size-4 text-green" aria-hidden />
+                  <span className="max-w-60 truncate">
+                    Focused on <strong>{layout?.nodes.find((n) => n.key === focusKey)?.node.label ?? "a branch"}</strong>
+                  </span>
+                  <Button size="sm" variant="ghost" className="rounded-full" onClick={() => focusOn(null)} data-testid="mindmap-focus-clear">
+                    Show all
+                  </Button>
+                </div>
+              ) : null}
+
+              {/* Recall practice. */}
+              {practice && !practiceDone ? (
+                <div
+                  data-map-overlay
+                  className="absolute bottom-3 left-1/2 z-20 flex w-[min(640px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-2xl border bg-card px-4 py-2.5 shadow-float"
+                  data-testid="mindmap-practice"
+                >
+                  <span className="shrink-0 text-sm text-grey-500 tabular-nums" data-testid="mindmap-practice-count">
+                    {practice.order.length - practice.hidden.size} of {practice.order.length} · {practice.right.size} known
+                  </span>
+                  <span className="flex-1" />
+                  {practice.shown === null ? (
+                    <>
+                      <span className="text-sm max-xl:hidden">Say the blue one to yourself, then show it.</span>
+                      <Button size="sm" onClick={() => reveal()} data-testid="mindmap-practice-show">
+                        <Eye /> Show (Space)
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="min-w-0 truncate text-sm">
+                        Did you know <strong>{layout?.nodes.find((n) => n.key === practice.shown)?.node.label}</strong>?
+                      </span>
+                      <Button size="sm" className="bg-green" onClick={() => judge(true)} data-testid="mindmap-practice-knew">
+                        <Check /> Knew it (1)
+                      </Button>
+                      <Button size="sm" variant="secondary" onClick={() => judge(false)} data-testid="mindmap-practice-missed">
+                        Not yet (2)
+                      </Button>
+                    </>
+                  )}
+                  <Button size="icon-sm" variant="ghost" aria-label="Stop practising" onClick={() => setPractice(null)}>
+                    <X />
+                  </Button>
+                </div>
+              ) : null}
+              {practice && practiceDone ? (
+                <div
+                  data-map-overlay
+                  role="status"
+                  className="absolute bottom-3 left-1/2 z-20 grid w-[min(480px,calc(100%-24px))] -translate-x-1/2 gap-3 rounded-2xl border bg-card p-5 shadow-float"
+                  data-testid="mindmap-practice-done"
+                >
+                  <p className="box-title">
+                    You knew {practice.right.size} of {practice.order.length}
+                    {practice.right.size === practice.order.length ? ". All of it!" : "."}
+                  </p>
+                  {practice.wrong.size ? (
+                    <p className="text-sm text-grey-500">
+                      To look at again:{" "}
+                      {[...practice.wrong]
+                        .map((k) => layout?.nodes.find((n) => n.key === k)?.node.label)
+                        .filter(Boolean)
+                        .join(", ")}
+                    </p>
+                  ) : null}
+                  <div className="flex flex-wrap gap-2">
+                    {practice.wrong.size ? (
+                      <>
+                        <Button size="sm" onClick={() => startPractice(practice.wrong)} data-testid="mindmap-practice-again">
+                          Practise the {practice.wrong.size} again
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            const r = run(codeRef.current);
+                            if (!r.ok) return;
+                            if (aiLocked) return onLocked();
+                            setCards(cardsAbout(r.map, practice.wrong));
+                          }}
+                          data-testid="mindmap-practice-cards"
+                        >
+                          Flashcards for them
+                        </Button>
+                      </>
+                    ) : (
+                      <Button size="sm" onClick={() => startPractice()} data-testid="mindmap-practice-again">
+                        Practise again
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" onClick={() => setPractice(null)} data-testid="mindmap-practice-end">
+                      Done
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
               {/* Asking the AI. */}
-              {!readOnly ? (
+              {!readOnly && !practice ? (
                 <form
                   data-map-overlay
                   className="absolute bottom-3 left-1/2 z-10 flex w-[min(520px,calc(100%-24px))] -translate-x-1/2 items-center gap-2 rounded-full border bg-card py-1.5 pr-1.5 pl-4 shadow-float sm:w-[min(520px,calc(100%-200px))]"

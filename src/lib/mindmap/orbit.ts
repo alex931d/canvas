@@ -1,3 +1,4 @@
+import { MAP_STYLES, type MapStyleName } from "./styles";
 /*
  * Orbit: a small language for mind maps, inspired by Lua.
  *
@@ -794,7 +795,7 @@ export type MapLink = { from: MapNode; to: MapNode; label: string | null; color:
  */
 export const MAP_LAYOUTS = ["mind", "tree", "org", "radial", "timeline", "fishbone", "hasse"] as const;
 export type MapLayoutKind = (typeof MAP_LAYOUTS)[number];
-export type MindMap = { root: MapNode; links: MapLink[]; nodes: MapNode[]; output: string[]; layout: MapLayoutKind };
+export type MindMap = { root: MapNode; links: MapLink[]; nodes: MapNode[]; output: string[]; layout: MapLayoutKind; style: MapStyleName };
 
 export const LIMITS = { nodes: 600, steps: 300_000, depth: 120, label: 300, output: 200 };
 
@@ -811,6 +812,7 @@ class Interp {
   runs = new Map<number, number>();
   globals = new Scope(null);
   layout: MapLayoutKind = "mind";
+  style: MapStyleName = "classic";
 
   constructor() {
     this.installStdlib();
@@ -1178,6 +1180,11 @@ class Interp {
         case "bold":
           n.bold = truthy(v);
           break;
+        case "style":
+          if (n.depth !== 0) this.err('Only the map has a style: put it in map "…" { style = "chalk" }', at);
+          if (typeof v !== "string" || !(MAP_STYLES as readonly string[]).includes(v)) this.err(`style is ${MAP_STYLES.map((l) => `"${l}"`).join(", ").replace(/, ([^,]*)$/, " or $1")}`, at);
+          this.style = v as MapStyleName;
+          break;
         case "folded":
           n.folded = truthy(v);
           break;
@@ -1187,7 +1194,7 @@ class Interp {
           this.layout = v as MapLayoutKind;
           break;
         default:
-          this.err(`A ${n.depth === 0 ? "map" : "node"} has no option “${toStr(k as Value)}”: use color, shape, note, id, side, bold or folded${n.depth === 0 ? ", or layout" : ""}`, at);
+          this.err(`A ${n.depth === 0 ? "map" : "node"} has no option “${toStr(k as Value)}”: use color, shape, note, id, side, bold or folded${n.depth === 0 ? ", or layout and style" : ""}`, at);
       }
     }
   }
@@ -1437,7 +1444,7 @@ export function run(src: string): RunResult {
       }
       return { from, to, label: l.label === null ? null : toStr(l.label).slice(0, LIMITS.label), color, at: l.at };
     });
-    return { ok: true, map: { root, links, nodes: it.nodes, output: it.output, layout: it.layout } };
+    return { ok: true, map: { root, links, nodes: it.nodes, output: it.output, layout: it.layout, style: it.style } };
   } catch (e) {
     if (e instanceof OrbitError) return { ok: false, error: e };
     if (e instanceof RangeError) return { ok: false, error: new OrbitError("This code goes too deep (a function calling itself?)", 0, 1, 1, 1) };
