@@ -345,6 +345,30 @@ export const mindmapElementSchema = z.object({
   source: z.string().max(MINDMAP_SOURCE_MAX),
 });
 
+/** The physics lab's experiments (src/lib/lab/physics.ts runs them). */
+export const LAB_SIMS = ["projectile", "pendulum", "spring", "collision", "orbit"] as const;
+
+/** A physics lab: a live 3D experiment with its settings, and a graph of one quantity beside it. */
+export const labElementSchema = z.object({
+  id,
+  type: z.literal("lab"),
+  x: coord,
+  y: coord,
+  w: z.number().min(80).max(1e5),
+  h: z.number().min(60).max(1e5),
+  sim: z.enum(LAB_SIMS),
+  /** The experiment's settings by name (the lab holds each to its range). */
+  params: z.record(z.string().max(24), z.number().finite()).refine((p) => Object.keys(p).length <= 12, "Too many settings"),
+  /** The quantity graphed beside the experiment, or "none". */
+  graph: z.string().max(24),
+  trail: z.boolean(),
+  vectors: z.boolean(),
+  /** Playback speed: 0.25 to 2. */
+  speed: z.number().min(0.25).max(2),
+  /** How far the camera is turned from the experiment's own view (radians). */
+  view: z.object({ yaw: z.number().min(-7).max(7), pitch: z.number().min(-2).max(2) }),
+});
+
 /** How a drawing's frames are presented (drawings.presentation; set in the Slides panel). */
 export const presentationSchema = z.object({
   /** fade: one slide fades into the next; swipe: slides slide in from the side; journey: the camera flies across the canvas. */
@@ -381,6 +405,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   mindmapElementSchema,
   theoremElementSchema,
   codeElementSchema,
+  labElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -411,6 +436,8 @@ export type TextElement = z.infer<typeof textElementSchema>;
 export type ImageElement = z.infer<typeof imageElementSchema>;
 export type MathElement = z.infer<typeof mathElementSchema>;
 export type GraphElement = z.infer<typeof graphElementSchema>;
+export type LabElement = z.infer<typeof labElementSchema>;
+export type LabSim = (typeof LAB_SIMS)[number];
 export type GraphFunction = z.infer<typeof graphFunctionSchema>;
 export type GraphPoint = z.infer<typeof graphPointSchema>;
 export type GraphInterval = z.infer<typeof graphIntervalSchema>;
