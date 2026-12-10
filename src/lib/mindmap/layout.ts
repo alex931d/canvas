@@ -1,5 +1,6 @@
 import { plainText } from "@/lib/text/plain";
 import { colorOf, type MapLayoutKind, type MapNode, type MindMap, type NodeShape } from "./orbit";
+import { onPaper, styleOf, type MapStyle } from "./styles";
 
 /*
  * Where everything in a mind map goes: the centre in the middle, its
@@ -75,6 +76,8 @@ export type LaidLink = {
 };
 export type MapLayout = {
   mode: MapLayoutKind;
+  /** How it looks (paper, ink, lettering). */
+  style: MapStyle;
   /** Some equations weren't typeset yet, so their sizes are guesses. */
   pending: boolean;
   root: LaidNode;
@@ -129,7 +132,12 @@ export function mathSegments(label: string): { math: boolean; text: string }[] |
   return out.filter((p) => p.text.trim() || !p.math).filter((p) => p.text !== "");
 }
 
-type Ctx = { measure: Measure; math: MathMeasure; pending: boolean; mode: MapLayoutKind };
+type Ctx = { measure: Measure; math: MathMeasure; pending: boolean; mode: MapLayoutKind; style: MapStyle };
+/** A colour named in the code, as it shows in this style. */
+const named = (cx: Ctx, c: string | null | undefined) => {
+  const hex = colorOf(c);
+  return hex ? onPaper(cx.style, hex) : null;
+};
 
 function size(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string): LaidNode {
   const measure = cx.measure;
@@ -137,12 +145,12 @@ function size(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string): 
   const look = cx.mode === "hasse" ? 1 : node.depth;
   const d = Math.min(look, 2);
   const shape: NodeShape = node.shape ?? defaultShape(cx.mode, look);
-  const color = colorOf(node.color) ?? branch;
-  const fontSize = SIZE[d];
+  const color = named(cx, node.color) ?? branch;
+  const fontSize = Math.round(SIZE[d] * cx.style.scale);
   const weight = node.bold || look <= 1 ? 700 : 500;
-  const font = `${weight} ${fontSize}px ${MINDMAP_FONT}`;
-  const noteSize = Math.max(11, fontSize - 4);
-  const noteFont = `400 ${noteSize}px ${MINDMAP_FONT}`;
+  const font = `${weight} ${fontSize}px ${cx.style.font}`;
+  const noteSize = Math.max(11, Math.round((SIZE[d] - 4) * cx.style.scale));
+  const noteFont = `400 ${noteSize}px ${cx.style.font}`;
   const pieces = mathSegments(node.label);
   let segs: Seg[] | null = null;
   let lines: string[] = [];
@@ -241,7 +249,11 @@ function build(cx: Ctx, node: MapNode, parent: LaidNode | null, branch: string, 
   node.children.forEach((c, i) => {
     // The centre's children each start a branch colour; deeper ones keep their parent's.
     const own =
-      cx.mode === "hasse" ? (colorOf(c.color) ?? HASSE_INK) : node.depth === 0 ? (colorOf(c.color) ?? BRANCH_COLORS[i % BRANCH_COLORS.length]) : laid.color;
+      cx.mode === "hasse"
+        ? (named(cx, c.color) ?? cx.style.hasse)
+        : node.depth === 0
+          ? (named(cx, c.color) ?? cx.style.palette[i % cx.style.palette.length])
+          : laid.color;
     laid.children.push(build(cx, c, laid, own, out));
   });
   return laid;
@@ -270,20 +282,20 @@ function place(n: LaidNode, anchorX: number, cy: number, side: 1 | -1) {
   }
 }
 
-const HASSE_INK = "#4d4b52";
 const noMath: MathMeasure = () => null;
 
 export function layoutMap(map: MindMap, measure: Measure, math: MathMeasure = noMath): MapLayout {
   const mode = map.layout ?? "mind";
-  const cx: Ctx = { measure, math, pending: false, mode };
+  const style = styleOf(map.style);
+  const cx: Ctx = { measure, math, pending: false, mode, style };
   const nodes: LaidNode[] = [];
-  const root = build(cx, map.root, null, MAP_INK, nodes);
-  root.color = colorOf(map.root.color) ?? (mode === "hasse" ? HASSE_INK : MAP_INK);
+  const root = build(cx, map.root, null, style.ink, nodes);
+  root.color = named(cx, map.root.color) ?? (mode === "hasse" ? style.hasse : style.centre);
   const byKey = new Map(nodes.map((n) => [n.key, n]));
   const links: LaidLink[] = map.links.flatMap((l) => {
     const from = byKey.get(l.from.key);
     const to = byKey.get(l.to.key);
-    return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: colorOf(l.color) ?? "#6b6a72", src: { from: l.at.from, to: l.at.to } }] : [];
+    return from && to && from !== to ? [{ from, to, label: l.label ? plainText(l.label) : null, color: named(cx, l.color) ?? (style.dark ? style.muted : "#6b6a72"), src: { from: l.at.from, to: l.at.to } }] : [];
   });
   const deco: MapDeco[] = [];
   if (mode === "tree") placeTree(root);
@@ -294,7 +306,7 @@ export function layoutMap(map: MindMap, measure: Measure, math: MathMeasure = no
   else if (mode === "fishbone") placeFishbone(root, deco);
   else placeMind(root);
   for (const n of nodes) if (!n.knob) n.knob = knobOf(mode, n);
-  return finish(mode, cx.pending, root, nodes, links, deco);
+  return finish(mode, style, cx.pending, root, nodes, links, deco);
 }
 
 function placeMind(root: LaidNode) {
@@ -698,7 +710,7 @@ function placeFishbone(root: LaidNode, deco: MapDeco[]) {
 }
 const collect = (n: LaidNode): LaidNode[] => n.children.flatMap((c) => [c, ...collect(c)]);
 
-function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: LaidNode[], links: LaidLink[], deco: MapDeco[]): MapLayout {
+function finish(mode: MapLayoutKind, style: MapStyle, pending: boolean, root: LaidNode, nodes: LaidNode[], links: LaidLink[], deco: MapDeco[]): MapLayout {
   let x0 = Infinity;
   let y0 = Infinity;
   let x1 = -Infinity;
@@ -731,7 +743,7 @@ function finish(mode: MapLayoutKind, pending: boolean, root: LaidNode, nodes: La
     y1 = Math.max(y1, c.y + 20);
   }
   const pad = 28;
-  return { mode, pending, root, nodes, links, deco, bounds: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 } };
+  return { mode, style, pending, root, nodes, links, deco, bounds: { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 } };
 }
 
 type P = { x: number; y: number };

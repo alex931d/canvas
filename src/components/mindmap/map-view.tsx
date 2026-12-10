@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
-import { drawMapLayout } from "@/lib/mindmap/draw";
+import { drawMapLayout, type DrawOptions } from "@/lib/mindmap/draw";
 import { dropTarget, knobAt, type Drop } from "@/lib/mindmap/gesture";
 import { nodeAt, type MapLayout } from "@/lib/mindmap/layout";
 
@@ -27,6 +27,8 @@ export type MapViewHandle = {
   zoomBy: (factor: number) => void;
   /** Bring a node into view if it's off screen. */
   reveal: (key: number) => void;
+  /** Glide the view to fit these nodes (all of them when empty). */
+  frame: (keys: number[]) => void;
 };
 
 const MIN_Z = 0.15;
@@ -46,6 +48,7 @@ export function MapView({
   describe,
   onMove,
   onFold,
+  look,
   ref,
 }: {
   layout: MapLayout | null;
@@ -69,6 +72,8 @@ export function MapView({
   onMove?: (key: number, drop: Drop) => void;
   /** A fold button clicked. */
   onFold?: (key: number) => void;
+  /** Fading, blanks and rings: for focusing, searching, practising and presenting. */
+  look?: Pick<DrawOptions, "fade" | "hide" | "marks">;
   ref?: Ref<MapViewHandle>;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -149,7 +154,7 @@ export function MapView({
     if (!layout) return;
     ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, -view.x * view.z * dpr, -view.y * view.z * dpr);
     ctx.globalAlpha = dimmed ? 0.35 : 1;
-    drawMapLayout(ctx, layout, { selected, hover: hover === selected ? null : hover });
+    drawMapLayout(ctx, layout, { selected, hover: hover === selected ? null : hover, ...look });
     ctx.globalAlpha = 1;
     if (drag?.drop) {
       const t = drag.drop.node;
@@ -190,7 +195,7 @@ export function MapView({
       for (const p of ink.points.slice(1)) ctx.lineTo(p.x, p.y);
       ctx.stroke();
     }
-  }, [layout, view, size, selected, hover, dimmed, ink, drag]);
+  }, [layout, view, size, selected, hover, dimmed, ink, drag, look]);
 
   const toMap = (sx: number, sy: number) => {
     const v = viewRef.current;
@@ -221,6 +226,37 @@ export function MapView({
     zoomBy: (f) => {
       auto.current = false;
       zoomAt(size.w / 2, size.h / 2, viewRef.current.z * f);
+    },
+    frame: (keys) => {
+      if (!layout || !size.w || !size.h) return;
+      const ns = keys.length ? layout.nodes.filter((n) => keys.includes(n.key)) : layout.nodes;
+      if (!ns.length) return;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const n of ns) {
+        x0 = Math.min(x0, n.x, n.knob ? n.knob.x - 14 : Infinity);
+        y0 = Math.min(y0, n.y);
+        x1 = Math.max(x1, n.x + n.w, n.knob ? n.knob.x + 14 : -Infinity);
+        y1 = Math.max(y1, n.y + n.h);
+      }
+      const pad = 48;
+      const w = x1 - x0 + pad * 2;
+      const h = y1 - y0 + pad * 2;
+      const z = Math.max(MIN_Z, Math.min(1.6, (size.w - 32) / w, (size.h - 120) / h));
+      const to = { z, x: (x0 + x1) / 2 - size.w / 2 / z, y: (y0 + y1) / 2 - (size.h - 40) / 2 / z };
+      auto.current = false;
+      const from = viewRef.current;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setView(to);
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - t0) / 480);
+        const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+        setView({ z: from.z + (to.z - from.z) * e, x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
     },
     reveal: (key) => {
       const n = layout?.nodes.find((x) => x.key === key);

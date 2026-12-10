@@ -118,3 +118,59 @@ export function fromOutline(text: string, title = "My topic"): string {
   out.push("end");
   return `${out.join("\n")}\n`;
 }
+
+/** Cards for some ideas: the cards of the ideas they sit under, and their own notes (for what you missed in practice). */
+export function cardsAbout(map: MindMap, keys: Set<number>): MapCard[] {
+  const all = mapCards(map);
+  const wanted = new Set<string>();
+  const walk = (n: MapNode, trail: MapNode[]) => {
+    for (const c of n.children) {
+      if (keys.has(c.key)) {
+        const where = trail.length > 1 ? ` (in ${path(trail.slice(1))})` : "";
+        wanted.add(n.depth === 0 ? `${n.label}: what are its main parts?` : `${n.label}${where}: what comes under it?`);
+        if (c.note) wanted.add(`${c.label}${trail.length > 0 ? ` (in ${path([...trail, n].slice(1))})` : ""}`);
+      }
+      walk(c, [...trail, n]);
+    }
+  };
+  walk(map.root, []);
+  return all.filter((c) => wanted.has(c.front));
+}
+
+/** A slide in a presentation of a map: what to frame, and how strongly to draw each idea. */
+export type MapStep = { title: string; note: string | null; frame: number[]; strength: Map<number, number> };
+
+type Tree = { key: number; label: string; note: string | null; children: Tree[] };
+
+/**
+ * A map as a talk: the big picture (the centre and its branches), then
+ * each branch in turn (and, in a big branch, each part with parts of its
+ * own), with what's been covered kept half drawn and what's to come
+ * faint, then the whole map.
+ */
+export function presentSteps(root: Tree): MapStep[] {
+  const all: Tree[] = [];
+  const collect = (t: Tree) => {
+    all.push(t);
+    t.children.forEach(collect);
+  };
+  collect(root);
+  const branch = (t: Tree): number[] => [t.key, ...t.children.flatMap(branch)];
+  const steps: MapStep[] = [];
+  const covered = new Set<number>([root.key, ...root.children.map((c) => c.key)]);
+  const strength = (now: Set<number>) => new Map(all.map((t) => [t.key, now.has(t.key) ? 1 : covered.has(t.key) ? 0.45 : 0.08]));
+  steps.push({ title: root.label, note: root.note, frame: [], strength: strength(new Set([root.key, ...root.children.map((c) => c.key)])) });
+  for (const c of root.children) {
+    const keys = branch(c);
+    steps.push({ title: c.label, note: c.note, frame: keys, strength: strength(new Set([root.key, ...keys])) });
+    for (const k of keys) covered.add(k);
+    const parts = c.children.filter((g) => g.children.length);
+    if (parts.length >= 2)
+      for (const g of parts) {
+        const gk = branch(g);
+        steps.push({ title: `${c.label} › ${g.label}`, note: g.note, frame: gk, strength: strength(new Set([root.key, c.key, ...gk])) });
+      }
+  }
+  steps.push({ title: `${root.label}: the whole map`, note: null, frame: [], strength: new Map(all.map((t) => [t.key, 1])) });
+  return steps;
+}
