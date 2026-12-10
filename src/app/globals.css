@@ -152,6 +152,10 @@
   --color-grey-100: #efeee9;
   --color-green: #277c78;
   --color-red: #c94736;
+  --card: #ffffff;
+  --border: #e2e0da;
+  --muted: #efeee9;
+  --accent: #efeee9;
   color: #18181b;
 }
 /* Switching theme changes colours at once, not over each element's transition. */

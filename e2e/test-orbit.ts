@@ -4,7 +4,7 @@
 //   npm run test:unit
 import { colorOf, run, starterCode, type MapNode, type MindMap } from "../src/lib/mindmap/orbit";
 import { addChild, addLink, addSibling, deleteLink, deleteNode, freshId, linkName, moveNode, quote, renameNode, setOption } from "../src/lib/mindmap/edit";
-import { fromOutline, mapCards, toOutline } from "../src/lib/mindmap/study";
+import { cardsAbout, fromOutline, mapCards, presentSteps, toOutline } from "../src/lib/mindmap/study";
 import { dropTarget, knobAt, linkAt, strokeMeaning } from "../src/lib/mindmap/gesture";
 import { layoutMap, linkCurve, mathSegments, nodeAt } from "../src/lib/mindmap/layout";
 import { EXAMPLES, ORBIT_GUIDE } from "../src/lib/mindmap/reference";
@@ -382,6 +382,40 @@ end
   check("indented lines, any bullets", run(plain).ok && /map "My topic" do\n  node "Biology" do\n    node "Cells" do\n      node "Nucleus"\n    end\n    node "Plants"\n  end\n  node "stray"\nend/.test(plain), plain);
   const headed = fromOutline("# Topic\n## Part one\n- a\n- b\n## Part two\n1. c");
   check("headings make branches, lists go under them", /map "Topic" do\n  node "Part one" do\n    node "a"\n    node "b"\n  end\n  node "Part two" do\n    node "c"\n  end\nend/.test(headed), headed);
+}
+
+// ---------------------------------------------------------------- styles, presenting, practice cards
+{
+  const measure = (t: string, font: string) => t.length * parseFloat(/(\d+)px/.exec(font)![1]) * 0.55;
+  const chalk = map(`map "C" { style = "chalk" } do node "A" { color = "blue" } node "B" end`);
+  check("style on the map", chalk.style === "chalk" && map(`map "C" do end`).style === "classic");
+  check("only on the map", /Only the map has a style/.test(err('map "M" do node "A" { style = "neon" } end')?.message ?? ""));
+  check("style values", /style is "classic", .*"neon"/.test(err('map "M" { style = "glitter" } do end')?.message ?? ""));
+  const cl = layoutMap(chalk, measure);
+  check("the style picks the lettering, paper and branch colours", cl.style.name === "chalk" && /Caveat/.test(cl.nodes[1].font) && cl.nodes[2].color === cl.style.palette[1]);
+  check("a colour named in the code is lightened on dark paper", cl.nodes[1].color !== "#3f6fc4" && cl.nodes[1].color.startsWith("#"));
+
+  const m = map(`map "Cells" do
+  node "Organelles" do
+    node "Nucleus" do node "DNA" node "Nucleolus" end
+    node "Golgi" do node "Vesicles" end
+  end
+  node "Membrane"
+end`);
+  type T = { key: number; label: string; note: string | null; children: T[] };
+  const tree = (n: MapNode): T => ({ key: n.key, label: n.label, note: n.note, children: n.children.map(tree) });
+  const steps = presentSteps(tree(m.root));
+  check(
+    "presenting: the big picture, each branch, each big part, then the whole",
+    steps.map((s) => s.title).join(" | ") === "Cells | Organelles | Organelles › Nucleus | Organelles › Golgi | Membrane | Cells: the whole map",
+    steps.map((s) => s.title),
+  );
+  const s1 = steps[1];
+  const key = (l: string) => m.nodes.find((n) => n.label === l)!.key;
+  check("a branch's step draws it fully and what's to come faintly", s1.strength.get(key("DNA")) === 1 && s1.strength.get(key("Membrane"))! < 0.5 && s1.frame.includes(key("Vesicles")));
+  check("and keeps what's covered half drawn", steps[4].strength.get(key("Golgi")) === 0.45 && steps[5].strength.get(key("DNA")) === 1);
+  const about = cardsAbout(m, new Set([key("DNA")]));
+  check("cards for what you missed: the idea it sits under", about.length === 1 && about[0].front === "Nucleus (in Organelles): what comes under it?", about);
 }
 
 console.log(`orbit: ${passed} passed, ${failed} failed`);
