@@ -30,6 +30,7 @@ check(
 for (const c of COURSES) {
   check(`${c.id}: has lessons`, c.lessons.length >= 8, c.lessons.length);
   check(`${c.id}: no Markdown tables (the lesson renderer has none)`, !/\n\|/.test(JSON.stringify(c).replace(/\\n/g, "\n")));
+  check(`${c.id}: no Markdown blockquotes (the lesson renderer has none)`, !/\n>/.test(JSON.stringify(c).replace(/\\n/g, "\n")));
   check(`${c.id}: cover is a built-in cover`, isBuiltInCover(c.cover), c.cover);
   check(
     `${c.id}: lesson ids unique`,
@@ -41,18 +42,69 @@ for (const c of COURSES) {
       TRACKS.some((t) => t.id === c.track),
       c.track,
     );
+  if (c.units?.length) {
+    check(
+      `${c.id}: unit ids unique`,
+      new Set(c.units.map((u) => u.id)).size === c.units.length,
+    );
+    for (const u of c.units) {
+      const ls = c.lessons.filter((l) => l.unit === u.id);
+      check(`${c.id}/${u.id}: unit has lessons`, ls.length >= 2, ls.length);
+      check(
+        `${c.id}/${u.id}: unit ends with its chapter test`,
+        ls.at(-1)?.test === true && ls.filter((l) => l.test).length === 1,
+      );
+    }
+    check(
+      `${c.id}: the free first lesson isn't a test`,
+      !c.lessons[0].test,
+    );
+  }
   for (const l of c.lessons) {
     const where = `${c.id}/${l.id}`;
     check(`${where}: id is url-safe`, /^[a-z0-9-]+$/.test(l.id));
     check(
-      `${where}: 2 to 8 steps`,
-      l.steps.length >= 2 && l.steps.length <= 8,
+      `${where}: 2 to 12 steps`,
+      l.steps.length >= 2 && l.steps.length <= 12,
       l.steps.length,
     );
-    check(
-      `${where}: has practice`,
-      l.steps.some((s) => s.kind === "practice"),
-    );
+    if (l.test) {
+      const q = l.steps.find((s) => s.kind === "quiz");
+      check(
+        `${where}: a test is one scored quiz with a pass mark`,
+        l.steps.filter((s) => s.kind === "quiz").length === 1 &&
+          q?.kind === "quiz" &&
+          !!q.passMark &&
+          q.passMark > 0 &&
+          q.passMark <= 1 &&
+          q.questions.length >= 8,
+      );
+      check(
+        `${where}: a test has no practice, graphs or labs (no hints in a test)`,
+        l.steps.every((s) => s.kind === "read" || s.kind === "quiz"),
+      );
+    } else
+      check(
+        `${where}: has practice`,
+        l.steps.some((s) => s.kind === "practice"),
+      );
+    if (c.units?.length) {
+      check(
+        `${where}: belongs to one of the course's units`,
+        c.units.some((u) => u.id === l.unit),
+        l.unit,
+      );
+      if (!l.test) {
+        check(
+          `${where}: reads at length first (3+ reading pages)`,
+          l.steps.filter((s) => s.kind === "read").length >= 3,
+        );
+        check(
+          `${where}: ends with a quiz`,
+          l.steps.at(-1)?.kind === "quiz",
+        );
+      }
+    }
     const texts: string[] = [];
     for (const [si, s] of l.steps.entries()) {
       if (s.kind === "read") texts.push(s.body);
@@ -102,10 +154,11 @@ for (const c of COURSES) {
             s.lab.graph,
           );
       }
-      if (s.kind === "practice") {
+      if (s.kind === "practice" || s.kind === "quiz") {
         check(
-          `${where} step ${si}: 2 to 6 questions`,
-          s.questions.length >= 2 && s.questions.length <= 6,
+          `${where} step ${si}: 2 to 15 questions`,
+          s.questions.length >= 2 &&
+            s.questions.length <= (s.kind === "quiz" ? 15 : 6),
         );
         for (const [qi, q] of s.questions.entries()) {
           const at = `${where} q${si}.${qi}`;

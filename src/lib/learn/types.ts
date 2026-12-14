@@ -88,7 +88,22 @@ export type LessonStep =
       ask?: string;
     }
   | { kind: "lab"; title: string; body: string; lab: LabSpec; ask?: string }
-  | { kind: "practice"; title: string; questions: Question[] };
+  | { kind: "practice"; title: string; questions: Question[] }
+  /**
+   * Questions answered first and checked together, with a score: no hints
+   * and no AI until they're checked. A lesson's closing quiz, or a chapter
+   * test (a `test` lesson), which also has a pass mark.
+   */
+  | {
+      kind: "quiz";
+      title: string;
+      questions: Question[];
+      /** The share needed to pass (0–1); tests only. */
+      passMark?: number;
+    };
+
+/** A chapter of a long course: lessons are grouped under these on the course page. */
+export type Unit = { id: string; title: string; blurb: string };
 
 export type Lesson = {
   id: string;
@@ -96,6 +111,10 @@ export type Lesson = {
   /** What you'll be able to do afterwards, one line. */
   goal: string;
   steps: LessonStep[];
+  /** The unit (chapter) it belongs to, if the course has units. */
+  unit?: string;
+  /** A chapter test: scored, no hints or AI help, done only once passed. */
+  test?: boolean;
 };
 
 export type Course = {
@@ -110,6 +129,10 @@ export type Course = {
   cover: string;
   /** The goal track with the same steps (src/lib/study/tracks.ts), if there is one. */
   track?: string;
+  /** Chapters, in order; every lesson then names one. */
+  units?: Unit[];
+  /** The book a course follows, credited on its page (topics and order only; the text is our own). */
+  follows?: string;
   lessons: Lesson[];
 };
 
@@ -144,6 +167,57 @@ export const practice = (...questions: Question[]): LessonStep => ({
   kind: "practice",
   title: "Practice",
   questions,
+});
+
+/** A lesson's closing quiz: checked together and scored. */
+export const quiz = (...questions: Question[]): LessonStep => ({
+  kind: "quiz",
+  title: "Quiz",
+  questions,
+});
+
+/** The share of a chapter test's questions needed to pass. */
+export const TEST_PASS_MARK = 0.7;
+
+/** A chapter test: what it covers, then the questions, scored with a pass mark. */
+export const chapterTest = (
+  id: string,
+  title: string,
+  covers: string,
+  ...questions: Question[]
+): Lesson => ({
+  id,
+  title,
+  goal: `Show you've got the chapter: pass with ${Math.round(TEST_PASS_MARK * 100)}%.`,
+  test: true,
+  steps: [
+    { kind: "read", title: "Before you start", body: covers },
+    {
+      kind: "quiz",
+      title,
+      questions,
+      passMark: TEST_PASS_MARK,
+    },
+  ],
+});
+
+/** A chapter: its lessons (and test), tagged with the unit. */
+export const chapter = (
+  id: string,
+  title: string,
+  blurb: string,
+  ...lessons: Lesson[]
+): { unit: Unit; lessons: Lesson[] } => ({
+  unit: { id, title, blurb },
+  lessons: lessons.map((l) => ({ ...l, unit: id })),
+});
+
+/** Units and lessons, flattened in order, from chapters. */
+export const chapters = (
+  ...cs: { unit: Unit; lessons: Lesson[] }[]
+): { units: Unit[]; lessons: Lesson[] } => ({
+  units: cs.map((c) => c.unit),
+  lessons: cs.flatMap((c) => c.lessons),
 });
 
 export const num = (

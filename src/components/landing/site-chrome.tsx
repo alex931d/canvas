@@ -75,7 +75,7 @@ export function SiteHeader({
   current,
   account,
 }: {
-  current?: "pricing";
+  current?: "pricing" | "courses";
   account: React.ReactNode;
 }) {
   return (
@@ -93,6 +93,13 @@ export function SiteHeader({
             className={cn(navLink, "hidden lg:block")}
           >
             Free tools
+          </Link>
+          <Link
+            href="/courses"
+            aria-current={current === "courses" ? "page" : undefined}
+            className={cn(navLink, "hidden sm:block")}
+          >
+            Courses
           </Link>
           <Link
             href="/pricing"
@@ -140,6 +147,9 @@ export function SiteFooter() {
             )}
           >
             Free tools
+          </Link>
+          <Link href="/courses" className={navLink}>
+            Courses
           </Link>
           <Link
             href="/assistant"

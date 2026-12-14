@@ -1,5 +1,6 @@
 import { Check, Lock } from "lucide-react";
 import Link from "next/link";
+import { courseSize } from "@/lib/learn/catalog";
 import type { Course } from "@/lib/learn/types";
 import { COURSE_PRICE } from "@/lib/learn/types";
 import { coverUrl } from "@/lib/space/shared";
@@ -9,10 +10,13 @@ export function CourseTile({
   course,
   owned,
   done,
+  href = `/learn/${course.id}`,
 }: {
   course: Course;
   owned: boolean;
   done: number;
+  /** Where it opens (the public pages link to the course's own page there). */
+  href?: string;
 }) {
   const total = course.lessons.length;
   return (
@@ -20,7 +24,7 @@ export function CourseTile({
       className="box group overflow-hidden"
       data-testid={`learn-course-${course.id}`}
     >
-      <Link href={`/learn/${course.id}`} className="grid h-full">
+      <Link href={href} className="grid h-full">
         <div className="relative h-24 overflow-hidden border-b">
           {/* eslint-disable-next-line @next/next/no-img-element -- pixel-art cover, scaled crisply */}
           <img
@@ -40,7 +44,7 @@ export function CourseTile({
           <h3 className="text-lg font-bold">{course.title}</h3>
           <p className="text-sm leading-snug text-grey-500">{course.blurb}</p>
           <div className="mt-1 flex items-center justify-between gap-2 text-sm">
-            <span className="text-grey-500">{total} lessons</span>
+            <span className="text-grey-500">{courseSize(course)}</span>
             {owned ? (
               done >= total ? (
                 <span className="flex items-center gap-1 font-semibold text-green">

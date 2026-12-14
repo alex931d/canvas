@@ -71,7 +71,7 @@ export async function signUp(_prev: AuthFormState, formData: FormData): Promise<
   await setSessionCookie(await createSession(user.id));
   // The code goes out after the response; /verify-email is all they can open until it's entered.
   await sendVerificationCode(user, "after-response");
-  redirect("/verify-email");
+  redirect(verifyEmailPath(safeNext(formData.get("next"))));
 }
 
 export async function logIn(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
