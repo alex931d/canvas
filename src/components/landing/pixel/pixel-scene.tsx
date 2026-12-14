@@ -1,0 +1,94 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
+import { paint, Painter } from "./engine";
+import { FIREFLIES, HILL, LAMP, LANTERNS, STREET, WINDOW } from "./scenes";
+
+const SCENES = {
+  street: STREET,
+  hill: HILL,
+  fireflies: FIREFLIES,
+  lamp: LAMP,
+  lanterns: LANTERNS,
+  window: WINDOW,
+};
+export type SceneName = keyof typeof SCENES;
+
+/**
+ * A pixel-art scene on a tiny canvas, scaled up crisply and cropped to fill
+ * its box (like a cover image). It plays at a GIF-like frame rate while it's
+ * on screen, rests when it isn't, and shows a single still frame to anyone
+ * who prefers reduced motion.
+ */
+export function PixelScene({
+  scene: name,
+  className,
+  position = "50% 100%",
+  still = 40,
+}: {
+  scene: SceneName;
+  className?: string;
+  /** Which part stays in view when the box crops it (CSS object-position). */
+  position?: string;
+  /** The frame shown when motion is reduced. */
+  still?: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const scene = SCENES[name];
+
+  useEffect(() => {
+    const canvas = ref.current;
+    const g = canvas?.getContext("2d");
+    if (!canvas || !g) return;
+    // The parts that never move, drawn once.
+    const base = document.createElement("canvas");
+    base.width = scene.w;
+    base.height = scene.h;
+    const bg = base.getContext("2d");
+    if (!bg) return;
+    scene.still(new Painter(bg, scene.w, scene.h));
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let f = still;
+    let timer = 0;
+    let visible = false;
+    const draw = () => paint(g, scene, f, base);
+    const tick = () => {
+      f++;
+      draw();
+      timer = window.setTimeout(tick, 1000 / scene.fps);
+    };
+    const update = () => {
+      window.clearTimeout(timer);
+      draw();
+      if (visible && !reduced.matches && !document.hidden)
+        timer = window.setTimeout(tick, 1000 / scene.fps);
+    };
+    const io = new IntersectionObserver(([e]) => {
+      visible = e.isIntersecting;
+      update();
+    });
+    io.observe(canvas);
+    document.addEventListener("visibilitychange", update);
+    reduced.addEventListener("change", update);
+    draw();
+    return () => {
+      window.clearTimeout(timer);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", update);
+      reduced.removeEventListener("change", update);
+    };
+  }, [scene, still]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={scene.w}
+      height={scene.h}
+      aria-hidden
+      className={cn("pixelated block w-full object-cover", className)}
+      style={{ objectPosition: position, background: "#14182a" }}
+    />
+  );
+}
