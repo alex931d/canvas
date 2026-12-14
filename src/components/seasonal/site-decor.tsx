@@ -3,13 +3,12 @@
 import { Egg, Ghost, Snowflake } from "lucide-react";
 import { THEME_INFO, type Theme } from "@/lib/seasons";
 import { cn } from "@/lib/utils";
-import { Bat, CandyCane, CandyCanePair, EasterEgg, EggNest, JackOLantern, Spider } from "./art";
-import { HangingLights } from "./hanging-lights";
+import { Bat, JackOLantern } from "./art";
 import { useLanternLit, useLightsOut, useLightsOutSchedule } from "./lights";
 import { Particles } from "./particles";
-import { setDecorationsHidden, useReducedMotion, useSeason, useSeasonState } from "./season-context";
+import { setDecorationsHidden, useReducedMotion, useSeasonState } from "./season-context";
 
-/** Seasonal decorations for the public pages (landing and pricing). */
+/** Seasonal effects for the public pages that keep them (pricing). The front page has pixel-art scenes instead. */
 
 const ICONS: Record<Theme, React.ComponentType<{ className?: string }>> = {
   christmas: Snowflake,
@@ -72,59 +71,6 @@ export function SeasonalEffects() {
         </span>
       </button>
     </>
-  );
-}
-
-/** Next to the wordmark in the header. */
-export function SeasonalHeaderDecor() {
-  const theme = useSeason();
-  if (!theme) return null;
-  return (
-    <span aria-hidden data-season-decor={theme} className="flex items-center">
-      {theme === "christmas" ? <CandyCanePair className="h-9 w-auto" /> : null}
-      {theme === "halloween" ? <Lantern className="relative h-7 w-auto" /> : null}
-      {theme === "easter" ? (
-        <>
-          <EasterEgg id="hdr-a" base="#f6b8c8" band="#e0789a" className="h-7 w-auto -rotate-12" />
-          <EasterEgg id="hdr-b" base="#b9e3b5" band="#5ea75a" className="-ml-1 h-6 w-auto rotate-12" />
-        </>
-      ) : null}
-    </span>
-  );
-}
-
-/** Inside a dot-grid "board" (the hero): pieces hung from its top edge and set in its bottom corner. */
-export function SeasonalBoardDecor() {
-  const theme = useSeason();
-  const reduced = useReducedMotion();
-  if (!theme) return null;
-  return (
-    <div aria-hidden data-season-decor={theme} className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
-      {theme === "christmas" ? (
-        <>
-          <HangingLights size={1.25} sag={16} spacing={56} swag={300} still={reduced} className="absolute inset-x-0 top-0" />
-          <CandyCane className="absolute top-3 right-[8%] h-20 w-auto rotate-[8deg]" />
-          <CandyCane className="absolute top-5 right-[calc(8%+38px)] h-14 w-auto -rotate-[6deg]" />
-          <CandyCanePair className="absolute bottom-5 left-5 hidden h-24 w-auto lg:block" />
-        </>
-      ) : null}
-      {theme === "halloween" ? (
-        <>
-          <div className={cn("absolute top-0 right-[10%] flex flex-col items-center", !reduced && "season-bob")}>
-            <span className="h-16 w-px bg-grey-500/70" />
-            <Spider className="h-8 w-auto" />
-          </div>
-          <Lantern className="absolute bottom-5 left-5 hidden h-16 w-auto lg:block" />
-          <Lantern className="absolute bottom-5 left-[100px] hidden h-11 w-auto lg:block" />
-        </>
-      ) : null}
-      {theme === "easter" ? (
-        <>
-          <EggNest className="absolute bottom-4 left-4 hidden h-20 w-32 lg:block" />
-          <EasterEgg id="board-top" base="#d3c0f0" band="#9a7fd0" className="absolute top-6 right-[9%] h-12 w-auto rotate-[18deg]" />
-        </>
-      ) : null}
-    </div>
   );
 }
 

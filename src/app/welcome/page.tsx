@@ -11,12 +11,9 @@ import { Window } from "@/components/landing/membership-features";
 import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
-import { CoverBanner } from "@/components/space/page-header";
-import { coverUrl } from "@/lib/space/shared";
 import { cn } from "@/lib/utils";
 import { Panda } from "@/components/buddy/panda";
-import { SeasonalScene } from "@/components/seasonal/scenes";
-import { SeasonalBoardDecor, SeasonalEffects } from "@/components/seasonal/site-decor";
+import { PixelScene } from "@/components/landing/pixel/pixel-scene";
 import {
   DOT_GRID,
   INNER,
@@ -257,8 +254,8 @@ export default function WelcomePage() {
         {/* ------------------------------------------------------------ hero: a piece of canvas */}
         <section aria-labelledby="hero-title" className="px-3 sm:px-6">
           <div className="relative mx-auto max-w-[1392px] overflow-hidden box" style={DOT_GRID}>
-            <CoverBanner src={coverUrl("dusk")} className="h-[110px] sm:h-[150px] xl:h-[170px]" />
-            <SeasonalBoardDecor />
+            {/* A snowy street at night, in moving pixel art. */}
+            <PixelScene scene="street" className="h-[170px] sm:h-[250px] xl:h-[340px]" position="44% 35%" />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pb-14 sm:px-12 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pb-24">
               <div>
                 <div aria-hidden className="relative z-10 -mt-10 mb-8 grid size-20 place-items-center rounded-xl border bg-card text-[44px] leading-none sm:size-24 sm:text-[52px]">
@@ -305,8 +302,16 @@ export default function WelcomePage() {
           </div>
         </section>
 
-        {/* At Easter, Halloween and Christmas: a strip of seasonal scenery. */}
-        <SeasonalScene />
+        {/* Four small evenings in pixel art: fireflies, a lamp in the snow, lanterns over the city, a cat at a rainy window. */}
+        <section aria-hidden className="px-3 pt-3 sm:px-6" data-testid="pixel-strip">
+          <div className="mx-auto grid max-w-[1392px] grid-cols-2 gap-3 lg:grid-cols-4">
+            {(["fireflies", "lamp", "lanterns", "window"] as const).map((scene, i) => (
+              <div key={i} className="overflow-hidden rounded-xl border">
+                <PixelScene scene={scene} className="aspect-square" still={20 + i * 7} />
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* ------------------------------------------------------------ tools */}
         <section aria-labelledby="tools-title" className={cn(OUTER, "py-20 sm:py-28")}>
@@ -580,7 +585,11 @@ export default function WelcomePage() {
 
         {/* ------------------------------------------------------------ free, then the membership */}
         <section aria-labelledby="start-title" className="px-3 sm:px-6">
-          <Reveal className="relative mx-auto grid max-w-[1392px] gap-12 ink-island border border-white/10 rounded-xl bg-grey-900 px-5 py-14 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center xl:px-16 xl:py-20">
+          {/* A cabin on a hill at dusk, with fireflies, over the last call to action. */}
+          <div className="mx-auto max-w-[1392px] overflow-hidden rounded-t-xl border border-b-0 border-white/10">
+            <PixelScene scene="hill" className="h-[160px] sm:h-[240px] xl:h-[300px]" position="30% 72%" />
+          </div>
+          <Reveal className="relative mx-auto grid max-w-[1392px] gap-12 ink-island border border-t-0 border-white/10 rounded-b-xl bg-grey-900 px-5 py-14 text-white sm:px-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-center xl:px-16 xl:py-20">
             <div>
               <h2
                 id="start-title"
@@ -645,7 +654,6 @@ export default function WelcomePage() {
       </main>
 
       <SiteFooter />
-      <SeasonalEffects />
     </div>
   );
 }

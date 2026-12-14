@@ -23,7 +23,6 @@ const browser = await puppeteer.launch({
   defaultViewport: { width: 1440, height: 900 },
 });
 const errors = [];
-const SCENES = { christmas: "a candy town", halloween: "a pumpkin patch", easter: "a spring meadow" };
 
 /** A fresh browser whose clock reads `date` (local time), if given. */
 async function visitor(date) {
@@ -103,7 +102,22 @@ async function setMode(mode) {
 }
 
 try {
+  // ================================================================= the front page
+  // The front page has moving pixel-art scenes all year instead of seasonal
+  // decorations, so it looks the same whatever the season.
+  const december = await visitor("2026-12-10T12:00");
+  await december.goto(BASE, { waitUntil: "networkidle0" });
+  const front = await decor(december);
+  const pixel = await december.evaluate(() => document.querySelectorAll("canvas.pixelated").length);
+  check(
+    "the front page has pixel-art scenes, not seasonal decorations, even at Christmas",
+    front.decor.length === 0 && front.effects === null && front.scene === null && front.lights === 0 && front.toggle === null && pixel === 6,
+    JSON.stringify({ ...front, pixel }),
+  );
+  await december.browserContext().close();
+
   // ================================================================= the calendar
+  // The pricing page keeps the seasonal effects, with a button to hide them.
   await setMode("auto");
   const seasons = [
     ["2026-12-10T12:00", "christmas"],
@@ -113,69 +127,19 @@ try {
   ];
   for (const [date, want] of seasons) {
     const page = await visitor(date);
-    await page.goto(BASE, { waitUntil: "networkidle0" });
+    await page.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
     const d = await decor(page);
-    const ok = want
-      ? d.decor.length === 2 && d.decor.every((t) => t === want) && d.effects === want && !!d.toggle
-      : d.decor.length === 0 && d.effects === null && d.toggle === null;
-    check(`automatic on ${date.slice(0, 10)}: ${want ?? "no theme"}`, ok, JSON.stringify(d));
-    if (want === "christmas") check("Christmas has no snow on the landing page", d.snow === 0, `${d.snow} flakes`);
+    const ok = want ? d.effects === want && !!d.toggle : d.effects === null && d.toggle === null;
+    check(`automatic on ${date.slice(0, 10)}: ${want ?? "no theme"}`, ok && d.decor.length === 0, JSON.stringify(d));
+    if (want === "christmas") check("Christmas has no snow on the public pages", d.snow === 0, `${d.snow} flakes`);
     if (want === "halloween") check("Halloween has bats flying", d.bats === 3);
     if (want === "easter") check("Easter has spring petals", d.petals > 5, `${d.petals} petals`);
-    check(`the landing page's scenery: ${want ? SCENES[want] : "none"}`, d.scene === want, String(d.scene));
-    check(`${want === "christmas" ? "Christmas lights strung round the page" : "no Christmas lights"}`, want === "christmas" ? d.lights === 1 : d.lights === 0, `${d.lights} strings`);
     await page.browserContext().close();
   }
 
-  // ================================================================= the scenes
-  // Christmas: a candy town whose elves take turns waving, under twinkling lights.
-  const xmas = await visitor("2026-12-10T12:00");
-  await xmas.goto(BASE, { waitUntil: "networkidle0" });
-  await xmas.waitForSelector("[data-scene=candy-town]");
-  const town = await xmas.evaluate(() => ({
-    elves: document.querySelectorAll("[data-scene=candy-town] [data-elf]").length,
-    bulbs: document.querySelectorAll("[data-scene=candy-town] .season-twinkle").length,
-    waving: [...document.querySelectorAll(".season-elf-arm")].every((a) => getComputedStyle(a).animationName === "season-elf-wave"),
-  }));
-  check("Christmas: a candy town with five elves under string lights", town.elves === 5 && town.bulbs >= 24, JSON.stringify(town));
-  const arms = async () => xmas.$$eval(".season-elf-arm", (as) => as.map((a) => getComputedStyle(a).transform));
-  const poses = [await arms()];
-  for (let i = 0; i < 8; i++) {
-    await sleep(250);
-    poses.push(await arms());
-  }
-  const moved = poses[0].map((_, i) => new Set(poses.map((p) => p[i])).size > 1).filter(Boolean).length;
-  check("the elves wave", town.waving && moved >= 3, `${moved} of 5 arms moved`);
-  const lights = await xmas.evaluate(() => {
-    const strings = [...document.querySelectorAll("[data-season-lights]")];
-    return {
-      // one string, on the hero board; none along the top of the page or on the closing board
-      where: strings.map((s) => (s.closest("[data-season-decor]") ? "hero" : s.closest("header") ? "header" : "elsewhere")),
-      bulbs: strings.map((s) => s.querySelectorAll("[data-bulb]").length),
-      twinkle: strings.every((s) => [...s.querySelectorAll("[data-bulb]")].every((b) => getComputedStyle(b).animationName === "season-twinkle")),
-      clicks: strings.every((s) => getComputedStyle(s).pointerEvents === "none"),
-    };
-  });
-  check(
-    "one string of lights twinkles across the hero, and nowhere else on the page",
-    lights.where.join() === "hero" && lights.bulbs[0] >= 10 && lights.twinkle && lights.clicks,
-    JSON.stringify(lights),
-  );
-  await xmas.browserContext().close();
-
-  // Halloween: lanterns sputter out and catch again, each on its own.
+  // Halloween: now and then the lights go out.
   const october = await visitor("2026-10-20T12:00");
-  await october.goto(BASE, { waitUntil: "networkidle0" });
-  await october.waitForSelector("[data-scene=pumpkin-patch]");
-  const lanterns = await october.$$eval("[data-scene=pumpkin-patch] [data-lantern]", (l) => l.length);
-  let wentOut = false;
-  for (let i = 0; i < 90 && !wentOut; i++) {
-    await sleep(150);
-    wentOut = await october.$$eval("[data-lantern]", (l) => l.some((x) => x.dataset.lit === "false"));
-  }
-  check("Halloween: a pumpkin patch whose lanterns go out and light again", lanterns === 6 && wentOut, `${lanterns} lanterns`);
-
-  // …and now and then the lights go out.
+  await october.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
   await october.evaluate(() => window.dispatchEvent(new Event("canvas:lights-out")));
   await october.waitForSelector("[data-lights-out-overlay=dark]", { timeout: 3000 }).catch(() => {});
   await sleep(1500);
@@ -186,68 +150,28 @@ try {
     return {
       dark: document.documentElement.hasAttribute("data-lights-out") && overlay?.dataset.lightsOutOverlay === "dark",
       opacity: Number(getComputedStyle(overlay).opacity),
-      allLit: [...document.querySelectorAll("[data-lantern]")].every((l) => l.dataset.lit === "true"),
-      sceneOnTop: getComputedStyle(document.querySelector("[data-season-scene]")).zIndex === "36",
-      eyes: document.querySelectorAll(".season-eyes").length,
       clickable: start.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
     };
   });
-  check(
-    "the page goes dark, every lantern blazes and eyes open in the dark",
-    darkPage.dark && darkPage.opacity > 0.9 && darkPage.allLit && darkPage.sceneOnTop && darkPage.eyes === 4,
-    JSON.stringify(darkPage),
-  );
+  check("at Halloween the page goes dark now and then", darkPage.dark && darkPage.opacity > 0.9, JSON.stringify(darkPage));
   check("the darkness never takes a click", darkPage.clickable);
   await october.waitForFunction(() => !document.documentElement.hasAttribute("data-lights-out"), { timeout: 10_000 }).catch(() => {});
   check("then the lights come back", !(await october.evaluate(() => document.documentElement.hasAttribute("data-lights-out"))));
   await october.browserContext().close();
 
-  // It happens by itself within the first half minute.
-  const waiting = await visitor("2026-10-20T12:00");
-  await waiting.goto(BASE, { waitUntil: "networkidle0" });
-  const byItself = await waiting
-    .waitForFunction(() => document.documentElement.hasAttribute("data-lights-out"), { timeout: 30_000, polling: 250 })
-    .then(() => true)
-    .catch(() => false);
-  check("the lights go out by themselves now and then", byItself);
-  await waiting.browserContext().close();
-
-  // Easter: a meadow with a bunny hopping through.
-  const spring = await visitor("2027-03-25T12:00");
-  await spring.goto(BASE, { waitUntil: "networkidle0" });
-  await spring.waitForSelector("[data-scene=spring-meadow]");
-  const meadow = await spring.evaluate(() => ({
-    bunny: getComputedStyle(document.querySelector(".season-run")).animationName,
-    tulips: document.querySelectorAll("[data-scene=spring-meadow] .season-sway").length,
-  }));
-  check("Easter: a meadow of tulips with a bunny hopping across", meadow.bunny === "season-run" && meadow.tulips >= 10, JSON.stringify(meadow));
-  await spring.browserContext().close();
-
-  // Reduced motion: the scenery stays, but nothing waves, sputters or goes dark.
+  // Reduced motion: nothing flies, falls or goes dark.
   const calmOctober = await visitor("2026-10-20T12:00");
   await calmOctober.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await calmOctober.goto(BASE, { waitUntil: "networkidle0" });
-  await calmOctober.waitForSelector("[data-scene=pumpkin-patch]");
-  let calmOut = false;
-  for (let i = 0; i < 40 && !calmOut; i++) {
-    await sleep(200);
-    calmOut = await calmOctober.$$eval("[data-lantern]", (l) => l.some((x) => x.dataset.lit === "false"));
-  }
+  await calmOctober.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
   await calmOctober.evaluate(() => window.dispatchEvent(new Event("canvas:lights-out")));
   await sleep(800);
+  const calm = await decor(calmOctober);
   const calmDark = await calmOctober.evaluate(() => document.documentElement.hasAttribute("data-lights-out") || !!document.querySelector("[data-lights-out-overlay]"));
-  check("with reduced motion the lanterns stay lit and the lights stay on", !calmOut && !calmDark);
+  check("with reduced motion nothing flies and the lights stay on", !calmDark && calm.effects === null && calm.bats === 0, JSON.stringify(calm));
   await calmOctober.browserContext().close();
-  const calmDecember = await visitor("2026-12-10T12:00");
-  await calmDecember.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await calmDecember.goto(BASE, { waitUntil: "networkidle0" });
-  await calmDecember.waitForSelector("[data-season-lights] [data-bulb]");
-  const calmLights = await calmDecember.$$eval("[data-season-lights] [data-bulb]", (bs) => bs.every((b) => getComputedStyle(b).animationName === "none"));
-  check("with reduced motion the Christmas lights stay steady", calmLights);
-  await calmDecember.browserContext().close();
   const head = await fetch(BASE);
   check(
-    "the landing page is still prerendered (the theme is worked out in the browser)",
+    "the landing page is still prerendered",
     /^1\b/.test(head.headers.get("x-nextjs-prerender") ?? ""),
     head.headers.get("x-nextjs-prerender") ?? "",
   );
@@ -262,40 +186,22 @@ try {
       /Last changed by Ada Seasons/.test(await adminPage.evaluate(() => document.body.innerText)),
   );
   const july = await visitor("2026-07-01T12:00");
-  await july.goto(BASE, { waitUntil: "networkidle0" });
-  const forced = await decor(july);
-  check(
-    "a chosen theme shows whatever the date, on the prerendered landing page",
-    forced.effects === "christmas" && forced.decor.length === 2 && forced.snow === 0,
-    JSON.stringify(forced),
-  );
-  const candyCanes = await july.$$eval("[data-season-decor] svg", (svgs) => svgs.length);
-  check("with candy canes in the header and on the board", candyCanes >= 4, `${candyCanes} pieces`);
   await july.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
-  check("and on the pricing page", (await decor(july)).effects === "christmas");
+  const forced = await decor(july);
+  check("a chosen theme shows whatever the date", forced.effects === "christmas" && forced.snow === 0, JSON.stringify(forced));
 
   // Hiding them
-  await july.goto(BASE, { waitUntil: "networkidle0" });
-  await sleep(500);
   await july.click("xpath/.//button[normalize-space()='Hide Christmas decorations']");
   const hidden = await decor(july);
   await july.reload({ waitUntil: "networkidle0" });
   const afterReload = await decor(july);
   check(
     "Hide Christmas decorations removes them, and it's remembered",
-    hidden.decor.length === 0 && hidden.effects === null && hidden.scene === null && hidden.lights === 0 && afterReload.decor.length === 0 && afterReload.scene === null && afterReload.lights === 0 && afterReload.toggle === "Show Christmas decorations",
+    hidden.effects === null && afterReload.effects === null && afterReload.toggle === "Show Christmas decorations",
     JSON.stringify(afterReload),
   );
   await july.click("xpath/.//button[normalize-space()='Show Christmas decorations']");
   check("Show brings them back", (await decor(july)).effects === "christmas");
-
-  // Reduced motion: decorations stay, nothing falls or flies.
-  const calm = await visitor();
-  await calm.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
-  await calm.goto(BASE, { waitUntil: "networkidle0" });
-  const still = await decor(calm);
-  check("with reduced motion the candy canes stay but nothing falls", still.decor.length === 2 && still.effects === null && still.snow === 0, JSON.stringify(still));
-  await calm.browserContext().close();
 
   // ================================================================= the menu
   await adminPage.goto(BASE, { waitUntil: "networkidle0" });
@@ -371,9 +277,9 @@ try {
 
   // Off
   await setMode("off");
-  const december = await visitor("2026-12-10T12:00");
-  await december.goto(BASE, { waitUntil: "networkidle0" });
-  const off = await decor(december);
+  const offDecember = await visitor("2026-12-10T12:00");
+  await offDecember.goto(`${BASE}/pricing`, { waitUntil: "networkidle0" });
+  const off = await decor(offDecember);
   check("Off shows nothing, even in December", off.decor.length === 0 && off.effects === null && off.toggle === null, JSON.stringify(off));
 
   // Only admins

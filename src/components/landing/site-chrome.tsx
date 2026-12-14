@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { BrandName } from "@/components/brand";
-import { SeasonalHeaderDecor } from "@/components/seasonal/site-decor";
 import { Button } from "@/components/kit";
 import { ThemePicker } from "@/components/theme-picker";
 import { cn } from "@/lib/utils";
@@ -85,7 +84,6 @@ export function SiteHeader({
       >
         <span className="flex items-center gap-2">
           <Wordmark className="text-[22px]" shortOnPhones />
-          <SeasonalHeaderDecor />
         </span>
         <nav aria-label="Site" className="flex items-center gap-1 sm:gap-2">
           <Link
@@ -123,7 +121,6 @@ export function SiteHeader({
 export function SiteFooter() {
   return (
     <footer className="mt-10 border-t">
-      {/* Extra room underneath for the seasonal "Hide decorations" button, which sits in the corner. */}
       <div
         className={cn(
           INNER,
