@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { ELEMENTS } from "@/lib/chem/elements";
+import { COURSES } from "@/lib/learn/catalog";
 import { elementHref, GUIDES, TOOLS } from "@/lib/reference/catalog";
 import { siteOrigin } from "@/lib/site-url";
 
@@ -12,6 +13,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/welcome", priority: 1 },
     { path: "/pricing", priority: 0.8 },
     { path: "/assistant", priority: 0.8 },
+    { path: "/courses", priority: 0.9 },
+    ...COURSES.map((c) => ({ path: `/courses/${c.id}`, priority: 0.8 })),
     { path: "/tools", priority: 0.9 },
     ...TOOLS.map((t) => ({ path: t.href, priority: 0.9 })),
     ...GUIDES.map((g) => ({ path: g.href, priority: 0.8 })),

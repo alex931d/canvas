@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getCurrentSession } from "@/lib/auth/session";
-import { lessonOf } from "@/lib/learn/catalog";
+import { lessonOf, passedTest } from "@/lib/learn/catalog";
 import { canOpenLesson, saveProgress } from "@/lib/learn/data";
 
 /**
@@ -39,7 +39,8 @@ export async function POST(request: Request) {
   await saveProgress(user.id, b.course, b.lesson, {
     step: Math.min(b.step, found.lesson.steps.length - 1),
     answers: b.answers,
-    done: b.done,
+    // A chapter test is done only once passed.
+    done: b.done && (!found.lesson.test || passedTest(found.lesson, b.answers)),
   });
   return Response.json({ ok: true });
 }

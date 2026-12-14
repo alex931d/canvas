@@ -96,9 +96,18 @@ export async function POST(request: Request) {
     );
 
   const { course, lesson } = found;
-  const questionAt = (step: number, i: number) => {
+  // A chapter test is on your own: the AI only marks written answers.
+  if (lesson.test && b.action !== "mark")
+    return Response.json(
+      { error: "The AI tutor sits out chapter tests. You've got this." },
+      { status: 403 },
+    );
+  /** Hints are for practice; marking also covers the questions of a quiz. */
+  const questionAt = (step: number, i: number, forMarking = false) => {
     const s = lesson.steps[step];
-    return s?.kind === "practice" ? s.questions[i] : undefined;
+    if (s?.kind === "practice") return s.questions[i];
+    if (forMarking && s?.kind === "quiz") return s.questions[i];
+    return undefined;
   };
   try {
     if (b.action === "hint") {
@@ -117,7 +126,7 @@ export async function POST(request: Request) {
       });
     }
     if (b.action === "mark") {
-      const q = questionAt(b.step, b.question);
+      const q = questionAt(b.step, b.question, true);
       if (!q)
         return Response.json(
           { error: "There's no such question." },

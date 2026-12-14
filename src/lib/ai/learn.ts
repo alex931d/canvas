@@ -32,11 +32,12 @@ export function lessonText(
       out.push(`## Example: ${s.title}\n${s.problem}\n${s.steps.join("\n")}`);
     else if (s.kind === "graph" || s.kind === "lab")
       out.push(`## ${s.title}\n${s.body}${s.ask ? `\n${s.ask}` : ""}`);
-    else
+    else if (s.kind === "practice")
       for (const q of s.questions)
         out.push(
           `## Practice question\n${q.prompt}${withSolutions ? `\nSolution: ${q.solution}` : ""}`,
         );
+    // Quiz questions stay out: the tutor mustn't give their answers away.
   }
   return out.join("\n\n");
 }

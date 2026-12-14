@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, Lock, PlayCircle } from "lucide-react";
+import { ArrowLeft, PlayCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import Link from "next/link";
@@ -6,13 +6,14 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { buttonClasses, Skeleton } from "@/components/kit";
 import { BuyButton } from "@/components/learn/buy-button";
+import { LessonList } from "@/components/learn/lesson-list";
 import { TrackGoalButton } from "@/components/learn/track-goal-button";
 import { LearnShell } from "@/components/learn/shell";
 import { CoverBanner, PageTitle } from "@/components/space/page-header";
 import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { confirmCheckout } from "@/lib/learn/billing";
-import { courseById } from "@/lib/learn/catalog";
+import { courseById, courseSize } from "@/lib/learn/catalog";
 import { courseProgress, ownsCourse } from "@/lib/learn/data";
 import { COURSE_PRICE } from "@/lib/learn/types";
 import { coverUrl } from "@/lib/space/shared";
@@ -98,59 +99,16 @@ async function CoursePage({
             className="grid content-start gap-3"
           >
             <h2 id="lessons" className="headline text-[28px]">
-              {course.lessons.length} lessons
+              {courseSize(course)}
             </h2>
-            <ol className="grid gap-2" data-testid="course-lessons">
-              {course.lessons.map((l, i) => {
-                const p = progress.get(l.id);
-                const open = owned || i === 0;
-                const row = (
-                  <>
-                    <span
-                      className={
-                        p?.done
-                          ? "grid size-8 shrink-0 place-items-center rounded-full bg-green text-white"
-                          : "grid size-8 shrink-0 place-items-center rounded-full border text-sm font-semibold"
-                      }
-                    >
-                      {p?.done ? <Check className="size-4" /> : i + 1}
-                    </span>
-                    <span className="grid min-w-0 flex-1 gap-0.5">
-                      <span className="font-semibold">{l.title}</span>
-                      <span className="text-sm text-grey-500">{l.goal}</span>
-                    </span>
-                    {open ? (
-                      i === 0 && !owned ? (
-                        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">
-                          Free
-                        </span>
-                      ) : null
-                    ) : (
-                      <Lock
-                        className="size-4 shrink-0 text-grey-500"
-                        aria-label="Locked"
-                      />
-                    )}
-                  </>
-                );
-                return (
-                  <li key={l.id} data-testid={`course-lesson-${l.id}`}>
-                    {open ? (
-                      <Link
-                        href={`/learn/${course.id}/${l.id}`}
-                        className="box flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted"
-                      >
-                        {row}
-                      </Link>
-                    ) : (
-                      <div className="box flex items-center gap-3 px-4 py-3 opacity-80">
-                        {row}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+            <LessonList
+              course={course}
+              progress={progress}
+              hrefFor={(l, i) =>
+                owned || i === 0 ? `/learn/${course.id}/${l.id}` : null
+              }
+              freeLabel={owned ? undefined : "Free"}
+            />
           </section>
 
           <aside className="grid content-start gap-4">
@@ -164,7 +122,7 @@ async function CoursePage({
                     className="text-sm text-grey-500"
                     data-testid="course-progress"
                   >
-                    {doneCount} of {course.lessons.length} lessons done
+                    {doneCount} of {course.lessons.length} done
                   </p>
                   <div
                     className="h-2 overflow-hidden rounded-full bg-muted"
@@ -196,8 +154,9 @@ async function CoursePage({
                 <>
                   <p className="text-3xl font-bold">{COURSE_PRICE}</p>
                   <p className="text-sm text-grey-500">
-                    Once, not a subscription. Every lesson, the labs and graphs,
-                    and the AI tutor in each lesson, for good.
+                    Once, not a subscription, and no membership needed: just
+                    your account. Every lesson, the labs and graphs, and the AI
+                    tutor in each lesson, for good.
                   </p>
                   <BuyButton course={course.id} />
                   <Link
@@ -213,6 +172,11 @@ async function CoursePage({
             <div className="box grid gap-2 px-5 py-4 text-sm">
               <p className="font-semibold">Who it&rsquo;s for</p>
               <p className="text-grey-500">{course.level}</p>
+              {course.follows ? (
+                <p className="text-grey-500" data-testid="course-follows">
+                  {course.follows}
+                </p>
+              ) : null}
             </div>
           </aside>
         </div>

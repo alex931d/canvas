@@ -26,3 +26,14 @@ export function lessonOf(
 /** The first lesson of every course is free to try. */
 export const isPreview = (course: Course, lessonId: string) =>
   course.lessons[0]?.id === lessonId;
+
+/** "40 lessons and 11 chapter tests", or "12 lessons". */
+export function courseSize(course: Course) {
+  const tests = course.lessons.filter((l) => l.test).length;
+  const lessons = course.lessons.length - tests;
+  return tests
+    ? `${lessons} lessons and ${tests} chapter test${tests === 1 ? "" : "s"}`
+    : `${lessons} lessons`;
+}
+
+export { passedTest, quizScore } from "./score";

@@ -84,7 +84,7 @@ export function LoginForm({
       <SubmitButton pending={pending || human.waiting}>{human.waiting ? CHECKING : "Login"}</SubmitButton>
       <p className="mt-2 text-center text-sm text-grey-500">
         Need to create an account?{" "}
-        <Link href="/signup" className={linkClass}>
+        <Link href={next === "/" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`} className={linkClass}>
           Sign Up
         </Link>
       </p>
@@ -92,16 +92,26 @@ export function LoginForm({
   );
 }
 
-export function SignupForm({ captcha, google = false }: { captcha: CaptchaSite | "loading"; google?: boolean }) {
+export function SignupForm({
+  captcha,
+  google = false,
+  next = "/",
+}: {
+  captcha: CaptchaSite | "loading";
+  google?: boolean;
+  /** Where to go once the email is confirmed (a course they were looking at, say). */
+  next?: string;
+}) {
   const [state, action, pending] = useActionState<AuthFormState, FormData>(signUp, {});
   const human = useCaptcha(captcha, "signup");
   const fe = state.fieldErrors ?? {};
   return (
     <form action={action} {...human.formProps} className="grid gap-4" noValidate>
+      <input type="hidden" name="next" value={next} />
       <FormError message={state.error} />
       {google ? (
         <GoogleChoice
-          next="/"
+          next={next}
           note={
             <>
               By continuing with Google you agree to the{" "}
@@ -149,7 +159,7 @@ export function SignupForm({ captcha, google = false }: { captcha: CaptchaSite |
       <SubmitButton pending={pending || human.waiting}>{human.waiting ? CHECKING : "Create Account"}</SubmitButton>
       <p className="mt-2 text-center text-sm text-grey-500">
         Already have an account?{" "}
-        <Link href="/login" className={linkClass}>
+        <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className={linkClass}>
           Login
         </Link>
       </p>
