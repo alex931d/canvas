@@ -400,7 +400,7 @@ check("it starts with some Python", /def greet/.test(await page.$eval("[data-tes
 await page.select("[data-testid=code-lang]", "javascript");
 check("changing the language swaps the starter", await waitFor(async () => /squares/.test(await page.$eval("[data-testid=code-editor] .cm-content", (d) => d.innerText))));
 await page.click("[data-testid=code-run]");
-check("Run runs it and shows what it logs", await waitFor(async () => /\[1,4,9,16\]/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 8000));
+check("Run runs it and shows what it logs", await waitFor(async () => /\[1, 4, 9, 16\]/.test(await page.$eval("[data-testid=code-output]", (d) => d.innerText)), 8000));
 // An endless loop is stopped.
 await page.click("[data-testid=code-editor] .cm-content");
 await page.keyboard.down("Control");

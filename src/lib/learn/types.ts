@@ -68,7 +68,24 @@ export type Answer =
       domain?: [number, number];
     }
   /** Words or working, marked by the AI against the model answer. */
-  | { type: "written"; model: string };
+  | { type: "written"; model: string }
+  /**
+   * A program to write: it starts from `starter`, and it's right when every
+   * test passes. Each test is a JavaScript expression that should be true
+   * after the code has run (`same(a, b)` compares arrays and objects), run
+   * in a worker off the page (src/lib/code/tests.ts). `model` is a correct
+   * program, which the course checks pass their own tests with.
+   */
+  | {
+      type: "program";
+      lang: "javascript";
+      starter: string;
+      tests: ProgramTest[];
+      model: string;
+    };
+
+/** One check on a program: what it tests, in words, and the expression that must be true. */
+export type ProgramTest = { name: string; check: string };
 
 export type Question = {
   prompt: string;
@@ -88,6 +105,17 @@ export type LessonStep =
       ask?: string;
     }
   | { kind: "lab"; title: string; body: string; lab: LabSpec; ask?: string }
+  /**
+   * A code module like the canvas's code blocks: an example to run, change
+   * and run again (and open on a canvas of your own).
+   */
+  | {
+      kind: "code";
+      title: string;
+      body: string;
+      code: { lang: "javascript"; source: string };
+      ask?: string;
+    }
   | { kind: "practice"; title: string; questions: Question[] }
   /**
    * Questions answered first and checked together, with a score: no hints
@@ -163,6 +191,19 @@ export const lab = (
   spec: LabSpec,
   ask?: string,
 ): LessonStep => ({ kind: "lab", title, body, lab: spec, ask });
+/** A code example to run and tweak. */
+export const code = (
+  title: string,
+  body: string,
+  source: string,
+  ask?: string,
+): LessonStep => ({
+  kind: "code",
+  title,
+  body,
+  code: { lang: "javascript", source },
+  ask,
+});
 export const practice = (...questions: Question[]): LessonStep => ({
   kind: "practice",
   title: "Practice",
@@ -255,6 +296,24 @@ export const written = (
   model: string,
   solution: string,
 ): Question => ({ prompt, answer: { type: "written", model }, solution });
+
+/**
+ * Write a program: starting code, tests that must all pass, a model answer,
+ * and how it works (the model is shown after it, as the solution).
+ */
+export const program = (
+  prompt: string,
+  starter: string,
+  tests: ProgramTest[],
+  model: string,
+  explain: string,
+): Question => ({
+  prompt,
+  answer: { type: "program", lang: "javascript", starter, tests, model },
+  solution: `${explain}\n\n\`\`\`js\n${model.trim()}\n\`\`\``,
+});
+/** A test for program(): what it checks, and the expression that must be true. */
+export const test = (name: string, check: string): ProgramTest => ({ name, check });
 
 export const lesson = (
   id: string,

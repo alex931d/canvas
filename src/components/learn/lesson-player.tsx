@@ -24,6 +24,8 @@ import { ChatMarkdown } from "@/components/editor/chat-markdown";
 import { quizScore } from "@/lib/learn/score";
 import { checkAnswer, readNumber } from "@/lib/learn/check";
 import type { Lesson, LessonStep, Question } from "@/lib/learn/types";
+import { runJavaScriptTests } from "@/lib/code/runner";
+import type { TestRun } from "@/lib/code/tests";
 import { cn } from "@/lib/utils";
 import { LearnGraph } from "./learn-graph";
 
@@ -33,6 +35,12 @@ import { LearnGraph } from "./learn-graph";
  * The AI gives hints, marks written answers, makes more practice and answers
  * questions about the lesson. Progress is saved as you go.
  */
+
+// Code modules load CodeMirror, so only lessons that have code fetch it.
+const codeLoading = () => <div className="h-40 w-full animate-pulse rounded-lg bg-[#1d1d21]" />;
+const LearnCode = dynamic(() => import("./learn-code").then((m) => m.LearnCode), { ssr: false, loading: codeLoading });
+const ProgramEditor = dynamic(() => import("./learn-code").then((m) => m.ProgramEditor), { ssr: false, loading: codeLoading });
+const TestResults = dynamic(() => import("./learn-code").then((m) => m.TestResults), { ssr: false });
 
 const LearnLab = dynamic(() => import("./learn-lab").then((m) => m.LearnLab), {
   ssr: false,
@@ -75,6 +83,7 @@ const STEP_LABEL: Record<LessonStep["kind"], string> = {
   example: "Example",
   graph: "Try it",
   lab: "Try it",
+  code: "Code",
   practice: "Practice",
   quiz: "Quiz",
 };
@@ -388,6 +397,16 @@ function StepBody({
           {step.ask ? <TryThis text={step.ask} /> : null}
         </div>
       );
+    case "code":
+      return (
+        <div className="grid gap-4">
+          <div className="lesson-text">
+            <ChatMarkdown text={step.body} />
+          </div>
+          <LearnCode title={step.title} source={step.code.source} />
+          {step.ask ? <TryThis text={step.ask} /> : null}
+        </div>
+      );
     case "practice":
       return (
         <div className="grid gap-5">
@@ -457,15 +476,18 @@ function Quiz({
   onChecked: (results: boolean[]) => void;
 }) {
   const last = questions.map((_, i) => answers[`${stepIndex}.${i}`]);
-  const [values, setValues] = useState<string[]>(() => questions.map(() => ""));
+  const fresh = () => questions.map((q) => (q.answer.type === "program" ? q.answer.starter : ""));
+  const [values, setValues] = useState<string[]>(fresh);
+  // Bumped to put the program editors back to their starting code.
+  const [round, setRound] = useState(0);
   const [results, setResults] = useState<
-    { ok: boolean; feedback?: string }[] | null
+    { ok: boolean; feedback?: string; run?: TestRun }[] | null
   >(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Record<number, boolean>>({});
   const set = (i: number, v: string) =>
     setValues((vs) => vs.map((x, j) => (j === i ? v : x)));
-  const blank = values.filter((v) => !v.trim()).length;
+  const blank = values.filter((v, i) => questions[i].answer.type !== "program" && !v.trim()).length;
 
   const checkAll = async () => {
     if (blank)
@@ -478,6 +500,10 @@ function Quiz({
     try {
       const out = await Promise.all(
         questions.map(async (q, i) => {
+          if (q.answer.type === "program") {
+            const run = await runJavaScriptTests(values[i], q.answer.tests);
+            return { ok: run.results.every((r) => r.ok), run };
+          }
           if (q.answer.type === "written") {
             const m = await ai<{ correct: boolean; feedback: string }>({
               course,
@@ -584,6 +610,13 @@ function Quiz({
                   </button>
                 ))}
               </div>
+            ) : q.answer.type === "program" ? (
+              <ProgramEditor
+                starter={q.answer.starter}
+                version={round}
+                onChange={(c) => set(i, c)}
+                testid={`${tid}-code`}
+              />
             ) : q.answer.type === "written" ? (
               <Textarea
                 value={values[i]}
@@ -640,6 +673,7 @@ function Quiz({
                 <ChatMarkdown text={r.feedback} />
               </div>
             ) : null}
+            {r?.run ? <TestResults run={r.run} testid={`${tid}-tests`} /> : null}
             {r && open[i] ? (
               <div
                 className="lesson-text rounded-lg border px-3 py-2 text-[15px]"
@@ -659,7 +693,8 @@ function Quiz({
             variant="secondary"
             onClick={() => (
               setResults(null),
-              setValues(questions.map(() => "")),
+              setValues(fresh()),
+              setRound((n) => n + 1),
               setOpen({})
             )}
             data-testid="quiz-retry"
@@ -749,6 +784,9 @@ function QuestionCard({
 }) {
   const [text, setText] = useState("");
   const [choice, setChoice] = useState<number | null>(null);
+  const [program, setProgram] = useState(q.answer.type === "program" ? q.answer.starter : "");
+  const [programVersion, setProgramVersion] = useState(0);
+  const [run, setRun] = useState<TestRun | null>(null);
   const [verdict, setVerdict] = useState<{
     ok: boolean;
     message: string;
@@ -762,6 +800,17 @@ function QuestionCard({
   const tid = `q-${id.replace(".", "-")}`;
 
   const check = async () => {
+    if (q.answer.type === "program") {
+      setBusy("mark");
+      const r = await runJavaScriptTests(program, q.answer.tests);
+      setBusy(null);
+      const ok = r.results.every((x) => x.ok);
+      setRun(r);
+      setVerdict({ ok, message: ok ? "Every test passes." : "Not every test passes yet." });
+      setTries((t) => t + 1);
+      onResult(ok);
+      return;
+    }
     if (q.answer.type === "written") {
       if (!text.trim()) return void toast.error("Write your answer first.");
       setBusy("mark");
@@ -803,7 +852,7 @@ function QuestionCard({
         action: "hint",
         step,
         question: index,
-        attempt: text || undefined,
+        attempt: (q.answer.type === "program" ? program : text) || undefined,
       });
       setHint(r.text);
     } catch (e) {
@@ -844,6 +893,13 @@ function QuestionCard({
             </button>
           ))}
         </div>
+      ) : q.answer.type === "program" ? (
+        <ProgramEditor
+          starter={q.answer.starter}
+          version={programVersion}
+          onChange={(c) => (setProgram(c), setVerdict(null))}
+          testid={`${tid}-code`}
+        />
       ) : q.answer.type === "written" ? (
         <Textarea
           value={text}
@@ -880,11 +936,15 @@ function QuestionCard({
           disabled={busy !== null}
           data-testid={`${tid}-check`}
         >
-          {q.answer.type === "written"
+          {q.answer.type === "program"
             ? busy === "mark"
-              ? "Marking…"
-              : "Mark my answer"
-            : "Check"}
+              ? "Running…"
+              : "Run the tests"
+            : q.answer.type === "written"
+              ? busy === "mark"
+                ? "Marking…"
+                : "Mark my answer"
+              : "Check"}
         </Button>
         <Button
           size="sm"
@@ -924,6 +984,18 @@ function QuestionCard({
         ) : null}
       </div>
 
+      {q.answer.type === "program" ? (
+        <>
+          {run ? <TestResults run={run} testid={`${tid}-tests`} /> : null}
+          <button
+            type="button"
+            className="justify-self-start text-sm text-grey-500 underline underline-offset-2 hover:text-grey-900"
+            onClick={() => (setProgram(q.answer.type === "program" ? q.answer.starter : ""), setProgramVersion((v) => v + 1), setRun(null), setVerdict(null))}
+          >
+            Start this one again
+          </button>
+        </>
+      ) : null}
       {q.answer.type === "written" && verdict ? (
         <div
           className="lesson-text rounded-lg bg-muted px-3 py-2 text-[15px]"

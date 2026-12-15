@@ -10,6 +10,27 @@ import { COURSES } from "../src/lib/learn/catalog";
 import { compileVars } from "../src/lib/math/expr";
 import { BuiltInExperiments } from "../src/lib/lab/physics";
 import { TRACKS } from "../src/lib/study/tracks";
+import vm from "node:vm";
+import { completeRun, testScript, type TestRun } from "../src/lib/code/tests";
+import type { ProgramTest } from "../src/lib/learn/types";
+
+/** Code as the body of an async function, in a fresh context: what lessons' code modules do in a worker. */
+async function runInNode(script: string): Promise<unknown> {
+  const quiet = () => {};
+  const ctx = { console: { log: quiet, info: quiet, warn: quiet, error: quiet, table: quiet }, setTimeout, clearTimeout, setInterval, clearInterval };
+  const done = vm.runInNewContext(`(async () => {\n${script}\n})()`, ctx, { timeout: 3000 }) as Promise<unknown>;
+  return Promise.race([done, new Promise((_, no) => setTimeout(() => no(new Error("took more than 5 seconds")), 5000))]);
+}
+async function runTests(code: string, tests: ProgramTest[]): Promise<TestRun> {
+  try {
+    const got = (await runInNode(testScript(code, tests))) as Parameters<typeof completeRun>[1];
+    return completeRun(tests, got, "");
+  } catch (e) {
+    return completeRun(tests, { results: [], error: String(e) }, "");
+  }
+}
+/** Checks that run code: done together at the end. */
+const running: Promise<void>[] = [];
 
 let failed = 0;
 let passed = 0;
@@ -109,8 +130,17 @@ for (const c of COURSES) {
     for (const [si, s] of l.steps.entries()) {
       if (s.kind === "read") texts.push(s.body);
       if (s.kind === "example") texts.push(s.problem, ...s.steps);
-      if (s.kind === "graph" || s.kind === "lab")
+      if (s.kind === "graph" || s.kind === "lab" || s.kind === "code")
         texts.push(s.body, s.ask ?? "");
+      if (s.kind === "code") {
+        const name = `${where} step ${si}: the code example runs without an error`;
+        running.push(
+          runInNode(s.code.source).then(
+            () => check(name, true),
+            (e) => check(name, false, String(e)),
+          ),
+        );
+      }
       if (s.kind === "graph") {
         const names = (s.graph.params ?? []).map((p) => p.name);
         for (const f of s.graph.fns) {
@@ -189,6 +219,20 @@ for (const c of COURSES) {
               checkAnswer(a, a.value).ok,
               a.value,
             );
+          } else if (a.type === "program") {
+            check(`${at}: a program has tests`, a.tests.length >= 2, a.tests.length);
+            running.push(
+              runTests(a.model, a.tests).then((r) =>
+                check(
+                  `${at}: the model program passes its own tests`,
+                  r.results.every((x) => x.ok),
+                  r.results.filter((x) => !x.ok).map((x) => `${x.name}: ${x.error ?? "false"}`).join("; ") + (r.error ? ` [${r.error}]` : ""),
+                ),
+              ),
+              runTests(a.starter, a.tests).then((r) =>
+                check(`${at}: the starting code doesn't already pass`, !r.results.every((x) => x.ok)),
+              ),
+            );
           } else {
             check(`${at}: has a model answer`, a.model.length > 10);
             texts.push(a.model);
@@ -196,7 +240,9 @@ for (const c of COURSES) {
         }
       }
     }
-    for (const t of texts) {
+    for (const raw of texts) {
+      // Code (fenced or inline) can hold "$" (template strings): it isn't read as math.
+      const t = raw.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
       // Math is $…$: an odd count of unescaped dollars means a broken formula.
       const dollars = (t.replace(/\\\$/g, "").match(/\$/g) ?? []).length;
       if (dollars % 2)
@@ -207,5 +253,7 @@ for (const c of COURSES) {
     }
   }
 }
-console.log(`courses: ${passed} passed, ${failed} failed`);
-if (failed) process.exit(1);
+void Promise.all(running).then(() => {
+  console.log(`courses: ${passed} passed, ${failed} failed`);
+  if (failed) process.exit(1);
+});

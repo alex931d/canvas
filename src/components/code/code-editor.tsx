@@ -9,7 +9,7 @@ import { javascript, typescript } from "@codemirror/legacy-modes/mode/javascript
 import { python } from "@codemirror/legacy-modes/mode/python";
 import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
 import { html } from "@codemirror/legacy-modes/mode/xml";
-import { Compartment, EditorState } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from "@codemirror/view";
 import { tags as t } from "@lezer/highlight";
 import { Loader2, Play } from "lucide-react";
@@ -67,6 +67,50 @@ const theme = EditorView.theme(
   { dark: true },
 );
 
+/**
+ * CodeMirror set up for a code block: the language's colours, the dark
+ * theme, brackets and indenting. Shared by the canvas's code editor and the
+ * code modules in lessons (src/components/learn/learn-code.tsx).
+ */
+export function codeExtensions({
+  lang,
+  readOnly = false,
+  onChange,
+  label = "Code",
+  langSlot,
+}: {
+  lang: CodeLang;
+  readOnly?: boolean;
+  onChange?: (code: string) => void;
+  label?: string;
+  /** Put the language in this compartment, to change it later. */
+  langSlot?: Compartment;
+}): Extension {
+  const mode = MODES[lang];
+  const language = mode ? StreamLanguage.define(mode) : [];
+  return [
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    highlightActiveLine(),
+    drawSelection(),
+    history(),
+    indentOnInput(),
+    bracketMatching(),
+    closeBrackets(),
+    indentUnit.of(lang === "python" ? "    " : "  "),
+    keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
+    langSlot ? langSlot.of(language) : language,
+    syntaxHighlighting(highlight),
+    theme,
+    EditorState.readOnly.of(readOnly),
+    EditorView.editable.of(!readOnly),
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged) onChange?.(u.state.doc.toString());
+    }),
+    EditorView.contentAttributes.of({ "aria-label": label }),
+  ];
+}
+
 export const STARTERS: Record<CodeLang, string> = {
   python: 'def greet(name):\n    return f"Hello, {name}!"\n\nfor name in ["Ada", "Alan"]:\n    print(greet(name))\n',
   javascript: "const squares = [1, 2, 3, 4].map((n) => n * n);\nconsole.log(squares);\n",
@@ -107,31 +151,17 @@ export function CodeEditor({
       viewRef.current?.destroy();
       viewRef.current = null;
       if (!node) return;
-      const mode = MODES[element.lang];
       viewRef.current = new EditorView({
         parent: node,
         state: EditorState.create({
           doc: element.source,
           extensions: [
-            lineNumbers(),
-            highlightActiveLineGutter(),
-            highlightActiveLine(),
-            drawSelection(),
-            history(),
-            indentOnInput(),
-            bracketMatching(),
-            closeBrackets(),
-            indentUnit.of(element.lang === "python" ? "    " : "  "),
-            keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, indentWithTab]),
-            langSlot.current.of(mode ? StreamLanguage.define(mode) : []),
-            syntaxHighlighting(highlight),
-            theme,
-            EditorState.readOnly.of(readOnly),
-            EditorView.editable.of(!readOnly),
-            EditorView.updateListener.of((u) => {
-              if (u.docChanged) sourceRef.current = u.state.doc.toString();
+            codeExtensions({
+              lang: element.lang,
+              readOnly,
+              onChange: (code) => (sourceRef.current = code),
+              langSlot: langSlot.current,
             }),
-            EditorView.contentAttributes.of({ "aria-label": "Code" }),
           ],
         }),
       });

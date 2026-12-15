@@ -168,6 +168,24 @@ export const TRACKS: Track[] = [
       s("AC circuits and phasors", "Sinusoids, phasors, impedance, and AC power."),
     ],
   },
+  {
+    id: "javascript",
+    title: "Computer science with JavaScript",
+    subject: "Computer science",
+    blurb: "Programming from the ground up in JavaScript: values and control flow, functions, data structures, higher-order functions, classes, errors, regular expressions and async code.",
+    note: "Run and change every code example: that's how programming is learned. Open one on a canvas to keep it next to your notes.",
+    steps: [
+      s("Values, types and operators", "Numbers and arithmetic, strings and template literals, booleans, comparisons and logical operators, empty values, and automatic type conversion."),
+      s("Program structure", "Expressions and statements, bindings with let and const, if, else and switch, and while, do and for loops with break and continue."),
+      s("Functions", "Declarations, expressions and arrow functions, parameters and return values, scope, closures and recursion."),
+      s("Data structures: objects and arrays", "Arrays and their methods, objects and properties, mutability and identity, string methods, rest and spread, destructuring and JSON."),
+      s("Higher-order functions", "Abstraction, functions as arguments and results, and filter, map, reduce, some, every, find and sort."),
+      s("Classes and objects", "Methods and this, prototypes, classes, private fields and getters, Map and Set, inheritance and iterators."),
+      s("Bugs and errors", "Strict mode, types, testing and debugging, and exceptions with throw, try, catch and finally."),
+      s("Regular expressions", "Character classes, anchors, quantifiers and groups, matching and extracting, and replace."),
+      s("Asynchronous programming", "Callbacks and the event loop, promises, async functions and await, and Promise.all."),
+    ],
+  },
 ];
 
 export const trackById = (id: string) => TRACKS.find((t) => t.id === id) ?? null;

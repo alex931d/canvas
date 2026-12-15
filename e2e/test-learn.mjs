@@ -67,7 +67,7 @@ check(
 );
 check(
   "every course is listed, with its price",
-  (await page.$$("[data-testid=courses-grid] > li")).length === 7 &&
+  (await page.$$("[data-testid=courses-grid] > li")).length === 8 &&
     /\$13/.test(await text("[data-testid=learn-course-precalc]")),
 );
 check(
