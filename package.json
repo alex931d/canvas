@@ -1,7 +1,7 @@
 {
   "name": "studiables-mcp",
   "version": "1.0.0",
-  "description": "An MCP server that lets AI assistant draw on your Studiables canvas: equations, chemistry, graphs, notes, diagrams, to-do boards and slides.",
+  "description": "An MCP server that lets an AI assistant draw on your Studiables canvas: equations, chemistry, graphs, notes, diagrams, to-do boards and slides.",
   "type": "module",
   "bin": {
     "studiables-mcp": "server.mjs"
