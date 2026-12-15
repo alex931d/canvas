@@ -34,6 +34,10 @@ export function CoverBanner({
         alt={alt}
         className="pixelated size-full object-cover"
         draggable={false}
+        // Off screen until scrolled to (or on a page that's only been
+        // prefetched): don't download it yet.
+        loading="lazy"
+        decoding="async"
       />
       {children}
     </div>

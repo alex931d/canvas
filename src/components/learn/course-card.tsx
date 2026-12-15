@@ -28,10 +28,12 @@ export function CourseTile({
         <div className="relative h-24 overflow-hidden border-b">
           {/* eslint-disable-next-line @next/next/no-img-element -- pixel-art cover, scaled crisply */}
           <img
-            src={coverUrl(course.cover)}
+            src={coverUrl(course.cover, true)}
             alt=""
             className="pixelated size-full object-cover transition-transform group-hover:scale-105 dark:brightness-[0.82]"
             draggable={false}
+            loading="lazy"
+            decoding="async"
           />
           <span
             aria-hidden

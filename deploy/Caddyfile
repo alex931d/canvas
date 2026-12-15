@@ -7,6 +7,10 @@
 # (text/event-stream) is sent on as it's written, which Caddy does by itself.
 
 {$DOMAIN} {
+	# Pages, scripts and styles go out compressed (often a fifth of the size).
+	# Pictures and videos are compressed already, and Caddy leaves them be.
+	encode zstd gzip
+
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		Referrer-Policy "strict-origin-when-cross-origin"

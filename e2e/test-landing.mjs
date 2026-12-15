@@ -323,13 +323,20 @@ check("no sideways scrolling, and the hero fits its board, at 360–1920 px", wi
     JSON.stringify(tour.videos.map((v) => [v.name, v.quiet, !!v.label])),
   );
   const served = await Promise.all(
-    tour.videos.flatMap((v) => [v.src, v.poster]).map(async (u) => {
+    tour.videos.flatMap((v) => [v.src, `${BASE}/features/${v.name}.webp`]).map(async (u) => {
       const r = await fetch(u, { redirect: "manual" });
       return `${r.status} ${r.headers.get("content-type")}`;
     }),
   );
+  const cachedFor = (await fetch(`${BASE}/features/${tour.videos[0].name}.webp`)).headers.get("cache-control") ?? "";
+  check("and browsers may keep them for a day", /max-age=86400/.test(cachedFor), cachedFor);
   check("its videos and posters are served to anyone", served.every((x) => /^200 (video\/mp4|image\/webp)/.test(x)), served.join(" | "));
   check("nothing plays before it's on screen", tour.videos.every((v) => !v.playing));
+  check(
+    "and the posters far down the page wait until they're nearly on screen",
+    !tour.videos.find((v) => v.name === "assistant").poster,
+    tour.videos.map((v) => `${v.name}:${v.poster ? "poster" : "none"}`).join(" "),
+  );
   await pp.$eval("[data-feature=chemistry] video", (v) => v.scrollIntoView({ block: "center" }));
   const plays = await pp
     .waitForFunction(() => {
@@ -338,6 +345,10 @@ check("no sideways scrolling, and the hero fits its board, at 360–1920 px", wi
     }, { timeout: 15_000 })
     .then(() => true)
     .catch(() => false);
+  check(
+    "the poster comes in as it nears the screen",
+    !!(await pp.$eval("[data-feature=chemistry] video", (v) => v.poster)),
+  );
   const nowPlaying = await pp.evaluate(() => [...document.querySelectorAll("video")].filter((v) => !v.paused).map((v) => v.dataset.featureVideo));
   check("a video plays once it's on screen, and only that one", plays && nowPlaying.join() === "chemistry", nowPlaying.join());
   check(

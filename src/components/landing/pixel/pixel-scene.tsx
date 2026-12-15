@@ -88,7 +88,15 @@ export function PixelScene({
       height={scene.h}
       aria-hidden
       className={cn("pixelated block w-full object-cover", className)}
-      style={{ objectPosition: position, background: "#14182a" }}
+      // The still (made by scripts/pixel-posters.mjs, frame 40) shows straight
+      // away, before the script that animates the scene has loaded.
+      style={{
+        objectPosition: position,
+        backgroundColor: "#14182a",
+        backgroundImage: `url(/pixel/${name}.png)`,
+        backgroundSize: "cover",
+        backgroundPosition: position,
+      }}
     />
   );
 }

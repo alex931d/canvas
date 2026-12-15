@@ -140,6 +140,10 @@ if ! docker compose up -d --no-build --remove-orphans --wait --wait-timeout 300;
   docker compose logs --tail 60 app
   fail "Something didn't start: see the logs above (docker compose logs app, from deploy/)."
 fi
+# Caddy reads deploy/Caddyfile only when it starts, and "up" leaves a running
+# Caddy alone when only that file changed: have it read the file again.
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile >/dev/null 2>&1 ||
+  echo "  (Couldn't reload Caddy's settings; restart it with: docker compose restart caddy)"
 docker image prune -f >/dev/null
 
 echo "✓ canvas ${DEPLOYMENT_ID} is running: https://${domain}"

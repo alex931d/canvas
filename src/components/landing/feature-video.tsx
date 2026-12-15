@@ -11,6 +11,25 @@ import { useEffect, useRef, useState } from "react";
 export function FeatureVideo({ name, label }: { name: string; label: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [calm, setCalm] = useState(false);
+  // The poster waits until the video is nearly on screen: these sit far
+  // down the page, and shouldn't hold up what's at the top.
+  const [near, setNear] = useState(false);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    const soon = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setNear(true);
+          soon.disconnect();
+        }
+      },
+      { rootMargin: "600px 0px" },
+    );
+    soon.observe(video);
+    return () => soon.disconnect();
+  }, []);
 
   useEffect(() => {
     const video = ref.current;
@@ -34,7 +53,7 @@ export function FeatureVideo({ name, label }: { name: string; label: string }) {
       ref={ref}
       data-feature-video={name}
       aria-label={label}
-      poster={`/features/${name}.webp`}
+      poster={near ? `/features/${name}.webp` : undefined}
       width={1280}
       height={800}
       muted
