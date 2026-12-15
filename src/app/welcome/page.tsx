@@ -1,7 +1,6 @@
 import { Check, Cloud, HardDrive, Minus, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { preload } from "react-dom";
 import editorScreenshot from "@/components/landing/editor.webp";
 import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
@@ -236,22 +235,17 @@ function TogetherScene() {
 }
 
 export default function WelcomePage() {
-  // The hero's pixel scene is the first thing anyone sees: fetch its still
-  // picture straight away, alongside the stylesheet.
-  preload("/pixel/autumn.png", { as: "image", fetchPriority: "high" });
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader account={<SignedOutLinks />} />
 
       <main className="flex-1">
         {/* ------------------------------------------------------------ hero: a piece of canvas */}
-        <section aria-labelledby="hero-title" className="px-3 sm:px-6">
+        <section aria-labelledby="hero-title" className="px-3 pt-3 sm:px-6 sm:pt-6">
           <div className="relative mx-auto max-w-[1392px] overflow-hidden box" style={DOT_GRID}>
-            {/* An autumn lake, in moving 16-bit pixel art. */}
-            <PixelScene scene="autumn" className="h-[170px] sm:h-[250px] xl:h-[340px]" position="40% 40%" />
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pb-14 sm:px-12 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pb-24">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pt-10 pb-14 sm:px-12 sm:pt-16 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pb-24">
               <div>
-                <div aria-hidden className="relative z-10 -mt-10 mb-8 grid size-20 place-items-center rounded-xl border bg-card text-[44px] leading-none sm:size-24 sm:text-[52px]">
+                <div aria-hidden className="mb-8 grid size-20 place-items-center rounded-xl border bg-card text-[44px] leading-none sm:size-24 sm:text-[52px]">
                   ✏️
                 </div>
                 <h1
