@@ -1,18 +1,10 @@
 // Custom physics experiments: the Lua runs, the physics is right, and the
 // toolbox's edits to the code change only what they should.
 import { LuaFactory } from "wasmoon";
-import {
-  addPart,
-  findParts,
-  freshName,
-  partFor,
-  partText,
-  removeBody,
-  setFields,
-  setWorld,
-} from "../src/lib/lab/custom/code";
-import { simulate } from "../src/lib/lab/custom/simulate";
-import { TEMPLATES } from "../src/lib/lab/custom/templates";
+import { ExperimentCode } from "../src/lib/lab/custom/code";
+import { Simulation } from "../src/lib/lab/custom/simulate";
+import { ExperimentTemplates } from "../src/lib/lab/custom/templates";
+const TEMPLATES = ExperimentTemplates.shared.all;
 import { sampleAt } from "../src/lib/lab/physics";
 
 let pass = 0;
@@ -33,7 +25,7 @@ const run = async (src: string) => {
     enableProxy: false,
   });
   try {
-    return await simulate(lua, src);
+    return await Simulation.run(lua, src);
   } finally {
     lua.global.close();
   }
@@ -198,15 +190,16 @@ function update(t)
 end
 `;
 {
-  const parts = findParts(code);
+  const doc = new ExperimentCode(code);
+  const parts = doc.parts;
   check(
     "finds the top-level parts, not ones in functions or comments",
     parts.map((p) => `${p.kind}:${p.name ?? ""}`).join(",") ===
       "world:,ball:ball,box:crate,spring:",
     parts.map((p) => `${p.kind}:${p.name}`).join(","),
   );
-  const ball = partFor(parts, "ball")!;
-  const moved = setFields(code, ball, { x: 1.23456, y: -0.5, vx: 3 });
+  const ball = doc.body("ball")!;
+  const moved = doc.setFields(ball, { x: 1.23456, y: -0.5, vx: 3 });
   check(
     "moving a ball rewrites just its numbers",
     moved.ok &&
@@ -221,13 +214,13 @@ end
       moved.code.replace(/ball \{[^\n]*\}/, "") ===
         code.replace(/ball \{ name = "ball"[^\n]*\}/, ""),
   );
-  const crate = partFor(parts, "crate")!;
-  const refused = setFields(code, crate, { x: 1 });
+  const crate = doc.body("crate")!;
+  const refused = doc.setFields(crate, { x: 1 });
   check(
     "a field the code works out is left to the code",
     !refused.ok && /line 5/.test(refused.error),
   );
-  const ok = setFields(code, crate, { y: 1, color: "red" });
+  const ok = doc.setFields(crate, { y: 1, color: "red" });
   check(
     "…but the others can change",
     ok.ok &&
@@ -235,13 +228,13 @@ end
         'box { name = "crate", x = 2 * 1.5, y = 1, color = "red" }',
       ),
   );
-  const removedField = setFields(code, ball, { radius: null });
+  const removedField = doc.setFields(ball, { radius: null });
   check(
     "a field can be taken out",
     removedField.ok &&
       removedField.code.includes('ball { name = "ball", x = 0, y = 2 }'),
   );
-  const gone = removeBody(code, "ball");
+  const gone = doc.removeBody("ball");
   check(
     "deleting a body takes its line and its spring",
     gone.ok &&
@@ -252,11 +245,14 @@ end
   );
   check(
     "a body made in a function can't be deleted with the toolbox",
-    !removeBody(code, "inner").ok,
+    !doc.removeBody("inner").ok,
   );
-  const added = addPart(
-    code,
-    partText("ball", { name: freshName(code, "ball"), x: 1, y: 1 }),
+  const added = doc.add(
+    ExperimentCode.partText("ball", {
+      name: doc.freshName("ball"),
+      x: 1,
+      y: 1,
+    }),
   );
   check(
     "a new part goes after the others, before the functions",
@@ -265,20 +261,19 @@ end
     ),
     added,
   );
-  const w = setWorld(code, { gravity: 1.62 });
+  const w = doc.setWorld({ gravity: 1.62 });
   check(
     "the world's settings change in place",
     w.ok && w.code.includes("world { gravity = 1.62, duration = 4 }"),
   );
-  const w2 = setWorld("ball { }\n", { gravity: 0 });
+  const w2 = new ExperimentCode("ball { }\n").setWorld({ gravity: 0 });
   check(
     "…or a world { } is added",
     w2.ok && w2.code.startsWith("world { gravity = 0 }\nball"),
   );
-  const empty = addPart(
+  const empty = new ExperimentCode(
     "-- nothing yet\n\nfunction update() end\n",
-    "ball { }",
-  );
+  ).add("ball { }");
   check(
     "into code with no parts, after the comments",
     empty.startsWith("-- nothing yet\nball { }\n"),
@@ -292,7 +287,7 @@ end
 {
   // Edge cases in the scanner: strings with braces, long strings, ball({ … }).
   const tricky = `local s = "ball { name = 'fake' }"\nlocal l = [[\nbox { name = "fake2" }\n]]\nball({ name = "real", note = "}" })\nif true then box { name = "inside" } end`;
-  const parts = findParts(tricky);
+  const parts = new ExperimentCode(tricky).parts;
   check(
     "strings, long strings and ball({ … }) don't confuse it",
     parts.length === 1 && parts[0].name === "real",

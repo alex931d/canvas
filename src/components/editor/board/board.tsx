@@ -70,7 +70,7 @@ import { FlashcardEditor } from "../flashcard-editor";
 import { codeHeight } from "@/lib/canvas/code-render";
 import { labRun, posterTime } from "@/lib/lab/draw";
 import { loopTime } from "@/lib/lab/physics";
-import { onCustomRun } from "@/lib/lab/custom/client";
+import { LabEngine } from "@/lib/lab/custom/engine";
 import { newCustomLab, newLab } from "@/lib/lab/defaults";
 import type { LabStage } from "@/components/lab/lab-stage";
 import { graphPointAt, is3d } from "@/lib/canvas/graph-render";
@@ -602,10 +602,11 @@ export function Board({
     let live = true;
     let raf = 0;
     // A custom lab's run arrives from its worker: draw it then.
-    const unlisten = onCustomRun(schedulePaint);
+    const unlisten = LabEngine.shared.onRun(schedulePaint);
     void import("@/components/lab/lab-stage").then(({ LabStage }) => {
       if (!live) return;
-      labStageRef.current ??= new LabStage();
+      // The app's one 3D stage for labs (loaded with three.js once there is a lab).
+      labStageRef.current = LabStage.shared;
       labStageRef.current.prune(new Set(labIds.split(",")));
       schedulePaint();
       if (reduceMotion) return;
@@ -626,7 +627,8 @@ export function Board({
       cancelAnimationFrame(raf);
     };
   }, [labIds, reduceMotion, schedulePaint]);
-  useEffect(() => () => labStageRef.current?.dispose(), []);
+  // Leaving the board lets its labs go from the shared stage (it keeps its renderer for the next board).
+  useEffect(() => () => labStageRef.current?.prune(new Set()), []);
 
   // Share this tab's selection with the others.
   useEffect(() => {

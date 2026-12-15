@@ -11,21 +11,21 @@ import {
   Switch,
 } from "@/components/kit";
 import type { LabElement, LabSim } from "@/lib/canvas/schema";
-import { fromBuiltIn } from "@/lib/lab/custom/templates";
+import { ExperimentTemplates } from "@/lib/lab/custom/templates";
 import { newLab } from "@/lib/lab/defaults";
 import { drawLabGraph } from "@/lib/lab/graph";
 import {
   GRAVITY_PRESETS,
-  paramsFor,
-  runSim,
   runTimeScale,
-  SIM_IDS,
-  SIMS,
+  BuiltInExperiments,
   type Run,
 } from "@/lib/lab/physics";
 import { cn } from "@/lib/utils";
 import { CustomLabPanel } from "./custom-lab";
-import { buildLabScene, type LabScene } from "./lab-scene";
+import type { LabScene } from "./lab-scene";
+import { LabScenes } from "./scenes";
+
+const LABS = BuiltInExperiments.shared;
 
 /*
  * A physics lab's editor: the experiment live in 3D (drag to turn it),
@@ -80,8 +80,8 @@ export function LabPanel<T extends LabState>({
   fixedSim?: boolean;
   compact?: boolean;
 }) {
-  const run = useMemo(() => runSim(lab.sim, lab.params), [lab.sim, lab.params]);
-  const def = SIMS[lab.sim];
+  const run = useMemo(() => LABS.run(lab.sim, lab.params), [lab.sim, lab.params]);
+  const def = LABS.def(lab.sim);
   const [playing, setPlaying] = useState(true);
   const [time, setTime] = useState(0);
 
@@ -124,7 +124,7 @@ export function LabPanel<T extends LabState>({
       const { lab: l, run: r, playing: p } = live.current;
       if (builtFor !== r) {
         sceneRef.current?.dispose();
-        sceneRef.current = buildLabScene(r);
+        sceneRef.current = LabScenes.shared.build(r);
         builtFor = r;
       }
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -224,7 +224,7 @@ export function LabPanel<T extends LabState>({
   };
   const onPointerUp = () => (drag.current = null);
 
-  const params = paramsFor(lab.sim, lab.params);
+  const params = LABS.params(lab.sim, lab.params);
   const shown = Math.min(time, run.duration);
 
   return (
@@ -251,7 +251,7 @@ export function LabPanel<T extends LabState>({
           role="group"
           aria-label="Experiment"
         >
-          {SIM_IDS.map((id) => (
+          {LABS.ids.map((id) => (
             <button
               key={id}
               type="button"
@@ -266,7 +266,7 @@ export function LabPanel<T extends LabState>({
                   : "bg-card hover:bg-muted",
               )}
             >
-              {SIMS[id].title}
+              {LABS.def(id).title}
             </button>
           ))}
         </div>
@@ -499,10 +499,10 @@ export function LabEditor({
     [],
   );
   const close = () =>
-    onDone(custom ? lab : { ...lab, params: paramsFor(lab.sim, lab.params) });
+    onDone(custom ? lab : { ...lab, params: LABS.params(lab.sim, lab.params) });
   // A lab from before custom experiments: the same experiment as Lua, to build on.
   const makeOwn = () => {
-    const { source, graph } = fromBuiltIn(lab.sim, paramsFor(lab.sim, lab.params));
+    const { source, graph } = ExperimentTemplates.shared.fromBuiltIn(lab.sim, LABS.params(lab.sim, lab.params));
     setLab((l) => ({ ...l, source, graph, view: { yaw: 0, pitch: 0 } }));
   };
   return (

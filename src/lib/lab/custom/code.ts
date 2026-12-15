@@ -194,7 +194,7 @@ function literal(toks: Tok[]): number | string | boolean | undefined {
 }
 
 /** The experiment's parts, in the order they're written. */
-export function findParts(src: string): Part[] {
+function findParts(src: string): Part[] {
   const toks = lex(src);
   const parts: Part[] = [];
   let block = 0;
@@ -336,14 +336,6 @@ export function findParts(src: string): Part[] {
   return parts;
 }
 
-/** The part a body (or the world) is written as, if the toolbox can edit it. */
-export function partFor(parts: Part[], name: string): Part | null {
-  const found = parts.filter(
-    (p) => (p.kind === "ball" || p.kind === "box") && p.name === name,
-  );
-  return found.length === 1 ? found[0] : null;
-}
-
 /** A number as code: short and exact enough (millimetres, thousandths). */
 export function numText(v: number): string {
   const r = Number(
@@ -352,88 +344,197 @@ export function numText(v: number): string {
   return String(Object.is(r, -0) ? 0 : r);
 }
 
-export function valueText(v: number | string | boolean): string {
+function valueText(v: number | string | boolean): string {
   if (typeof v === "number") return numText(v);
   if (typeof v === "boolean") return String(v);
   return JSON.stringify(v);
 }
 
+export type Value = number | string | boolean;
+export type Changes = Record<string, Value | null>;
 export type Edit = { ok: true; code: string } | { ok: false; error: string };
 
 /**
- * Change some of a part's fields: set to a value, or null to take the field
- * out. A field the code works out is left alone, and the edit says why.
+ * An experiment's code, read for its parts. It doesn't change: each edit
+ * gives back new code (or why it can't), for the editor to put in place,
+ * so the code editor's undo history keeps every step.
  */
-export function setFields(
-  src: string,
-  part: Part,
-  changes: Record<string, number | string | boolean | null>,
-): Edit {
-  const edits: { from: number; to: number; text: string }[] = [];
-  const adds: string[] = [];
-  for (const [key, value] of Object.entries(changes)) {
-    const f = part.fields.find((x) => x.key === key);
-    if (f && f.value === undefined)
+export class ExperimentCode {
+  private found: Part[] | null = null;
+
+  constructor(readonly source: string) {}
+
+  /** The parts, in the order they're written (worked out once). */
+  get parts(): Part[] {
+    return (this.found ??= findParts(this.source));
+  }
+
+  /** The world { … } statement, if there is one. */
+  get world(): Part | null {
+    return this.parts.find((p) => p.kind === "world") ?? null;
+  }
+
+  /** The springs, rods and forces. */
+  get ties(): Part[] {
+    return this.parts.filter(
+      (p) => p.kind === "spring" || p.kind === "rod" || p.kind === "force",
+    );
+  }
+
+  /** The part a body is written as, if the toolbox can edit it (written out once, by name). */
+  body(name: string): Part | null {
+    const found = this.parts.filter(
+      (p) => (p.kind === "ball" || p.kind === "box") && p.name === name,
+    );
+    return found.length === 1 ? found[0] : null;
+  }
+
+  /** The names of the bodies the toolbox can edit. */
+  get editableBodies(): Set<string> {
+    return new Set(
+      this.parts.filter((p) => p.name && this.body(p.name)).map((p) => p.name!),
+    );
+  }
+
+  /** A part as a line of code, from its fields in order. */
+  static partText(kind: PartKind, fields: Record<string, Value>): string {
+    const inner = Object.entries(fields)
+      .map(([k, v]) => `${k} = ${valueText(v)}`)
+      .join(", ");
+    return `${kind} { ${inner} }`;
+  }
+
+  /** A name not used yet: ball, ball2, ball3… */
+  freshName(base: string, taken: string[] = []): string {
+    const used = new Set([
+      ...this.parts.map((p) => p.name).filter((n): n is string => !!n),
+      ...taken,
+    ]);
+    if (!used.has(base)) return base;
+    let i = 2;
+    while (used.has(`${base}${i}`)) i++;
+    return `${base}${i}`;
+  }
+
+  /**
+   * Change some of a part's fields: set to a value, or null to take the field
+   * out. A field the code works out is left alone, and the edit says why.
+   */
+  setFields(part: Part, changes: Changes): Edit {
+    const src = this.source;
+    const edits: { from: number; to: number; text: string }[] = [];
+    const adds: string[] = [];
+    for (const [key, value] of Object.entries(changes)) {
+      const f = part.fields.find((x) => x.key === key);
+      if (f && f.value === undefined)
+        return {
+          ok: false,
+          error: `${key} is worked out in the code (line ${part.line}): change it there`,
+        };
+      if (value === null) {
+        if (!f) continue;
+        // Take out `key = value` and one comma next to it.
+        let from = f.from;
+        let to = f.to;
+        const after = /^\s*[,;]/.exec(src.slice(to));
+        if (after) to += after[0].length;
+        else {
+          const before = /[,;]\s*$/.exec(src.slice(part.open + 1, from));
+          if (before) from -= before[0].length;
+        }
+        edits.push({ from, to, text: "" });
+      } else if (f) {
+        if (f.value !== value)
+          edits.push({
+            from: f.valueFrom,
+            to: f.valueTo,
+            text: valueText(value),
+          });
+      } else adds.push(`${key} = ${valueText(value)}`);
+    }
+    if (adds.length) {
+      const trimmed = src.slice(part.open + 1, part.close).replace(/\s+$/, "");
+      const empty = trimmed.trim() === "";
+      const glue = empty || /[,;]$/.test(trimmed) ? " " : ", ";
+      const at = part.open + 1 + trimmed.length;
+      edits.push({
+        from: at,
+        to: at,
+        text: `${glue}${adds.join(", ")}${empty ? " " : ""}`,
+      });
+    }
+    edits.sort((a, b) => b.from - a.from);
+    let code = src;
+    for (const e of edits)
+      code = code.slice(0, e.from) + e.text + code.slice(e.to);
+    return { ok: true, code };
+  }
+
+  /** Change a body's fields, by name. */
+  setBody(name: string, changes: Changes): Edit {
+    const part = this.body(name);
+    return part
+      ? this.setFields(part, changes)
+      : { ok: false, error: `"${name}" is made by the code: change it there` };
+  }
+
+  /** The world's settings, or a world { } to add them to. */
+  setWorld(changes: Changes): Edit {
+    if (this.world) return this.setFields(this.world, changes);
+    const fields = Object.fromEntries(
+      Object.entries(changes).filter(
+        (e): e is [string, Value] => e[1] !== null,
+      ),
+    );
+    const lead = /^(?:\s*--[^\n]*\n)*/.exec(this.source)?.[0] ?? "";
+    return {
+      ok: true,
+      code: `${lead}${ExperimentCode.partText("world", fields)}\n${this.source.slice(lead.length)}`,
+    };
+  }
+
+  /** A new part (`ball { … }` text) after the last one, before the functions. */
+  add(text: string): string {
+    const src = this.source;
+    const last = this.parts[this.parts.length - 1];
+    if (!last) {
+      // After the opening comments.
+      const lead = /^(?:[ \t]*--[^\n]*\n)*/.exec(src)![0];
+      return `${lead}${text}\n${src.slice(lead.length)}`;
+    }
+    const lineEnd = src.indexOf("\n", last.to);
+    const at = lineEnd < 0 ? src.length : lineEnd;
+    return `${src.slice(0, at)}\n${text}${src.slice(at)}${lineEnd < 0 ? "\n" : ""}`;
+  }
+
+  /** Take a part out, with its line if it's alone on it. */
+  remove(part: Part): string {
+    return removePart(this.source, part);
+  }
+
+  /** Take a body out, with the springs, rods and forces that hold or push it. */
+  removeBody(name: string): Edit {
+    const body = this.body(name);
+    if (!body)
       return {
         ok: false,
-        error: `${key} is worked out in the code (line ${part.line}): change it there`,
+        error: `"${name}" is made by the code: take it out there`,
       };
-    if (value === null) {
-      if (!f) continue;
-      // Take out `key = value` and one comma next to it.
-      let from = f.from;
-      let to = f.to;
-      const after = /^\s*[,;]/.exec(src.slice(to));
-      if (after) to += after[0].length;
-      else {
-        const before = /[,;]\s*$/.exec(src.slice(part.open + 1, from));
-        if (before) from -= before[0].length;
-      }
-      edits.push({ from, to, text: "" });
-    } else if (f) {
-      if (f.value !== value)
-        edits.push({
-          from: f.valueFrom,
-          to: f.valueTo,
-          text: valueText(value),
-        });
-    } else adds.push(`${key} = ${valueText(value)}`);
+    const attached = this.ties.filter((p) =>
+      p.fields.some(
+        (f) =>
+          (f.key === "a" || f.key === "b" || f.key === "on") &&
+          f.value === name,
+      ),
+    );
+    let code = this.source;
+    for (const p of [body, ...attached].sort((a, b) => b.from - a.from))
+      code = removePart(code, p);
+    return { ok: true, code };
   }
-  if (adds.length) {
-    const inside = src.slice(part.open + 1, part.close);
-    const trimmed = inside.replace(/\s+$/, "");
-    const glue =
-      trimmed.trim() === "" ? " " : /[,;]$/.test(trimmed) ? " " : ", ";
-    const at = part.open + 1 + trimmed.length;
-    edits.push({
-      from: at,
-      to: at,
-      text: `${glue}${adds.join(", ")}${trimmed.trim() === "" ? " " : ""}`,
-    });
-  }
-  edits.sort((a, b) => b.from - a.from);
-  let code = src;
-  for (const e of edits)
-    code = code.slice(0, e.from) + e.text + code.slice(e.to);
-  return { ok: true, code };
 }
 
-/** Write a new part (`ball { … }` text) after the last one, before the functions. */
-export function addPart(src: string, text: string): string {
-  const parts = findParts(src);
-  const last = parts[parts.length - 1];
-  if (!last) {
-    // After the opening comments.
-    const lead = /^(?:[ \t]*--[^\n]*\n)*/.exec(src)![0];
-    return `${lead}${text}\n${src.slice(lead.length)}`;
-  }
-  const lineEnd = src.indexOf("\n", last.to);
-  const at = lineEnd < 0 ? src.length : lineEnd;
-  return `${src.slice(0, at)}\n${text}${src.slice(at)}${lineEnd < 0 ? "\n" : ""}`;
-}
-
-/** Take a part out, with its line if it's alone on it. */
-export function removePart(src: string, part: Part): string {
+function removePart(src: string, part: Part): string {
   let from = part.from;
   let to = part.to;
   const lineStart = src.lastIndexOf("\n", from - 1) + 1;
@@ -447,73 +548,4 @@ export function removePart(src: string, part: Part): string {
     to = lineEndIdx < 0 ? lineEnd : lineEnd + 1;
   }
   return src.slice(0, from) + src.slice(to);
-}
-
-/** Take a body out, with the springs, rods and forces that hold or push it. */
-export function removeBody(src: string, name: string): Edit {
-  const parts = findParts(src);
-  const body = partFor(parts, name);
-  if (!body)
-    return {
-      ok: false,
-      error: `"${name}" is made by the code: take it out there`,
-    };
-  const attached = parts.filter((p) => {
-    if (p.kind !== "spring" && p.kind !== "rod" && p.kind !== "force")
-      return false;
-    return p.fields.some(
-      (f) =>
-        (f.key === "a" || f.key === "b" || f.key === "on") && f.value === name,
-    );
-  });
-  let code = src;
-  for (const p of [body, ...attached].sort((a, b) => b.from - a.from))
-    code = removePart(code, p);
-  return { ok: true, code };
-}
-
-/** A part as a line of code, from its fields in order. */
-export function partText(
-  kind: PartKind,
-  fields: Record<string, number | string | boolean>,
-): string {
-  const inner = Object.entries(fields)
-    .map(([k, v]) => `${k} = ${valueText(v)}`)
-    .join(", ");
-  return `${kind} { ${inner} }`;
-}
-
-/** A name not used yet: ball, ball2, ball3… */
-export function freshName(
-  src: string,
-  base: string,
-  taken: string[] = [],
-): string {
-  const used = new Set([
-    ...findParts(src)
-      .map((p) => p.name)
-      .filter((n): n is string => !!n),
-    ...taken,
-  ]);
-  if (!used.has(base)) return base;
-  let i = 2;
-  while (used.has(`${base}${i}`)) i++;
-  return `${base}${i}`;
-}
-
-/** The world's settings, or a world { } to add them to. */
-export function setWorld(
-  src: string,
-  changes: Record<string, number | string | boolean | null>,
-): Edit {
-  const world = findParts(src).find((p) => p.kind === "world");
-  if (world) return setFields(src, world, changes);
-  const fields = Object.fromEntries(
-    Object.entries(changes).filter(
-      (e): e is [string, number | string | boolean] => e[1] !== null,
-    ),
-  );
-  const text = partText("world", fields);
-  const lead = /^(?:\s*--[^\n]*\n)*/.exec(src)?.[0] ?? "";
-  return { ok: true, code: `${lead}${text}\n${src.slice(lead.length)}` };
 }

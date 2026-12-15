@@ -41,21 +41,12 @@ import {
   Tabs,
 } from "@/components/kit";
 import type { LabElement } from "@/lib/canvas/schema";
-import { runCustom } from "@/lib/lab/custom/client";
-import {
-  addPart,
-  findParts,
-  freshName,
-  numText,
-  type Part,
-  partFor,
-  partText,
-  removeBody,
-  removePart,
-  setFields,
-  setWorld,
-} from "@/lib/lab/custom/code";
-import { LAB_REFERENCE, TEMPLATES } from "@/lib/lab/custom/templates";
+import { LabEngine } from "@/lib/lab/custom/engine";
+import { ExperimentCode, numText, type Part } from "@/lib/lab/custom/code";
+import { LabBuilder, type PlaceTool, snap } from "@/lib/lab/custom/builder";
+import { ExperimentTemplates } from "@/lib/lab/custom/templates";
+
+const TEMPLATES = ExperimentTemplates.shared;
 import {
   BODY_COLORS,
   type BodyInfo,
@@ -65,12 +56,7 @@ import {
 import { drawLabGraph } from "@/lib/lab/graph";
 import { GRAVITY_PRESETS, runTimeScale, runTimeUnit } from "@/lib/lab/physics";
 import { cn } from "@/lib/utils";
-import {
-  buildCustomScene,
-  type CustomScene,
-  type Frame,
-  frameOf,
-} from "./custom-scene";
+import { CustomLabScene, type Frame } from "./custom-scene";
 import { luaExtensions, showError } from "./lua-cm";
 
 /*
@@ -146,7 +132,6 @@ const TOOLS: {
   },
 ];
 
-const round = (v: number, step = 0.01) => Math.round(v / step) * step;
 const fmtT = (t: number) => t.toFixed(2);
 
 function diff(a: string, b: string) {
@@ -218,7 +203,7 @@ export function CustomLabPanel({
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => {
-      void runCustom(code).then((r) => {
+      void LabEngine.shared.run(code).then((r) => {
         if (!live) return;
         setResult({ source: code, run: r });
         if (!setupFailed(r)) setLastGood(r);
@@ -299,22 +284,12 @@ export function CustomLabPanel({
     } else setNote(r.error);
   };
 
-  const parts = useMemo(() => findParts(code), [code]);
+  /** The experiment's code, read for its parts. */
+  const doc = useMemo(() => new ExperimentCode(code), [code]);
   /** Bodies written out at the top of the code: the toolbox can move and change them. */
-  const editable = useMemo(
-    () =>
-      new Set(
-        parts
-          .filter(
-            (p) =>
-              (p.kind === "ball" || p.kind === "box") &&
-              p.name &&
-              partFor(parts, p.name),
-          )
-          .map((p) => p.name!),
-      ),
-    [parts],
-  );
+  const editable = useMemo(() => doc.editableBodies, [doc]);
+  /** The toolbox's edits, on the code as it is right now. */
+  const builder = () => new LabBuilder(codeRef.current, shown.ground);
   const bodyAt0 = useCallback(
     (name: string) => {
       const b = shown.bodies.find((x) => x.name === name);
@@ -350,7 +325,7 @@ export function CustomLabPanel({
   });
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const graphRef = useRef<HTMLCanvasElement>(null);
-  const sceneRef = useRef<CustomScene | null>(null);
+  const sceneRef = useRef<CustomLabScene | null>(null);
   const frameRef = useRef<Frame | null>(null);
   const [no3d, setNo3d] = useState(false);
 
@@ -377,7 +352,7 @@ export function CustomLabPanel({
       const { lab: l, run: r, playing: p } = live.current;
       if (builtFor !== r) {
         // Keep the camera where it was unless the experiment no longer fits (or is much smaller).
-        const want = frameOf(r);
+        const want = CustomLabScene.frameOf(r);
         const had = frameRef.current;
         const fits =
           had &&
@@ -388,7 +363,7 @@ export function CustomLabPanel({
           want.halfW > had.halfW * 0.55;
         frameRef.current = fits ? had : want;
         sceneRef.current?.dispose();
-        sceneRef.current = buildCustomScene(r, frameRef.current);
+        sceneRef.current = new CustomLabScene(r, frameRef.current);
         builtFor = r;
       }
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -510,60 +485,9 @@ export function CustomLabPanel({
     | { kind: "vel"; name: string; vx: number; vy: number };
   const drag = useRef<Drag | null>(null);
 
-  const groundY = (b: BodyInfo | undefined) =>
-    shown.ground && b ? b.h / 2 : -Infinity;
-
-  const place = (kind: Tool, x: number, y: number) => {
-    const c = codeRef.current;
-    const lift = (h: number) => (shown.ground ? Math.max(y, h / 2) : y);
-    let text: string;
-    let name: string;
-    if (kind === "ball") {
-      name = freshName(c, "ball");
-      text = partText("ball", {
-        name,
-        x: round(x),
-        y: round(lift(0.5)),
-        radius: 0.25,
-        mass: 1,
-        color: "orange",
-      });
-    } else if (kind === "box") {
-      name = freshName(c, "box");
-      text = partText("box", {
-        name,
-        x: round(x),
-        y: round(lift(0.5)),
-        width: 0.5,
-        height: 0.5,
-        mass: 1,
-        color: "teal",
-      });
-    } else if (kind === "ramp") {
-      name = freshName(c, "ramp");
-      text = partText("box", {
-        name,
-        x: round(x),
-        y: round(lift(0.1)),
-        width: 3,
-        height: 0.1,
-        angle: 20,
-        fixed: true,
-        color: "wood",
-      });
-    } else {
-      name = freshName(c, "wall");
-      text = partText("box", {
-        name,
-        x: round(x),
-        y: round(lift(2)),
-        width: 0.2,
-        height: 2,
-        fixed: true,
-        color: "wood",
-      });
-    }
-    edit(addPart(c, text));
+  const place = (kind: PlaceTool, x: number, y: number) => {
+    const { code: next, name } = builder().place(kind, { x, y });
+    edit(next);
     setSelected(name);
     setTool("select");
   };
@@ -574,19 +498,7 @@ export function CustomLabPanel({
     b: string | null,
     at: { x: number; y: number } | null,
   ) => {
-    const c = codeRef.current;
-    let text: string;
-    if (kind === "push") text = partText("force", { on: a, fx: 5, fy: 0 });
-    else if (b)
-      text = partText(kind, kind === "spring" ? { a, b, k: 20 } : { a, b });
-    else
-      text = partText(
-        kind,
-        kind === "spring"
-          ? { a, x: round(at!.x), y: round(at!.y), k: 20 }
-          : { a, x: round(at!.x), y: round(at!.y) },
-      );
-    edit(addPart(c, text));
+    edit(builder().tie(kind, a, b, at));
     setFirst(null);
     setTool("select");
   };
@@ -647,7 +559,7 @@ export function CustomLabPanel({
       setSelected(name);
       setNote(null);
       const at = bodyAt0(name);
-      if (at && p && partFor(parts, name)) {
+      if (at && p && doc.body(name)) {
         toStart();
         drag.current = {
           kind: "body",
@@ -682,15 +594,15 @@ export function CustomLabPanel({
     if (!hit || !p) return;
     if (d.kind === "body") {
       const b = shown.bodies.find((x) => x.name === d.name);
-      d.x = round(p.x + d.dx);
-      d.y = round(Math.max(groundY(b), p.y + d.dy));
+      d.x = snap(p.x + d.dx);
+      d.y = snap(builder().clampToGround(p.y + d.dy, b?.h ?? 0));
       d.moved = true;
       hit.s.place(d.name, d.x, d.y);
     } else {
       const at = bodyAt0(d.name);
       if (!at) return;
-      d.vx = round((p.x - at.x) / hit.s.vScale, 0.1);
-      d.vy = round((p.y - at.y) / hit.s.vScale, 0.1);
+      d.vx = snap((p.x - at.x) / hit.s.vScale, 0.1);
+      d.vy = snap((p.y - at.y) / hit.s.vScale, 0.1);
       hit.s.setHandle(d.name, d.vx, d.vy);
     }
   };
@@ -700,17 +612,8 @@ export function CustomLabPanel({
     drag.current = null;
     live.current.editing = false;
     if (!d || d.kind === "turn") return;
-    const part = partFor(findParts(codeRef.current), d.name);
-    if (!part) return;
-    if (d.kind === "body" && d.moved)
-      apply(setFields(codeRef.current, part, { x: d.x, y: d.y }));
-    if (d.kind === "vel")
-      apply(
-        setFields(codeRef.current, part, {
-          vx: d.vx === 0 ? null : d.vx,
-          vy: d.vy === 0 ? null : d.vy,
-        }),
-      );
+    if (d.kind === "body" && d.moved) apply(builder().move(d.name, d));
+    if (d.kind === "vel") apply(builder().velocity(d.name, d.vx, d.vy));
   };
 
   const onKeyDownView = (e: React.KeyboardEvent) => {
@@ -730,7 +633,7 @@ export function CustomLabPanel({
 
   const deleteSelected = () => {
     if (!selected) return;
-    const r = removeBody(codeRef.current, selected);
+    const r = builder().remove(selected);
     apply(r);
     if (r.ok) setSelected(null);
   };
@@ -739,15 +642,13 @@ export function CustomLabPanel({
   const selBody = selected
     ? (shown.bodies.find((b) => b.name === selected) ?? null)
     : null;
-  const selPart = selected ? partFor(parts, selected) : null;
-  const world = parts.find((p) => p.kind === "world") ?? null;
+  const selPart = selected ? doc.body(selected) : null;
+  const world = doc.world;
   const worldValue = (key: string, def: number | boolean) => {
     const f = world?.fields.find((x) => x.key === key);
     return f?.value !== undefined ? f.value : def;
   };
-  const ties = parts.filter(
-    (p) => p.kind === "spring" || p.kind === "rod" || p.kind === "force",
-  );
+  const ties = doc.ties;
   const quantities = shown.quantities ?? [];
   const graphKey =
     quantities.some((q) => q.key === lab.graph) || lab.graph === "none"
@@ -759,8 +660,8 @@ export function CustomLabPanel({
   }, [graphKey, lab.graph, quantities.length, setLab]);
 
   const pickTemplate = (id: string) => {
-    const t = TEMPLATES.find((x) => x.id === id)!;
-    const isTemplate = TEMPLATES.some((x) => x.source === codeRef.current);
+    const t = TEMPLATES.byId(id);
+    const isTemplate = TEMPLATES.isTemplate(codeRef.current);
     if (!isTemplate && replacing !== id) {
       setReplacing(id);
       return;
@@ -803,7 +704,7 @@ export function CustomLabPanel({
         aria-label="Start from"
       >
         <span className="mr-1 text-sm text-grey-500">Start from</span>
-        {TEMPLATES.map((t) => (
+        {TEMPLATES.all.map((t) => (
           <button
             key={t.id}
             type="button"
@@ -1131,7 +1032,7 @@ export function CustomLabPanel({
             </button>
             {showRef ? (
               <dl className="grid gap-2.5 text-sm" data-testid="lab-reference">
-                {LAB_REFERENCE.map((r) => (
+                {TEMPLATES.reference.map((r) => (
                   <div key={r.name}>
                     <dt className="font-mono text-xs break-words text-grey-900">
                       {r.sig}
@@ -1192,14 +1093,14 @@ export function CustomLabPanel({
                   at={bodyAt0(selBody.name)}
                   readOnly={readOnly}
                   set={(changes, group) => {
-                    const part = partFor(
-                      findParts(codeRef.current),
-                      selBody.name,
+                    toStart();
+                    apply(
+                      new ExperimentCode(codeRef.current).setBody(
+                        selBody.name,
+                        changes,
+                      ),
+                      group,
                     );
-                    if (part) {
-                      toStart();
-                      apply(setFields(codeRef.current, part, changes), group);
-                    }
                   }}
                   onDelete={deleteSelected}
                   onClose={() => setSelected(null)}
@@ -1210,7 +1111,10 @@ export function CustomLabPanel({
                   readOnly={readOnly}
                   set={(changes, group) => {
                     toStart();
-                    apply(setWorld(codeRef.current, changes), group);
+                    apply(
+                      new ExperimentCode(codeRef.current).setWorld(changes),
+                      group,
+                    );
                   }}
                 />
               )}
@@ -1229,16 +1133,15 @@ export function CustomLabPanel({
                       part={p}
                       readOnly={readOnly}
                       set={(changes, group) => {
-                        const now = findParts(codeRef.current).find(
+                        const now = new ExperimentCode(codeRef.current);
+                        const part = now.ties.find(
                           (x) => x.kind === p.kind && x.from === p.from,
                         );
-                        if (now)
-                          apply(
-                            setFields(codeRef.current, now, changes),
-                            group,
-                          );
+                        if (part) apply(now.setFields(part, changes), group);
                       }}
-                      onDelete={() => edit(removePart(codeRef.current, p))}
+                      onDelete={() =>
+                        edit(new ExperimentCode(codeRef.current).remove(p))
+                      }
                     />
                   ))}
                 </div>
