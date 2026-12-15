@@ -934,7 +934,7 @@ export function CanvasEditor({
       const newId = boardRef.current?.insertCode("python", CODE_STARTER);
       if (newId) setCodeId(newId);
     } else if (action === "lab") {
-      const newId = boardRef.current?.insertLab("projectile");
+      const newId = boardRef.current?.insertLab();
       if (newId) setLabId(newId);
     } else traceInputRef.current?.click();
   }

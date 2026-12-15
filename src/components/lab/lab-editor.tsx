@@ -1,7 +1,7 @@
 "use client";
 
 import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
   Button,
@@ -11,17 +11,20 @@ import {
   Switch,
 } from "@/components/kit";
 import type { LabElement, LabSim } from "@/lib/canvas/schema";
+import { fromBuiltIn } from "@/lib/lab/custom/templates";
 import { newLab } from "@/lib/lab/defaults";
 import { drawLabGraph } from "@/lib/lab/graph";
 import {
   GRAVITY_PRESETS,
   paramsFor,
   runSim,
+  runTimeScale,
   SIM_IDS,
   SIMS,
   type Run,
 } from "@/lib/lab/physics";
 import { cn } from "@/lib/utils";
+import { CustomLabPanel } from "./custom-lab";
 import { buildLabScene, type LabScene } from "./lab-scene";
 
 /*
@@ -127,9 +130,9 @@ export function LabPanel<T extends LabState>({
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       if (p) {
-        let t = live.current.time + dt * SIMS[r.sim].timeScale * l.speed;
+        let t = live.current.time + dt * runTimeScale(r) * l.speed;
         // Loop: hold the end a moment, then start again.
-        if (t > r.duration + 1.2 * SIMS[r.sim].timeScale * l.speed) t = 0;
+        if (t > r.duration + 1.2 * runTimeScale(r) * l.speed) t = 0;
         live.current.time = t;
       }
       const t = Math.min(live.current.time, r.duration);
@@ -483,20 +486,46 @@ export function LabEditor({
   onDone: (next: LabElement) => void;
 }) {
   const [lab, setLab] = useState<LabElement>(element);
+  const custom = lab.source !== undefined;
+  // The custom panel's changes, kept as the same object when nothing changed (it sets the code in an effect).
+  type CustomLab = Parameters<typeof CustomLabPanel>[0]["lab"];
+  const setCustom = useCallback(
+    (update: (l: CustomLab) => CustomLab) =>
+      setLab((l) => {
+        const cur: CustomLab = { ...l, source: l.source ?? "" };
+        const next = update(cur);
+        return next === cur ? l : { ...l, ...next };
+      }),
+    [],
+  );
   const close = () =>
-    onDone({ ...lab, params: paramsFor(lab.sim, lab.params) });
+    onDone(custom ? lab : { ...lab, params: paramsFor(lab.sim, lab.params) });
+  // A lab from before custom experiments: the same experiment as Lua, to build on.
+  const makeOwn = () => {
+    const { source, graph } = fromBuiltIn(lab.sim, paramsFor(lab.sim, lab.params));
+    setLab((l) => ({ ...l, source, graph, view: { yaw: 0, pitch: 0 } }));
+  };
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent
         title="Physics lab"
         size="xl"
-        className="sm:max-w-[min(1120px,calc(100vw-2rem))]"
+        className="sm:max-w-[min(1240px,calc(100vw-2rem))]"
         // The board's shortcuts stay out of the lab.
         onKeyDown={(e) => e.stopPropagation()}
         data-testid="lab-editor"
       >
-        <LabPanel lab={lab} setLab={setLab} readOnly={readOnly} />
-        <div className="flex justify-end">
+        {custom ? (
+          <CustomLabPanel lab={{ ...lab, source: lab.source! }} setLab={setCustom} readOnly={readOnly} />
+        ) : (
+          <LabPanel lab={lab} setLab={setLab} readOnly={readOnly} />
+        )}
+        <div className="flex items-center justify-end gap-2">
+          {!custom && !readOnly ? (
+            <Button variant="secondary" onClick={makeOwn} data-testid="lab-make-own">
+              Build on it with the toolbox and code
+            </Button>
+          ) : null}
           <Button onClick={close} data-testid="lab-done">
             Done
           </Button>

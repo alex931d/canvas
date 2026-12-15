@@ -71,7 +71,8 @@ import { FlashcardEditor } from "../flashcard-editor";
 import { codeHeight } from "@/lib/canvas/code-render";
 import { labRun, posterTime } from "@/lib/lab/draw";
 import { loopTime } from "@/lib/lab/physics";
-import { newLab } from "@/lib/lab/defaults";
+import { onCustomRun } from "@/lib/lab/custom/client";
+import { newCustomLab, newLab } from "@/lib/lab/defaults";
 import type { LabStage } from "@/components/lab/lab-stage";
 import { graphPointAt, is3d } from "@/lib/canvas/graph-render";
 import { GraphEditor, type GraphEditorHandle } from "../graph-editor";
@@ -601,6 +602,8 @@ export function Board({
     if (!labIds) return;
     let live = true;
     let raf = 0;
+    // A custom lab's run arrives from its worker: draw it then.
+    const unlisten = onCustomRun(schedulePaint);
     void import("@/components/lab/lab-stage").then(({ LabStage }) => {
       if (!live) return;
       labStageRef.current ??= new LabStage();
@@ -620,6 +623,7 @@ export function Board({
     });
     return () => {
       live = false;
+      unlisten();
       cancelAnimationFrame(raf);
     };
   }, [labIds, reduceMotion, schedulePaint]);
@@ -1183,13 +1187,13 @@ export function Board({
     return insertFigure([{ type: "code", x: 0, y: 0, w, h, lang, source } as FigurePart])[0] ?? null;
   };
 
-  /** A new physics lab in view, selected; its id. */
-  const insertLab = (sim: LabSim): string | null => {
+  /** A new physics lab in view, selected; its id. A custom one (Lua) unless a built-in experiment is asked for. */
+  const insertLab = (sim?: LabSim): string | null => {
     if (readOnly) return null;
     const z = camRef.current.z;
     const w = round1(Math.min(720, viewport.w * 0.6) / z);
     const h = round1(w * 0.56);
-    return insertFigure([{ type: "lab", x: 0, y: 0, w, h, ...newLab(sim) } as FigurePart])[0] ?? null;
+    return insertFigure([{ type: "lab", x: 0, y: 0, w, h, ...(sim ? newLab(sim) : newCustomLab()) } as FigurePart])[0] ?? null;
   };
 
   /** A picture of a frame and the words in it, for summaries and tests. */

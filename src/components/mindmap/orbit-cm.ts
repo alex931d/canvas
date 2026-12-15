@@ -111,7 +111,7 @@ const orbit = StreamLanguage.define<State>({
 });
 
 /** Colours for the code (on the dark panel). */
-const highlight = HighlightStyle.define([
+export const codeHighlight = HighlightStyle.define([
   { tag: t.comment, color: "#8d8c89", fontStyle: "italic" },
   { tag: t.keyword, color: "#c7b8ff" },
   { tag: t.definitionKeyword, color: "#7fd1c3", fontWeight: "600" },
@@ -124,7 +124,7 @@ const highlight = HighlightStyle.define([
   { tag: t.variableName, color: "#ebeae7" },
 ]);
 
-const theme = EditorView.theme(
+export const codeTheme = EditorView.theme(
   {
     "&": { height: "100%", backgroundColor: "transparent", color: "#ebeae7", fontSize: "13.5px" },
     ".cm-scroller": { fontFamily: '"IBM Plex Mono", ui-monospace, monospace', lineHeight: "1.65" },
@@ -223,12 +223,12 @@ export function orbitExtensions(onChange: (code: string) => void, onCursor: (pos
     closeBrackets(),
     autocompletion({ override: [complete], icons: false }),
     orbit,
-    syntaxHighlighting(highlight),
+    syntaxHighlighting(codeHighlight),
     indentUnit.of("  "),
     EditorState.tabSize.of(2),
     orbitLint,
     lintGutter(),
-    theme,
+    codeTheme,
     placeholder('map "Topic" do … end'),
     keymap.of([...closeBracketsKeymap, ...completionKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap]),
     EditorView.lineWrapping,

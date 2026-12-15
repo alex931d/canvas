@@ -21,19 +21,19 @@ export type LabScene = {
 };
 
 export const PAPER = 0xfbfaf7;
-const TEAL = 0x277c78;
-const ORANGE = 0xe0823a;
-const VECTOR = 0xc9502f;
-const VECTOR_X = 0x3f6fc4;
-const VECTOR_Y = 0x2f8f5a;
-const INK = 0x2a2a30;
-const WOOD = 0xb98a5a;
-const METAL = 0x8b8f98;
+export const TEAL = 0x277c78;
+export const ORANGE = 0xe0823a;
+export const VECTOR = 0xc9502f;
+export const VECTOR_X = 0x3f6fc4;
+export const VECTOR_Y = 0x2f8f5a;
+export const INK = 0x2a2a30;
+export const WOOD = 0xb98a5a;
+export const METAL = 0x8b8f98;
 
-const mat = (color: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
+export const mat = (color: number, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.62, metalness: 0, flatShading: true, ...extra });
 
-function lights(scene: THREE.Scene) {
+export function lights(scene: THREE.Scene) {
   scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d2c4, 1.5));
   const sun = new THREE.DirectionalLight(0xffffff, 1.6);
   sun.position.set(4, 8, 6);
@@ -41,7 +41,7 @@ function lights(scene: THREE.Scene) {
 }
 
 /** An arrow from `from` along `v`, rebuilt cheaply each frame by scaling a unit arrow. */
-function makeArrow(color: number, thick: number) {
+export function makeArrow(color: number, thick: number) {
   const g = new THREE.Group();
   const m = mat(color);
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(thick, thick, 1, 6), m);
@@ -68,7 +68,7 @@ function makeArrow(color: number, thick: number) {
 }
 
 /** A line through many points, drawn up to a count (for trails). */
-function makeTrail(points: THREE.Vector3[], color: number, opacity = 1) {
+export function makeTrail(points: THREE.Vector3[], color: number, opacity = 1) {
   const geo = new THREE.BufferGeometry().setFromPoints(points);
   const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
   return line;
@@ -83,7 +83,7 @@ function makeDots(points: THREE.Vector3[], color: number, count = 90) {
 }
 
 /** How many samples are at or before t. */
-function upTo(run: Run, t: number) {
+export function upTo(run: Run, t: number) {
   let lo = 0;
   let hi = run.t.length;
   while (lo < hi) {
@@ -98,7 +98,7 @@ function upTo(run: Run, t: number) {
  * A camera that orbits a target, far enough back to show `halfW` either
  * side of it and `halfH` above and below (with a little room).
  */
-function orbitCamera(target: THREE.Vector3, halfW: number, halfH: number, base: LabView) {
+export function orbitCamera(target: THREE.Vector3, halfW: number, halfH: number, base: LabView) {
   const radius = Math.max(halfW, halfH);
   const camera = new THREE.PerspectiveCamera(32, 1.6, radius * 0.05, radius * 60);
   const look = (view: LabView, aspect: number) => {
@@ -119,7 +119,7 @@ function orbitCamera(target: THREE.Vector3, halfW: number, halfH: number, base: 
 }
 
 /** A soft ground with a grid every `step`. */
-function ground(scene: THREE.Scene, cx: number, size: number, step: number, y = 0) {
+export function ground(scene: THREE.Scene, cx: number, size: number, step: number, y = 0) {
   const g = new THREE.Mesh(new THREE.PlaneGeometry(size, size * 0.6), mat(0xefece4, { roughness: 0.95 }));
   g.rotation.x = -Math.PI / 2;
   g.position.set(cx, y - 0.0005 * size, 0);
@@ -131,7 +131,7 @@ function ground(scene: THREE.Scene, cx: number, size: number, step: number, y = 
   scene.add(grid);
 }
 
-function niceStep(span: number) {
+export function niceStep(span: number) {
   const raw = span / 10;
   const mag = 10 ** Math.floor(Math.log10(raw || 1));
   const n = raw / mag;
@@ -285,7 +285,7 @@ function pendulumScene(run: Run): LabScene {
 
 // ------------------------------------------------------------ spring
 
-function spiral(turns: number, radius: number, tube: number) {
+export function spiral(turns: number, radius: number, tube: number) {
   const pts: THREE.Vector3[] = [];
   const n = turns * 10;
   for (let i = 0; i <= n; i++) {
@@ -476,7 +476,7 @@ function orbitScene(run: Run): LabScene {
   };
 }
 
-function disposeScene(scene: THREE.Scene) {
+export function disposeScene(scene: THREE.Scene) {
   scene.traverse((o) => {
     const m = o as THREE.Mesh;
     m.geometry?.dispose();

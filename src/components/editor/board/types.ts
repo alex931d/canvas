@@ -72,7 +72,8 @@ export type BoardHandle = {
   /** A new code block in view, selected; its id. */
   insertCode: (lang: CodeLang, source: string) => string | null;
   /** A new physics lab in view, selected; its id. */
-  insertLab: (sim: LabSim) => string | null;
+  /** A new lab: custom (Lua) unless a built-in experiment is named. */
+  insertLab: (sim?: LabSim) => string | null;
   /** A new frame around what's selected (or the view), in the frame tool's shape. Returns its id. */
   frameSelection: () => string | null;
 };

@@ -1,6 +1,8 @@
 import type { LabElement } from "@/lib/canvas/schema";
+import { peekCustom } from "./custom/client";
+import { colorHex, type CustomRun, emptyRun } from "./custom/types";
 import { drawLabGraph, LAB_INK } from "./graph";
-import { runSim, sampleAt, SIMS, type Run } from "./physics";
+import { runSim, runTimeUnit, sampleAt, SIMS, type Run } from "./physics";
 
 /*
  * A physics lab on the board: a card with the 3D experiment (rendered by
@@ -24,8 +26,15 @@ export function labLayout(el: Pick<LabElement, "x" | "y" | "w" | "h" | "graph">)
   return { scene: { ...inner, h: inner.h - gh - pad }, graph: { x: inner.x, y: inner.y + inner.h - gh, w: inner.w, h: gh } };
 }
 
-/** The lab's run, from its saved settings. */
-export const labRun = (el: Pick<LabElement, "sim" | "params">): Run => runSim(el.sim, el.params);
+/** What a custom lab shows while its run is worked out. */
+export const PENDING_RUN: CustomRun = emptyRun(null);
+
+/**
+ * The lab's run, from its saved settings, or for a custom lab its code's run
+ * (worked out in a worker: PENDING_RUN until it's ready, see onCustomRun).
+ */
+export const labRun = (el: Pick<LabElement, "sim" | "params" | "source">): Run =>
+  el.source !== undefined ? (typeof Worker === "undefined" ? PENDING_RUN : (peekCustom(el.source) ?? PENDING_RUN)) : runSim(el.sim, el.params);
 
 /** The moment shown when nothing is playing (exports, reduced motion): most of the way through. */
 export const posterTime = (run: Run) => run.duration * 0.62;
@@ -63,10 +72,10 @@ export function drawLab(ctx: CanvasRenderingContext2D, el: LabElement, frame: Ca
   ctx.restore();
 
   // Its name and the clock, top left of the experiment.
-  const def = SIMS[el.sim];
+  const title = run === PENDING_RUN ? "Working it out" : run.sim === "custom" ? ((run as CustomRun).error ? "Experiment (has a mistake)" : "Experiment") : SIMS[run.sim].title;
   const fs = Math.max(6, Math.min(scene.h * 0.07, scene.w * 0.045));
   ctx.font = `600 ${fs}px "Public Sans", ui-sans-serif, system-ui, sans-serif`;
-  const label = `${def.title}  ·  t = ${fmtTime(Math.min(time, run.duration))} ${def.timeUnit}`;
+  const label = `${title}  ·  t = ${fmtTime(Math.min(time, run.duration))} ${runTimeUnit(run)}`;
   const tw = ctx.measureText(label).width;
   const chip = { x: scene.x + fs * 0.6, y: scene.y + fs * 0.6, w: tw + fs * 1.2, h: fs * 1.8 };
   roundRect(ctx, chip, chip.h / 2);
@@ -77,14 +86,47 @@ export function drawLab(ctx: CanvasRenderingContext2D, el: LabElement, frame: Ca
   ctx.textAlign = "left";
   ctx.fillText(label, chip.x + fs * 0.6, chip.y + chip.h / 2);
 
-  if (graph) drawLabGraph(ctx, run, el.graph, time, graph, { scale: Math.max(0.35, Math.min(3, graph.h / 230)) });
+  if (graph && run !== PENDING_RUN) drawLabGraph(ctx, run, el.graph, time, graph, { scale: Math.max(0.35, Math.min(3, graph.h / 230)) });
   ctx.restore();
+}
+
+/** A custom experiment, flat: its bodies where they are at time t, and the ground. */
+function drawCustomStandIn(ctx: CanvasRenderingContext2D, run: CustomRun, r: Rect, time: number) {
+  const { minX, maxX, minY, maxY } = run.extent;
+  const k = Math.min((r.w * 0.84) / Math.max(maxX - minX, 1e-3), (r.h * 0.8) / Math.max(maxY - minY, 1e-3));
+  const cx = r.x + r.w / 2;
+  const cy = r.y + r.h / 2;
+  const X = (x: number) => cx + (x - (minX + maxX) / 2) * k;
+  const Y = (y: number) => cy - (y - (minY + maxY) / 2) * k;
+  if (run.ground) {
+    ctx.fillStyle = "#efece4";
+    ctx.fillRect(r.x, Y(0), r.w, r.y + r.h - Y(0));
+  }
+  const s = sampleAt(run, time);
+  for (const b of run.bodies) {
+    const x = s[`${b.name}.x`];
+    const y = s[`${b.name}.y`];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    ctx.save();
+    ctx.translate(X(x), Y(y));
+    ctx.rotate(-(s[`${b.name}.angle`] || 0));
+    ctx.fillStyle = colorHex(b.color);
+    ctx.beginPath();
+    if (b.shape === "ball") ctx.arc(0, 0, Math.max(1, (b.w / 2) * k), 0, Math.PI * 2);
+    else ctx.rect((-b.w / 2) * k, (-b.h / 2) * k, b.w * k, b.h * k);
+    ctx.fill();
+    ctx.restore();
+  }
 }
 
 /** Without 3D: a flat side view of the experiment, so the card still says what it is. */
 function drawStandIn(ctx: CanvasRenderingContext2D, run: Run, r: Rect, time: number) {
   ctx.fillStyle = "#fbfaf7";
   ctx.fillRect(r.x, r.y, r.w, r.h);
+  if (run.sim === "custom") {
+    drawCustomStandIn(ctx, run as CustomRun, r, time);
+    return;
+  }
   const s = sampleAt(run, time);
   const ink = LAB_INK;
   ctx.strokeStyle = ink;
@@ -149,8 +191,14 @@ function drawStandIn(ctx: CanvasRenderingContext2D, run: Run, r: Rect, time: num
 }
 
 /** A lab in words (for the AI and for search): the experiment, its settings and what it found. */
-export function labSummary(el: Pick<LabElement, "sim" | "params">): string {
+export function labSummary(el: Pick<LabElement, "sim" | "params" | "source">): string {
   const run = labRun(el);
+  if (run.sim === "custom") {
+    const c = run as CustomRun;
+    const things = c.bodies.map((b) => `${b.shape} "${b.name}"${b.fixed ? " (fixed)" : ""}`).join(", ");
+    const found = c.readouts.map((r) => `${r.label}: ${r.value}`).join("; ");
+    return `Physics lab (a custom experiment in Lua). Bodies: ${things || "none yet"}.${found ? ` Results: ${found}.` : ""}${c.error ? ` Its code has a mistake: ${c.error.message}` : ""}`;
+  }
   const def = SIMS[el.sim];
   const settings = def.params.map((p) => `${p.label} ${Number(run.params[p.key].toFixed(3))}${p.unit ? ` ${p.unit}` : ""}`).join(", ");
   const found = run.readouts.map((r) => `${r.label}: ${r.value}`).join("; ");
