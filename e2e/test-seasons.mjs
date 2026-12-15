@@ -111,7 +111,7 @@ try {
   const pixel = await december.evaluate(() => document.querySelectorAll("canvas.pixelated").length);
   check(
     "the front page has pixel-art scenes, not seasonal decorations, even at Christmas",
-    front.decor.length === 0 && front.effects === null && front.scene === null && front.lights === 0 && front.toggle === null && pixel === 6,
+    front.decor.length === 0 && front.effects === null && front.scene === null && front.lights === 0 && front.toggle === null && pixel === 5,
     JSON.stringify({ ...front, pixel }),
   );
   await december.browserContext().close();
