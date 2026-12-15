@@ -614,8 +614,8 @@ const VIDEOS = {
   },
 
   /**
-   * AI assistant drawing on an open drawing through the API, the way the plugin and
-   * MCP server do: each add_to_drawing call appears live as it lands.
+   * An AI assistant drawing on an open drawing through the API, the way the
+   * MCP server does: each add_to_drawing call appears live as it lands.
    */
   /** Loop around some working, Ask AI, Check my work, and put the answer on the canvas. */
   "ai-chat": async (browser) => {
@@ -675,7 +675,7 @@ const VIDEOS = {
     const id = await newDrawing(page, "Quadratics");
     const token = `stb_${randomBytes(24).toString("base64url")}`;
     sql(
-      `insert into api_tokens (user_id, name, token_hash, prefix) values ('${user.id}', 'coding assistants', '${createHash("sha256").update(token).digest("hex")}', '${token.slice(0, 10)}')`,
+      `insert into api_tokens (user_id, name, token_hash, prefix) values ('${user.id}', 'My assistant', '${createHash("sha256").update(token).digest("hex")}', '${token.slice(0, 10)}')`,
     );
     const add = async (items, place) => {
       const res = await fetch(`${BASE}/api/v1/drawings/${id}/items`, {

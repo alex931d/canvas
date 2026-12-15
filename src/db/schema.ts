@@ -197,7 +197,7 @@ export const apiTokens = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    /** What it's for, as its owner named it ("desktop assistants"). */
+    /** What it's for, as its owner named it ("My assistant"). */
     name: text("name").notNull(),
     /** Hex SHA-256 of the whole token. */
     tokenHash: text("token_hash").notNull().unique(),

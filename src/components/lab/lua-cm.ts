@@ -32,7 +32,7 @@ import {
 } from "@codemirror/view";
 import { codeHighlight, codeTheme } from "@/components/mindmap/orbit-cm";
 import { BODY_COLORS, type LabError } from "@/lib/lab/custom/types";
-import { LAB_REFERENCE } from "@/lib/lab/custom/templates";
+import { ExperimentTemplates } from "@/lib/lab/custom/templates";
 
 /*
  * CodeMirror for a lab's Lua: highlighting, the lab's own functions as
@@ -113,7 +113,7 @@ function complete(ctx: CompletionContext) {
   return {
     from: word.from,
     options: [
-      ...LAB_REFERENCE.map((r) =>
+      ...ExperimentTemplates.shared.reference.map((r) =>
         r.sig.startsWith("function")
           ? snippetCompletion(
               `function ${r.name}(${r.name === "update" ? "t, dt" : r.name === "hit" ? "a, b" : ""})\n\t\${}\nend`,

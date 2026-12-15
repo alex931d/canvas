@@ -8,7 +8,7 @@ import { checkAnswer } from "../src/lib/learn/check";
 import { isBuiltInCover } from "../src/lib/space/shared";
 import { COURSES } from "../src/lib/learn/catalog";
 import { compileVars } from "../src/lib/math/expr";
-import { SIMS } from "../src/lib/lab/physics";
+import { BuiltInExperiments } from "../src/lib/lab/physics";
 import { TRACKS } from "../src/lib/study/tracks";
 
 let failed = 0;
@@ -137,7 +137,7 @@ for (const c of COURSES) {
           );
       }
       if (s.kind === "lab") {
-        const def = SIMS[s.lab.sim];
+        const def = BuiltInExperiments.shared.def(s.lab.sim);
         check(`${where} step ${si}: lab experiment exists`, !!def);
         for (const [k, v] of Object.entries(s.lab.params ?? {})) {
           const p = def?.params.find((x) => x.key === k);

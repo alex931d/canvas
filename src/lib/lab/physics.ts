@@ -12,7 +12,6 @@ import * as CANNON from "cannon-es";
 
 import { LAB_SIMS, type LabSim } from "@/lib/canvas/schema";
 
-export const SIM_IDS = LAB_SIMS;
 export type SimId = LabSim;
 
 export type ParamDef = { key: string; label: string; unit: string; min: number; max: number; step: number; value: number };
@@ -40,7 +39,7 @@ export const GRAVITY_PRESETS = [
   { label: "Jupiter", g: 24.79 },
 ] as const;
 
-export const SIMS: Record<SimId, SimDef> = {
+const SIMS: Record<SimId, SimDef> = {
   projectile: {
     id: "projectile",
     title: "Projectile",
@@ -151,15 +150,6 @@ export const SIMS: Record<SimId, SimDef> = {
   },
 };
 
-/** A setting from the saved ones, or its default; always inside its range. */
-export function paramsFor(sim: SimId, saved: Record<string, number> = {}): Record<string, number> {
-  const out: Record<string, number> = {};
-  for (const p of SIMS[sim].params) {
-    const v = saved[p.key];
-    out[p.key] = typeof v === "number" && Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.value;
-  }
-  return out;
-}
 
 /**
  * One experiment, run: samples at times `t`, and a column of numbers for
@@ -536,18 +526,48 @@ function orbit(p: Record<string, number>): Omit<Run, "sim" | "params"> {
 
 const RUNNERS: Record<SimId, (p: Record<string, number>) => Omit<Run, "sim" | "params">> = { projectile, pendulum, spring, collision, orbit };
 
-const cache = new Map<string, Run>();
+/**
+ * The five built-in experiments: what each is, its settings, and its runs.
+ * One for the app (a singleton), keeping the runs it has worked out: the
+ * same settings give the same table, shared by the editor, the board and
+ * lessons.
+ */
+export class BuiltInExperiments {
+  static readonly shared = new BuiltInExperiments();
 
-/** Run an experiment (remembered: the same settings give the same table). */
-export function runSim(sim: SimId, saved: Record<string, number> = {}): Run {
-  const params = paramsFor(sim, saved);
-  const key = `${sim}:${JSON.stringify(params)}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  const run: Run = { sim, params, ...RUNNERS[sim](params) };
-  if (cache.size > 40) cache.delete(cache.keys().next().value!);
-  cache.set(key, run);
-  return run;
+  /** Every experiment, in the order the picker shows them. */
+  readonly ids: readonly SimId[] = LAB_SIMS;
+
+  private readonly cache = new Map<string, Run>();
+
+  private constructor() {}
+
+  /** What an experiment is: its title, settings, quantities and clock. */
+  def(sim: SimId): SimDef {
+    return SIMS[sim];
+  }
+
+  /** A setting from the saved ones, or its default; always inside its range. */
+  params(sim: SimId, saved: Record<string, number> = {}): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const p of SIMS[sim].params) {
+      const v = saved[p.key];
+      out[p.key] = typeof v === "number" && Number.isFinite(v) ? Math.min(p.max, Math.max(p.min, v)) : p.value;
+    }
+    return out;
+  }
+
+  /** Run an experiment (remembered). */
+  run(sim: SimId, saved: Record<string, number> = {}): Run {
+    const params = this.params(sim, saved);
+    const key = `${sim}:${JSON.stringify(params)}`;
+    const hit = this.cache.get(key);
+    if (hit) return hit;
+    const run: Run = { sim, params, ...RUNNERS[sim](params) };
+    if (this.cache.size > 40) this.cache.delete(this.cache.keys().next().value!);
+    this.cache.set(key, run);
+    return run;
+  }
 }
 
 /** Every channel at time t, read between the two nearest samples. */

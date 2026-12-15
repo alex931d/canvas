@@ -82,11 +82,11 @@ const FEATURES: {
   },
   {
     name: "assistant",
-    title: "AI assistant draws on your canvas",
-    text: "Connect AI assistant with the Studiables plugin for coding assistants, or in desktop assistants, and ask it to explain a topic. It puts typeset equations, chemistry, graphs, notes and diagrams straight onto your drawing, and you watch them appear.",
-    video: "AI assistant solves x² − 5x + 6 = 0 on an open drawing: a heading, the quadratic formula and two lines of working, a graph of the parabola and a note appear one after another.",
-    more: { href: "/assistant", label: "How to set it up" },
-    cat: { cat: "nerd", says: "AI assistant did my notes!", reaction: "hearts" },
+    title: "An AI assistant draws on your canvas",
+    text: "Connect your AI assistant with the Studiables MCP server and ask it to explain a topic. It puts typeset equations, chemistry, graphs, notes and diagrams straight onto your drawing, and you watch them appear.",
+    video: "An AI assistant solves x² − 5x + 6 = 0 on an open drawing: a heading, the quadratic formula and two lines of working, a graph of the parabola and a note appear one after another.",
+    more: { href: "/assistants", label: "How to set it up" },
+    cat: { cat: "nerd", says: "The AI did my notes!", reaction: "hearts" },
   },
 ];
 

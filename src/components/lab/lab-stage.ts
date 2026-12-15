@@ -2,13 +2,13 @@ import * as THREE from "three";
 import type { LabElement } from "@/lib/canvas/schema";
 import { labRun } from "@/lib/lab/draw";
 import type { Run } from "@/lib/lab/physics";
-import type { CustomRun } from "@/lib/lab/custom/types";
-import { buildCustomScene } from "./custom-scene";
-import { buildLabScene, type LabScene } from "./lab-scene";
+import type { LabScene } from "./lab-scene";
+import { LabScenes } from "./scenes";
 
 /*
  * The board's 3D for physics labs: one WebGL renderer shared by every lab
- * (browsers allow only a few contexts), drawing each lab's scene into its
+ * on every board (browsers allow only a few contexts), so one for the app
+ * (a singleton, LabStage.shared), drawing each lab's scene into its
  * own canvas and handing back the picture for the 2D board to draw. A lab
  * whose scene hasn't changed since the last frame at the same moment and
  * size gets the same picture again, without rendering.
@@ -17,6 +17,10 @@ import { buildLabScene, type LabScene } from "./lab-scene";
 type Entry = { run: Run; scene: LabScene; out: HTMLCanvasElement; last: string; used: number };
 
 export class LabStage {
+  static readonly shared = new LabStage();
+
+  private constructor() {}
+
   private renderer: THREE.WebGLRenderer | null = null;
   private failed = false;
   private entries = new Map<string, Entry>();
@@ -43,7 +47,7 @@ export class LabStage {
     if (!entry || entry.run !== run) {
       entry?.scene.dispose();
       const out = entry?.out ?? document.createElement("canvas");
-      entry = { run, scene: run.sim === "custom" ? buildCustomScene(run as CustomRun) : buildLabScene(run), out, last: "", used: 0 };
+      entry = { run, scene: LabScenes.shared.build(run), out, last: "", used: 0 };
       this.entries.set(el.id, entry);
     }
     entry.used = performance.now();

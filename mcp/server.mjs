@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The Studiables MCP server: lets AI assistant (or any MCP client) draw on your
+// The Studiables MCP server: lets an AI assistant (any MCP client) draw on your
 // Studiables canvas through the app's REST API.
 //
-//   STUDIABLES_TOKEN  your API token (Settings › API and AI assistant). Required.
+//   STUDIABLES_TOKEN  your API token (Settings › API and assistants). Required.
 //   STUDIABLES_URL    the site, if not https://studiables.com.
 //
 // It talks to the client over stdio. See README.md for setup.
@@ -21,7 +21,7 @@ class ApiError extends Error {}
 async function api(method, path, body) {
   if (!TOKEN) {
     throw new ApiError(
-      "STUDIABLES_TOKEN isn't set. Make a token in Studiables (Settings › API and AI assistant) and add it to this server's environment.",
+      "STUDIABLES_TOKEN isn't set. Make a token in Studiables (Settings › API and assistants) and add it to this server's environment.",
     );
   }
   for (let attempt = 0; ; attempt++) {

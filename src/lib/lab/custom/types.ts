@@ -1,7 +1,7 @@
 import type { Run } from "../physics";
 
 /*
- * A custom experiment: Lua code (LAB_REFERENCE in ./templates.ts lists what
+ * A custom experiment: Lua code (ExperimentTemplates.reference in ./templates.ts lists what
  * it can say) run into the same kind of table of samples as the built-in
  * experiments, plus what the 3D view needs to draw it: the bodies, the
  * springs and rods between them, and the ground.

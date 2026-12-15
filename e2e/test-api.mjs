@@ -4,7 +4,7 @@
 // non-members, the CSRF exemption only for bearer tokens, items becoming
 // elements (equations typeset, stacked below what's there) and appearing
 // live in an open editor, reading, changing and deleting, roles, the rate
-// limit, and AI assistant's side: an MCP client talking to the server over stdio.
+// limit, and the assistant's side: an MCP client talking to the server over stdio.
 // Run against `npm start` (see README).
 import puppeteer from "puppeteer-core";
 import nextEnv from "@next/env";
@@ -61,7 +61,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 const maya = await signUp(page, { name: "Maya Chen" });
 await page.goto(`${BASE}/settings#api`, { waitUntil: "networkidle0" });
 const section = await page.$eval("section[aria-labelledby=api-title]", (s) => s.innerText).catch(() => "");
-check("Settings has an API and AI assistant section for members", /API and AI assistant/.test(section) && /Make token/.test(section) && /No tokens yet/.test(section));
+check("Settings has an API and assistants section for members", /API and assistants/.test(section) && /Make token/.test(section) && /No tokens yet/.test(section));
 
 async function makeToken(p, name) {
   await p.click("#api-token-name", { clickCount: 3 });
@@ -70,28 +70,18 @@ async function makeToken(p, name) {
   await p.waitForSelector("[data-testid=new-api-token]", { timeout: 10_000 });
   return p.$eval("[data-testid=api-token-value]", (e) => e.textContent.trim());
 }
-const token = await makeToken(page, "desktop assistants");
+const token = await makeToken(page, "My assistant");
 check("making a token shows it once", /^stb_[A-Za-z0-9_-]{32}$/.test(token), token.slice(0, 10));
-const setups = await page.evaluate(() => ({
-  code: document.querySelector("[data-testid=api-token-assistant-code]").textContent,
-  desktop: document.querySelector("[data-testid=api-token-assistant-desktop]").textContent,
-  plugin: document.querySelector("[data-testid=api-token-assistant-plugin]")?.textContent ?? "",
-}));
-check(
-  "and the assistant plugin's install lines",
-  setups.plugin === "/plugin marketplace add alex931d/canvas\n/plugin install studiables@studiables",
-  JSON.stringify(setups.plugin),
-);
-let desktop = null;
+let config = null;
 try {
-  desktop = JSON.parse(setups.desktop);
+  config = JSON.parse(await page.$eval("[data-testid=api-token-mcp-config]", (n) => n.textContent));
 } catch {}
 check(
-  "with the setup for coding assistants and desktop assistants already filled in",
-  setups.code === `assistant mcp add --env STUDIABLES_TOKEN=${token} --env STUDIABLES_URL=${new URL(BASE).origin} --scope user studiables -- npx -y github:alex931d/canvas#mcp` &&
-    desktop?.mcpServers?.studiables?.env?.STUDIABLES_TOKEN === token &&
-    desktop?.mcpServers?.studiables?.args?.join(" ") === "-y github:alex931d/canvas#mcp",
-  setups.code.slice(0, 60),
+  "with the MCP setup already filled in",
+  config?.mcpServers?.studiables?.env?.STUDIABLES_TOKEN === token &&
+    config?.mcpServers?.studiables?.env?.STUDIABLES_URL === new URL(BASE).origin &&
+    config?.mcpServers?.studiables?.args?.join(" ") === "-y github:alex931d/canvas#mcp",
+  JSON.stringify(config).slice(0, 120),
 );
 const stored = sql(`select token_hash || '|' || prefix from api_tokens where user_id='${maya.id}'`).split("|");
 check(
@@ -103,7 +93,7 @@ const afterReload = await page.evaluate(() => ({
   shown: !!document.querySelector("[data-testid=new-api-token]"),
   listed: [...document.querySelectorAll("[data-api-token]")].map((li) => li.innerText.replace(/\s+/g, " ")),
 }));
-check("after a reload it's listed by name and prefix, never shown again", !afterReload.shown && afterReload.listed.length === 1 && afterReload.listed[0].includes("desktop assistants") && afterReload.listed[0].includes(token.slice(0, 10)) && /not used yet/.test(afterReload.listed[0]), afterReload.listed.join());
+check("after a reload it's listed by name and prefix, never shown again", !afterReload.shown && afterReload.listed.length === 1 && afterReload.listed[0].includes("My assistant") && afterReload.listed[0].includes(token.slice(0, 10)) && /not used yet/.test(afterReload.listed[0]), afterReload.listed.join());
 
 // ------------------------------------------------------------ who the API lets in
 const none = await api("GET", "/me");
@@ -120,7 +110,7 @@ check("the token says whose it is", me.status === 200 && me.json?.user?.name ===
 check("and marks itself used", await waitFor(async () => sql(`select last_used_at is not null from api_tokens where user_id='${maya.id}'`) === "t", 3000));
 
 // ------------------------------------------------------------ drawings and items
-const made = await api("POST", "/drawings", { token, body: { title: "Physics with AI assistant" } });
+const made = await api("POST", "/drawings", { token, body: { title: "Physics with an assistant" } });
 check("a program (no Origin header) can make a drawing with its token", made.status === 201 && /^[0-9a-f-]{36}$/.test(made.json?.id) && made.json.url === `${new URL(BASE).origin}/drawings/${made.json.id}`, made.json?.url);
 const id = made.json.id;
 const list = await api("GET", "/drawings", { token });
@@ -239,7 +229,7 @@ const described = read.json?.elements ?? [];
 check(
   "reading a drawing describes what's on it plainly",
   read.status === 200 &&
-    read.json.title === "Physics with AI assistant" &&
+    read.json.title === "Physics with an assistant" &&
     read.json.count === elements(id).length &&
     described.some((e) => e.type === "math" && e.latex === "v = u + at") &&
     described.some((e) => e.type === "chem" && e.formula === "2H2 + O2 -> 2H2O") &&
@@ -306,7 +296,7 @@ const free = await pageC.$eval("section[aria-labelledby=api-title]", (s) => s.in
 check("without a membership the section explains and links to it", /come with the membership/.test(free) && !/Make token/.test(free) && !!(await pageC.$("section[aria-labelledby=api-title] a[href='/pricing']")));
 await ctxC.close();
 
-// ------------------------------------------------------------ AI assistant's side: the MCP server over stdio
+// ------------------------------------------------------------ the assistant's side: the MCP server over stdio
 async function mcpClient(tok) {
   const transport = new StdioClientTransport({
     command: process.execPath,
@@ -329,14 +319,14 @@ check(
 const addTool = (await assistant.listTools()).tools.find((t) => t.name === "add_to_drawing");
 const itemTypes = addTool.inputSchema.properties.items.items.anyOf?.map((s) => s.properties.type.const) ?? addTool.inputSchema.properties.items.items.oneOf?.map((s) => s.properties.type.const);
 check("its add tool describes every kind of item", itemTypes?.join() === "text,math,chem,graph,note,rect,ellipse,arrow,line,pen,todo,slide,mindmap,theorem,code", itemTypes?.join());
-check("and it tells AI assistant how to use it", /add_to_drawing/.test(assistant.getInstructions() ?? "") && /LaTeX/.test(assistant.getInstructions() ?? ""));
-const createdByAI assistant = await assistant.callTool({ name: "create_drawing", arguments: { title: "Made by AI assistant" } });
-const assistantDrawing = JSON.parse(text(createdByAI assistant).split("\n\n").slice(1).join("\n\n"));
-check("AI assistant can make a drawing", !createdByAI assistant.isError && /^Made “Made by AI assistant”: http/.test(text(createdByAI assistant)) && sql(`select user_id from drawings where id='${assistantDrawing.id}'`) === alex.id);
+check("and it tells the assistant how to use it", /add_to_drawing/.test(assistant.getInstructions() ?? "") && /LaTeX/.test(assistant.getInstructions() ?? ""));
+const createdByAssistant = await assistant.callTool({ name: "create_drawing", arguments: { title: "Made by an assistant" } });
+const madeDrawing = JSON.parse(text(createdByAssistant).split("\n\n").slice(1).join("\n\n"));
+check("the assistant can make a drawing", !createdByAssistant.isError && /^Made “Made by an assistant”: http/.test(text(createdByAssistant)) && sql(`select user_id from drawings where id='${madeDrawing.id}'`) === alex.id);
 const drew = await assistant.callTool({
   name: "add_to_drawing",
   arguments: {
-    drawing_id: assistantDrawing.id,
+    drawing_id: madeDrawing.id,
     items: [
       { type: "text", text: "Energy", size: 48 },
       { type: "math", latex: "E = mc^2" },
@@ -345,25 +335,25 @@ const drew = await assistant.callTool({
     ],
   },
 });
-check("and draw on it", !drew.isError && /^Added 4 items/.test(text(drew)) && elements(assistantDrawing.id).length === 4, text(drew).split("\n")[0]);
-const readBack = await assistant.callTool({ name: "read_drawing", arguments: { drawing_id: assistantDrawing.id } });
-check("and read it back", !readBack.isError && /“Made by AI assistant” \(4 elements, you can edit it\)/.test(text(readBack)) && text(readBack).includes('"latex": "E = mc^2"'));
-const mathId = elements(assistantDrawing.id).find((e) => e.type === "math").id;
-const changed = await assistant.callTool({ name: "update_elements", arguments: { drawing_id: assistantDrawing.id, changes: [{ id: mathId, set: { latex: "E^2 = (mc^2)^2 + (pc)^2" } }] } });
-check("and change it", !changed.isError && elements(assistantDrawing.id).find((e) => e.id === mathId).source === "E^2 = (mc^2)^2 + (pc)^2");
-const removed = await assistant.callTool({ name: "delete_elements", arguments: { drawing_id: assistantDrawing.id, ids: [mathId] } });
-check("and delete from it", !removed.isError && elements(assistantDrawing.id).length === 3);
+check("and draw on it", !drew.isError && /^Added 4 items/.test(text(drew)) && elements(madeDrawing.id).length === 4, text(drew).split("\n")[0]);
+const readBack = await assistant.callTool({ name: "read_drawing", arguments: { drawing_id: madeDrawing.id } });
+check("and read it back", !readBack.isError && /“Made by an assistant” \(4 elements, you can edit it\)/.test(text(readBack)) && text(readBack).includes('"latex": "E = mc^2"'));
+const mathId = elements(madeDrawing.id).find((e) => e.type === "math").id;
+const changed = await assistant.callTool({ name: "update_elements", arguments: { drawing_id: madeDrawing.id, changes: [{ id: mathId, set: { latex: "E^2 = (mc^2)^2 + (pc)^2" } }] } });
+check("and change it", !changed.isError && elements(madeDrawing.id).find((e) => e.id === mathId).source === "E^2 = (mc^2)^2 + (pc)^2");
+const removed = await assistant.callTool({ name: "delete_elements", arguments: { drawing_id: madeDrawing.id, ids: [mathId] } });
+check("and delete from it", !removed.isError && elements(madeDrawing.id).length === 3);
 const listed = await assistant.callTool({ name: "list_drawings", arguments: {} });
-check("and list the drawings it can reach", !listed.isError && text(listed).includes(assistantDrawing.id) && text(listed).includes(id));
-const oops = await assistant.callTool({ name: "add_to_drawing", arguments: { drawing_id: assistantDrawing.id, items: [{ type: "math", latex: "\\sqrt{" }] } });
-check("mistakes come back as tool errors AI assistant can fix", oops.isError && /items\[0\]: That LaTeX can't be typeset: Missing close brace/.test(text(oops)), text(oops));
+check("and list the drawings it can reach", !listed.isError && text(listed).includes(madeDrawing.id) && text(listed).includes(id));
+const oops = await assistant.callTool({ name: "add_to_drawing", arguments: { drawing_id: madeDrawing.id, items: [{ type: "math", latex: "\\sqrt{" }] } });
+check("mistakes come back as tool errors it can fix", oops.isError && /items\[0\]: That LaTeX can't be typeset: Missing close brace/.test(text(oops)), text(oops));
 const viewOnly = await assistant.callTool({ name: "add_to_drawing", arguments: { drawing_id: id, items: [{ type: "text", text: "hi" }] } });
 check("and so does drawing where it may only look", viewOnly.isError && /view this drawing but not change it/.test(text(viewOnly)));
 await assistant.close();
-const badAI assistant = await mcpClient("stb_" + "y".repeat(32));
-const refused = await badAI assistant.callTool({ name: "list_drawings", arguments: {} });
+const badAssistant = await mcpClient("stb_" + "y".repeat(32));
+const refused = await badAssistant.callTool({ name: "list_drawings", arguments: {} });
 check("with a wrong token, the tools say so", refused.isError && /isn't valid/.test(text(refused)));
-await badAI assistant.close();
+await badAssistant.close();
 
 // The rate limit: bursts of 120, then two a second.
 const burst = await Promise.all(Array.from({ length: 200 }, () => api("GET", "/me", { token: alexToken })));

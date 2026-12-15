@@ -5,6 +5,8 @@
  * in the code) so every object can be dragged and changed with the toolbox.
  */
 
+export type ReferenceEntry = { name: string; sig: string; doc: string };
+
 export type Template = {
   id: string;
   title: string;
@@ -13,7 +15,7 @@ export type Template = {
   source: string;
 };
 
-export const TEMPLATES: Template[] = [
+const STARTERS: Template[] = [
   {
     id: "blank",
     title: "Blank",
@@ -151,11 +153,8 @@ end
   },
 ];
 
-export const templateById = (id: string) =>
-  TEMPLATES.find((t) => t.id === id) ?? TEMPLATES[0];
-
 /** The Lua the lab adds to the language, for the help panel and completions. */
-export const LAB_REFERENCE: { name: string; sig: string; doc: string }[] = [
+const REFERENCE: ReferenceEntry[] = [
   {
     name: "world",
     sig: "world { gravity = 9.81, duration = 6, ground = true, air = 0, G = 0, bounce = 0.3, friction = 0.3 }",
@@ -245,7 +244,7 @@ const n = (v: number) => String(Number(v.toFixed(3)));
  * One of the five built-in experiments, with its settings, as a custom one:
  * for "make it your own" on a lab made before custom experiments.
  */
-export function fromBuiltIn(
+function fromBuiltIn(
   sim: string,
   p: Record<string, number>,
 ): { source: string; graph: string } {
@@ -341,6 +340,51 @@ ball { name = "planet", x = ${n(p.distance)}, y = 0, radius = 0.05, mass = 0.000
       };
     }
     default:
-      return { source: TEMPLATES[0].source, graph: TEMPLATES[0].graph };
+      return { source: STARTERS[0].source, graph: STARTERS[0].graph };
+  }
+}
+
+/**
+ * The starting experiments and the reference to the lab's Lua. One for the
+ * app (a singleton): the editor's template buttons, new labs, the code
+ * completions and the help list all ask it, so a new starting experiment
+ * is one register() call.
+ */
+export class ExperimentTemplates {
+  static readonly shared = new ExperimentTemplates();
+
+  private readonly list: Template[] = [...STARTERS];
+
+  private constructor() {}
+
+  get all(): readonly Template[] {
+    return this.list;
+  }
+
+  /** What the lab adds to Lua, for the help list and completions. */
+  get reference(): readonly ReferenceEntry[] {
+    return REFERENCE;
+  }
+
+  /** A template by id, or the first (Blank). */
+  byId(id: string): Template {
+    return this.list.find((t) => t.id === id) ?? this.list[0];
+  }
+
+  /** Whether code is exactly one of the templates (so replacing it loses nothing). */
+  isTemplate(source: string): boolean {
+    return this.list.some((t) => t.source === source);
+  }
+
+  /** Add a starting experiment (or replace one with the same id). */
+  register(t: Template) {
+    const at = this.list.findIndex((x) => x.id === t.id);
+    if (at >= 0) this.list[at] = t;
+    else this.list.push(t);
+  }
+
+  /** One of the five built-in experiments, with its settings, as Lua. */
+  fromBuiltIn(sim: string, params: Record<string, number>) {
+    return fromBuiltIn(sim, params);
   }
 }

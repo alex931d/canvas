@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per} or ${MEMBERSHIP_ANNUAL.price} ${MEMBERSHIP_ANNUAL.per}, keeps your drawings in your account and adds math checks, geometry, circuit, free-body and proof tools, worksheets, chemistry tools, flashcards, drawing and chatting together, and AI assistant drawing on your canvas.`,
+  description: `Draw for free in your browser, no account needed. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per} or ${MEMBERSHIP_ANNUAL.price} ${MEMBERSHIP_ANNUAL.per}, keeps your drawings in your account and adds math checks, geometry, circuit, free-body and proof tools, worksheets, chemistry tools, flashcards, drawing and chatting together, and an AI assistant drawing on your canvas.`,
 };
 
 type Viewer =
@@ -221,7 +221,7 @@ const QUESTIONS = [
   },
   {
     q: "What does the membership add?",
-    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; an AI chat beside every drawing; the geometry, trig, matrix, circuit, free-body and proof tools; worksheets with answer keys (math checks, proof checks, AI worksheets and chat questions share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others, with a chat beside the drawing; team workspaces; study buddies that keep your streak; and AI assistant drawing on your canvas through the assistant plugin or desktop assistants.",
+    a: "Your drawings kept in your account, on every device you sign in on; step-by-step math checks; an AI chat beside every drawing; the geometry, trig, matrix, circuit, free-body and proof tools; worksheets with answer keys (math checks, proof checks, AI worksheets and chat questions share 250 AI uses a month); the chemistry tools; flashcards; drawing live with others, with a chat beside the drawing; team workspaces; study buddies that keep your streak; and an AI assistant drawing on your canvas through the Studiables MCP server.",
   },
   {
     q: "What happens to my drawings when I join?",
@@ -240,8 +240,8 @@ const QUESTIONS = [
     a: "Stripe tries the payment again, and you keep the membership while it does. Update your card in billing to keep going.",
   },
   {
-    q: "How do I connect AI assistant?",
-    a: "Make an API token in Settings › API and AI assistant, then add the Studiables plugin in coding assistants, or the Studiables server in desktop assistants. Settings shows the exact lines with your token filled in, and the Use AI assistant with Studiables page (studiables.com/assistant) walks through it.",
+    q: "How do I connect an AI assistant?",
+    a: "Make an API token in Settings › API and assistants, then add the Studiables MCP server to your assistant. Settings shows the exact setup with your token filled in.",
   },
   {
     q: "Can classmates open my drawings?",

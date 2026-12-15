@@ -1,8 +1,8 @@
 import type { LabElement } from "@/lib/canvas/schema";
-import { peekCustom } from "./custom/client";
+import { LabEngine } from "./custom/engine";
 import { colorHex, type CustomRun, emptyRun } from "./custom/types";
 import { drawLabGraph, LAB_INK } from "./graph";
-import { runSim, runTimeUnit, sampleAt, SIMS, type Run } from "./physics";
+import { BuiltInExperiments, runTimeUnit, sampleAt, type Run } from "./physics";
 
 /*
  * A physics lab on the board: a card with the 3D experiment (rendered by
@@ -31,10 +31,10 @@ export const PENDING_RUN: CustomRun = emptyRun(null);
 
 /**
  * The lab's run, from its saved settings, or for a custom lab its code's run
- * (worked out in a worker: PENDING_RUN until it's ready, see onCustomRun).
+ * (worked out in a worker: PENDING_RUN until it's ready, see LabEngine.onRun).
  */
 export const labRun = (el: Pick<LabElement, "sim" | "params" | "source">): Run =>
-  el.source !== undefined ? (typeof Worker === "undefined" ? PENDING_RUN : (peekCustom(el.source) ?? PENDING_RUN)) : runSim(el.sim, el.params);
+  el.source !== undefined ? (LabEngine.shared.peek(el.source) ?? PENDING_RUN) : BuiltInExperiments.shared.run(el.sim, el.params);
 
 /** The moment shown when nothing is playing (exports, reduced motion): most of the way through. */
 export const posterTime = (run: Run) => run.duration * 0.62;
@@ -72,7 +72,7 @@ export function drawLab(ctx: CanvasRenderingContext2D, el: LabElement, frame: Ca
   ctx.restore();
 
   // Its name and the clock, top left of the experiment.
-  const title = run === PENDING_RUN ? "Working it out" : run.sim === "custom" ? ((run as CustomRun).error ? "Experiment (has a mistake)" : "Experiment") : SIMS[run.sim].title;
+  const title = run === PENDING_RUN ? "Working it out" : run.sim === "custom" ? ((run as CustomRun).error ? "Experiment (has a mistake)" : "Experiment") : BuiltInExperiments.shared.def(run.sim).title;
   const fs = Math.max(6, Math.min(scene.h * 0.07, scene.w * 0.045));
   ctx.font = `600 ${fs}px "Public Sans", ui-sans-serif, system-ui, sans-serif`;
   const label = `${title}  ·  t = ${fmtTime(Math.min(time, run.duration))} ${runTimeUnit(run)}`;
@@ -199,7 +199,7 @@ export function labSummary(el: Pick<LabElement, "sim" | "params" | "source">): s
     const found = c.readouts.map((r) => `${r.label}: ${r.value}`).join("; ");
     return `Physics lab (a custom experiment in Lua). Bodies: ${things || "none yet"}.${found ? ` Results: ${found}.` : ""}${c.error ? ` Its code has a mistake: ${c.error.message}` : ""}`;
   }
-  const def = SIMS[el.sim];
+  const def = BuiltInExperiments.shared.def(el.sim);
   const settings = def.params.map((p) => `${p.label} ${Number(run.params[p.key].toFixed(3))}${p.unit ? ` ${p.unit}` : ""}`).join(", ");
   const found = run.readouts.map((r) => `${r.label}: ${r.value}`).join("; ");
   return `Physics lab (${def.title}). Settings: ${settings}. Results: ${found}.`;

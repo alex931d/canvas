@@ -2,7 +2,10 @@
 // answer (range and height of a launch, a pendulum's period, a spring's
 // period and energy, momentum in a crash, Kepler's third law).
 //   npm run test:unit
-import { loopTime, paramsFor, runSim, sampleAt, SIM_IDS, SIMS } from "../src/lib/lab/physics";
+import { BuiltInExperiments, loopTime, sampleAt } from "../src/lib/lab/physics";
+
+const LABS = BuiltInExperiments.shared;
+const runSim = (sim: Parameters<typeof LABS.run>[0], p?: Record<string, number>) => LABS.run(sim, p);
 import { drawLabGraph } from "../src/lib/lab/graph";
 
 let failed = 0;
@@ -107,15 +110,15 @@ const last = (a: number[]) => a[a.length - 1];
 
 // ---- shared
 {
-  check("settings outside their range are held to it", paramsFor("projectile", { angle: 200, speed: -5 }).angle === 90 && paramsFor("projectile", { speed: -5 }).speed === 1);
-  check("unknown settings are ignored", !("foo" in paramsFor("spring", { foo: 3 })));
+  check("settings outside their range are held to it", LABS.params("projectile", { angle: 200, speed: -5 }).angle === 90 && LABS.params("projectile", { speed: -5 }).speed === 1);
+  check("unknown settings are ignored", !("foo" in LABS.params("spring", { foo: 3 })));
   check("the same settings give the same run", runSim("spring", { k: 30 }) === runSim("spring", { k: 30 }));
   const r = runSim("spring");
   check("sampling clamps to the run", sampleAt(r, -5).t === 0 && sampleAt(r, 1e9).t === r.duration);
   check("looping holds the end, then starts again", loopTime(r, r.duration + 0.5) === r.duration && loopTime(r, r.duration + 1.3) < 0.2);
-  for (const sim of SIM_IDS) {
+  for (const sim of LABS.ids) {
     const run = runSim(sim);
-    const def = SIMS[sim];
+    const def = LABS.def(sim);
     const missing = def.quantities.filter((q) => !run.ch[q.key]);
     check(`${sim}: every quantity is recorded, and nothing is NaN`, !missing.length && Object.values(run.ch).every((c) => c.every(Number.isFinite)), missing);
     check(`${sim}: its graph is one of its quantities`, def.quantities.some((q) => q.key === def.graph));
@@ -131,7 +134,7 @@ const last = (a: number[]) => a[a.length - 1];
   }) as unknown as CanvasRenderingContext2D;
   let threw = false;
   try {
-    for (const sim of SIM_IDS) for (const q of SIMS[sim].quantities) drawLabGraph(ctx, runSim(sim), q.key, 1, { x: 0, y: 0, w: 300, h: 200 });
+    for (const sim of LABS.ids) for (const q of LABS.def(sim).quantities) drawLabGraph(ctx, runSim(sim), q.key, 1, { x: 0, y: 0, w: 300, h: 200 });
   } catch (e) {
     threw = true;
     console.log(e);

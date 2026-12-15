@@ -7,7 +7,7 @@ import { getCurrentSession, type SessionUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 
 /*
- * Settings › API and AI assistant: making and revoking personal API tokens
+ * Settings › API and assistants: making and revoking personal API tokens
  * (src/lib/api/tokens.ts). Members only, like the drawings they reach.
  */
 

@@ -224,158 +224,169 @@ function arrowHead(el: LineElement): [[number, number], [number, number]] {
 
 // ------------------------------------------------------------ elements
 
-export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+/** Draws one type of element onto the canvas (the transform is already set). */
+export interface ElementRenderer<T extends CanvasElement = CanvasElement> {
+  draw(ctx: Ctx, el: T, env: RenderEnv): void;
+}
 
-  switch (el.type) {
-    case "stroke": {
-      const brush = el.brush ?? "marker";
-      if (brush === "ink") {
-        ctx.fillStyle = el.color;
-        ctx.fill(inkPath(el));
-      } else {
-        if (brush === "highlighter") {
-          ctx.globalAlpha *= 0.45;
-          ctx.globalCompositeOperation = "multiply";
-          ctx.lineCap = "square";
-        }
-        ctx.strokeStyle = el.color;
-        ctx.lineWidth = el.size;
-        traceSmooth(ctx, el.points);
-        ctx.stroke();
-      }
-      break;
-    }
-    case "eraser": {
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.strokeStyle = "#000";
-      ctx.lineWidth = el.size;
-      traceSmooth(ctx, el.points);
-      ctx.stroke();
-      break;
-    }
-    case "line": {
-      if (el.sketch) {
-        drawRough(ctx, roughPieces(el));
-        break;
-      }
-      ctx.strokeStyle = el.color;
-      ctx.lineWidth = el.size;
-      ctx.beginPath();
-      ctx.moveTo(el.x1, el.y1);
-      ctx.lineTo(el.x2, el.y2);
-      if (el.arrow) {
-        const [a, b] = arrowHead(el);
-        ctx.moveTo(a[0], a[1]);
-        ctx.lineTo(el.x2, el.y2);
-        ctx.lineTo(b[0], b[1]);
-      }
-      ctx.stroke();
-      break;
-    }
-    case "rect":
-    case "ellipse": {
-      if (el.sketch) {
-        drawRough(ctx, roughPieces(el));
-        break;
-      }
-      const r = normalizeRect(el.x, el.y, el.w, el.h);
-      ctx.strokeStyle = el.color;
-      ctx.lineWidth = el.size;
-      if (el.type === "rect" && el.shape) {
-        const { outline, inner } = shapeParts(el.shape, r);
-        const path = new Path2D(outline);
-        if (el.fill) {
-          ctx.fillStyle = el.fill;
-          ctx.fill(path);
-        }
-        ctx.stroke(path);
-        if (inner) ctx.stroke(new Path2D(inner));
-        break;
-      }
-      ctx.beginPath();
-      if (el.type === "rect") ctx.rect(r.x, r.y, r.w, r.h);
-      else ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
-      if (el.fill) {
-        ctx.fillStyle = el.fill;
-        ctx.fill();
-      }
-      ctx.stroke();
-      break;
-    }
-    case "text": {
-      const m = measureText(el);
-      ctx.fillStyle = el.color;
-      ctx.font = `${el.fontSize}px ${FONT_FAMILIES[el.font]}`;
-      ctx.textBaseline = "top";
-      const lh = el.fontSize * TEXT_LINE_HEIGHT;
-      const offset = (lh - el.fontSize) / 2;
-      m.lines.forEach((line, i) => ctx.fillText(line, el.x, el.y + i * lh + offset));
-      break;
-    }
-    case "image": {
-      const img = env.getImage(el.assetId);
-      if (img) {
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(img, el.x, el.y, el.w, el.h);
-      } else {
-        ctx.fillStyle = "#f2f2f2";
-        ctx.fillRect(el.x, el.y, el.w, el.h);
-        ctx.strokeStyle = "#b3b3b3";
-        ctx.setLineDash([6, 6]);
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(el.x, el.y, el.w, el.h);
-      }
-      break;
-    }
-    case "math": {
-      const entry = mathEntry(texSource(el));
-      if (entry.status === "ready") drawMathLayout(ctx, entry.layout, el.x, el.y, el.w, el.h, el.color);
-      else drawMathPlaceholder(ctx, el, entry.status === "error");
-      break;
-    }
-    case "graph":
-      drawGraph(ctx, el);
-      break;
-    case "gif":
-    case "video":
-      drawMedia(ctx, el, env.getMedia?.(el) ?? null);
-      break;
-    case "kanban":
-      drawKanban(ctx, el, env.draggingCardId ?? null, env.kanbanFx ?? null);
-      break;
-    case "flashcard":
-      drawFlashcard(ctx, el, env.flashcardFlip?.(el.id) ?? null);
-      break;
-    case "mindmap":
-      drawMindmap(ctx, el);
-      break;
-    case "theorem":
-      drawTheorem(ctx, el, env.theoremNumbers?.get(el.id) ?? null);
-      break;
-    case "code":
-      drawCode(ctx, el);
-      break;
-    case "lab": {
-      const run = labRun(el);
-      const t = env.labTime?.(el) ?? posterTime(run);
-      // The 3D picture at the size it shows on screen (device pixels), within reason.
-      const m = ctx.getTransform();
-      const k = Math.hypot(m.a, m.b);
-      const box = labLayout(el).scene;
-      const cap = Math.min(1, 1600 / Math.max(box.w * k, box.h * k, 1));
-      const w = Math.max(16, Math.round(box.w * k * cap));
-      const h = Math.max(16, Math.round(box.h * k * cap));
-      drawLab(ctx, el, env.labFrame?.(el, t, w, h) ?? null, t);
-      break;
-    }
-    case "frame":
-      if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
-      break;
+/** Each element type, and the element it is. */
+type ElementOf = { [K in CanvasElement["type"]]: Extract<CanvasElement, { type: K }> };
+
+/**
+ * Which renderer draws which type of element. One for the app (a
+ * singleton): the editor, exports, thumbnails and presenting all draw
+ * through it, so a new kind of element is one register() call.
+ */
+export class ElementRenderers {
+  static readonly shared = new ElementRenderers();
+
+  private readonly byType = new Map<string, ElementRenderer<never>>();
+
+  private constructor() {}
+
+  /** Draw elements of this type with this renderer (or a draw function). */
+  register<K extends CanvasElement["type"]>(type: K, renderer: ElementRenderer<ElementOf[K]> | ElementRenderer<ElementOf[K]>["draw"]): this {
+    this.byType.set(type, (typeof renderer === "function" ? { draw: renderer } : renderer) as ElementRenderer<never>);
+    return this;
   }
-  ctx.restore();
+
+  /** Whether a type has a renderer. */
+  has(type: string): boolean {
+    return this.byType.has(type);
+  }
+
+  draw(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
+    const renderer = this.byType.get(el.type) as ElementRenderer | undefined;
+    if (!renderer) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    renderer.draw(ctx, el, env);
+    ctx.restore();
+  }
+}
+
+/** Draw an element (through its renderer). */
+export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
+  ElementRenderers.shared.draw(ctx, el, env);
+}
+
+function drawStrokeElement(ctx: Ctx, el: StrokeElement) {
+  const brush = el.brush ?? "marker";
+  if (brush === "ink") {
+    ctx.fillStyle = el.color;
+    ctx.fill(inkPath(el));
+    return;
+  }
+  if (brush === "highlighter") {
+    ctx.globalAlpha *= 0.45;
+    ctx.globalCompositeOperation = "multiply";
+    ctx.lineCap = "square";
+  }
+  ctx.strokeStyle = el.color;
+  ctx.lineWidth = el.size;
+  traceSmooth(ctx, el.points);
+  ctx.stroke();
+}
+
+function drawEraserElement(ctx: Ctx, el: ElementOf["eraser"]) {
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = el.size;
+  traceSmooth(ctx, el.points);
+  ctx.stroke();
+}
+
+function drawLineElement(ctx: Ctx, el: LineElement) {
+  if (el.sketch) {
+    drawRough(ctx, roughPieces(el));
+    return;
+  }
+  ctx.strokeStyle = el.color;
+  ctx.lineWidth = el.size;
+  ctx.beginPath();
+  ctx.moveTo(el.x1, el.y1);
+  ctx.lineTo(el.x2, el.y2);
+  if (el.arrow) {
+    const [a, b] = arrowHead(el);
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(el.x2, el.y2);
+    ctx.lineTo(b[0], b[1]);
+  }
+  ctx.stroke();
+}
+
+function drawShapeElement(ctx: Ctx, el: ShapeElement) {
+  if (el.sketch) {
+    drawRough(ctx, roughPieces(el));
+    return;
+  }
+  const r = normalizeRect(el.x, el.y, el.w, el.h);
+  ctx.strokeStyle = el.color;
+  ctx.lineWidth = el.size;
+  if (el.type === "rect" && el.shape) {
+    const { outline, inner } = shapeParts(el.shape, r);
+    const path = new Path2D(outline);
+    if (el.fill) {
+      ctx.fillStyle = el.fill;
+      ctx.fill(path);
+    }
+    ctx.stroke(path);
+    if (inner) ctx.stroke(new Path2D(inner));
+    return;
+  }
+  ctx.beginPath();
+  if (el.type === "rect") ctx.rect(r.x, r.y, r.w, r.h);
+  else ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2);
+  if (el.fill) {
+    ctx.fillStyle = el.fill;
+    ctx.fill();
+  }
+  ctx.stroke();
+}
+
+function drawTextElement(ctx: Ctx, el: ElementOf["text"]) {
+  const m = measureText(el);
+  ctx.fillStyle = el.color;
+  ctx.font = `${el.fontSize}px ${FONT_FAMILIES[el.font]}`;
+  ctx.textBaseline = "top";
+  const lh = el.fontSize * TEXT_LINE_HEIGHT;
+  const offset = (lh - el.fontSize) / 2;
+  m.lines.forEach((line, i) => ctx.fillText(line, el.x, el.y + i * lh + offset));
+}
+
+function drawImageElement(ctx: Ctx, el: ElementOf["image"], env: RenderEnv) {
+  const img = env.getImage(el.assetId);
+  if (img) {
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, el.x, el.y, el.w, el.h);
+    return;
+  }
+  ctx.fillStyle = "#f2f2f2";
+  ctx.fillRect(el.x, el.y, el.w, el.h);
+  ctx.strokeStyle = "#b3b3b3";
+  ctx.setLineDash([6, 6]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(el.x, el.y, el.w, el.h);
+}
+
+function drawMathElement(ctx: Ctx, el: MathElement) {
+  const entry = mathEntry(texSource(el));
+  if (entry.status === "ready") drawMathLayout(ctx, entry.layout, el.x, el.y, el.w, el.h, el.color);
+  else drawMathPlaceholder(ctx, el, entry.status === "error");
+}
+
+function drawLabElement(ctx: Ctx, el: LabElement, env: RenderEnv) {
+  const run = labRun(el);
+  const t = env.labTime?.(el) ?? posterTime(run);
+  // The 3D picture at the size it shows on screen (device pixels), within reason.
+  const m = ctx.getTransform();
+  const k = Math.hypot(m.a, m.b);
+  const box = labLayout(el).scene;
+  const cap = Math.min(1, 1600 / Math.max(box.w * k, box.h * k, 1));
+  const w = Math.max(16, Math.round(box.w * k * cap));
+  const h = Math.max(16, Math.round(box.h * k * cap));
+  drawLab(ctx, el, env.labFrame?.(el, t, w, h) ?? null, t);
 }
 
 /** One CSS pixel in world units, from the current transform (frames' chrome stays the same size at any zoom). */
@@ -699,3 +710,30 @@ export function makeThumbnail(data: DrawingData, env: RenderEnv): string | null 
   const jpeg = canvas.toDataURL("image/jpeg", 0.75);
   return jpeg.length <= THUMBNAIL_BUDGET ? jpeg : null;
 }
+
+// ------------------------------------------------------------ the built-in elements
+
+/** Every element type's renderer: TypeScript holds this to the full list, so a new type can't be missed. */
+const BUILT_IN: { [K in CanvasElement["type"]]: ElementRenderer<ElementOf[K]>["draw"] } = {
+  stroke: drawStrokeElement,
+  eraser: drawEraserElement,
+  line: drawLineElement,
+  rect: drawShapeElement,
+  ellipse: drawShapeElement,
+  text: drawTextElement,
+  image: drawImageElement,
+  math: drawMathElement,
+  graph: (ctx, el) => drawGraph(ctx, el),
+  gif: (ctx, el, env) => drawMedia(ctx, el, env.getMedia?.(el) ?? null),
+  video: (ctx, el, env) => drawMedia(ctx, el, env.getMedia?.(el) ?? null),
+  kanban: (ctx, el, env) => drawKanban(ctx, el, env.draggingCardId ?? null, env.kanbanFx ?? null),
+  flashcard: (ctx, el, env) => drawFlashcard(ctx, el, env.flashcardFlip?.(el.id) ?? null),
+  mindmap: (ctx, el) => drawMindmap(ctx, el),
+  theorem: (ctx, el, env) => drawTheorem(ctx, el, env.theoremNumbers?.get(el.id) ?? null),
+  code: (ctx, el) => drawCode(ctx, el),
+  lab: drawLabElement,
+  frame: (ctx, el, env) => {
+    if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
+  },
+};
+for (const [type, draw] of Object.entries(BUILT_IN)) ElementRenderers.shared.register(type as CanvasElement["type"], draw as ElementRenderer<never>["draw"]);

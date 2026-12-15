@@ -1,5 +1,5 @@
 import { LuaFactory } from "wasmoon";
-import { simulate } from "./simulate";
+import { Simulation } from "./simulate";
 import { emptyRun } from "./types";
 
 /*
@@ -19,7 +19,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; source: string }>) => {
       injectObjects: false,
       enableProxy: false,
     });
-    const run = await simulate(lua, source);
+    const run = await Simulation.run(lua, source);
     self.postMessage({ id, run });
   } catch (err) {
     self.postMessage({

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { cartHalf, sampleAt, TRACK, type Run } from "@/lib/lab/physics";
+import { cartHalf, sampleAt, type SimId, TRACK, type Run } from "@/lib/lab/physics";
 
 /*
  * The 3D scenes of the physics lab: one low-poly scene per experiment,
@@ -485,17 +485,11 @@ export function disposeScene(scene: THREE.Scene) {
   });
 }
 
-export function buildLabScene(run: Run): LabScene {
-  const s =
-    run.sim === "projectile"
-      ? projectileScene(run)
-      : run.sim === "pendulum"
-        ? pendulumScene(run)
-        : run.sim === "spring"
-          ? springScene(run)
-          : run.sim === "collision"
-            ? collisionScene(run)
-            : orbitScene(run);
-  s.scene.background = new THREE.Color(PAPER);
-  return s;
-}
+/** The built-in experiments' scenes, by experiment (registered with LabScenes in ./scenes.ts). */
+export const BUILT_IN_SCENES: Record<SimId, (run: Run) => LabScene> = {
+  projectile: projectileScene,
+  pendulum: pendulumScene,
+  spring: springScene,
+  collision: collisionScene,
+  orbit: orbitScene,
+};
