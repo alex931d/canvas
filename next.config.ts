@@ -25,12 +25,16 @@ const nextConfig: NextConfig = {
     const cached = [
       { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" },
     ];
-    return ["/covers/:path*", "/features/:path*", "/icons/:path*", "/pixel/:path*"].map((source) => ({
+    return ["/covers/:path*", "/features/:path*", "/icons/:path*", "/pixel/:path*", "/lua/:path*"].map((source) => ({
       source,
       headers: cached,
     }));
   },
   turbopack: {
+    // wasmoon (Lua for the physics lab's worker) has a Node-only branch that imports "module": never taken in a browser.
+    resolveAlias: {
+      module: { browser: "./src/lib/lab/custom/empty-module.ts" },
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

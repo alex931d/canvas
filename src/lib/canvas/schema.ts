@@ -348,7 +348,15 @@ export const mindmapElementSchema = z.object({
 /** The physics lab's experiments (src/lib/lab/physics.ts runs them). */
 export const LAB_SIMS = ["projectile", "pendulum", "spring", "collision", "orbit"] as const;
 
-/** A physics lab: a live 3D experiment with its settings, and a graph of one quantity beside it. */
+/** Most Lua a custom physics experiment can hold. */
+export const LAB_SOURCE_MAX = 20_000;
+
+/**
+ * A physics lab: a live 3D experiment with its settings, and a graph of one
+ * quantity beside it. With `source` it's a custom experiment written in Lua
+ * (src/lib/lab/custom), built with the toolbox or the code, and `sim` and
+ * `params` are unused; without it, one of the five built-in experiments.
+ */
 export const labElementSchema = z.object({
   id,
   type: z.literal("lab"),
@@ -359,8 +367,10 @@ export const labElementSchema = z.object({
   sim: z.enum(LAB_SIMS),
   /** The experiment's settings by name (the lab holds each to its range). */
   params: z.record(z.string().max(24), z.number().finite()).refine((p) => Object.keys(p).length <= 12, "Too many settings"),
+  /** A custom experiment's Lua. */
+  source: z.string().max(LAB_SOURCE_MAX).optional(),
   /** The quantity graphed beside the experiment, or "none". */
-  graph: z.string().max(24),
+  graph: z.string().max(48),
   trail: z.boolean(),
   vectors: z.boolean(),
   /** Playback speed: 0.25 to 2. */

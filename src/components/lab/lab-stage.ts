@@ -1,6 +1,9 @@
 import * as THREE from "three";
 import type { LabElement } from "@/lib/canvas/schema";
 import { labRun } from "@/lib/lab/draw";
+import type { Run } from "@/lib/lab/physics";
+import type { CustomRun } from "@/lib/lab/custom/types";
+import { buildCustomScene } from "./custom-scene";
 import { buildLabScene, type LabScene } from "./lab-scene";
 
 /*
@@ -11,7 +14,7 @@ import { buildLabScene, type LabScene } from "./lab-scene";
  * size gets the same picture again, without rendering.
  */
 
-type Entry = { key: string; scene: LabScene; out: HTMLCanvasElement; last: string; used: number };
+type Entry = { run: Run; scene: LabScene; out: HTMLCanvasElement; last: string; used: number };
 
 export class LabStage {
   private renderer: THREE.WebGLRenderer | null = null;
@@ -34,12 +37,13 @@ export class LabStage {
   frame(el: LabElement, t: number, w: number, h: number): HTMLCanvasElement | null {
     const renderer = this.getRenderer();
     if (!renderer) return null;
-    const key = `${el.sim}:${JSON.stringify(el.params)}`;
+    // Runs are kept and shared, so the same run is the same object: rebuild when it changes.
+    const run = labRun(el);
     let entry = this.entries.get(el.id);
-    if (!entry || entry.key !== key) {
+    if (!entry || entry.run !== run) {
       entry?.scene.dispose();
       const out = entry?.out ?? document.createElement("canvas");
-      entry = { key, scene: buildLabScene(labRun(el)), out, last: "", used: 0 };
+      entry = { run, scene: run.sim === "custom" ? buildCustomScene(run as CustomRun) : buildLabScene(run), out, last: "", used: 0 };
       this.entries.set(el.id, entry);
     }
     entry.used = performance.now();

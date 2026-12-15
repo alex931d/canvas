@@ -161,9 +161,16 @@ export function paramsFor(sim: SimId, saved: Record<string, number> = {}): Recor
   return out;
 }
 
-/** One experiment, run: samples at times `t`, and a column of numbers for each channel. */
+/**
+ * One experiment, run: samples at times `t`, and a column of numbers for
+ * each channel. A custom experiment (src/lib/lab/custom) brings its own
+ * quantities, clock and playback speed; the five built-in ones use SIMS.
+ */
 export type Run = {
-  sim: SimId;
+  sim: SimId | "custom";
+  quantities?: Quantity[];
+  timeScale?: number;
+  timeUnit?: string;
   params: Record<string, number>;
   t: number[];
   ch: Record<string, number[]>;
@@ -563,14 +570,22 @@ export function sampleAt(run: Run, time: number): Record<string, number> {
 
 /** The time a lab shows when it plays on its own: it loops, holding the end for a moment. */
 export function loopTime(run: Run, realSeconds: number, speed = 1): number {
-  const scale = SIMS[run.sim].timeScale * speed;
+  const scale = runTimeScale(run) * speed;
   const hold = 1.2 * scale;
   const cycle = run.duration + hold;
   const t = (realSeconds * scale) % cycle;
   return Math.min(run.duration, t);
 }
 
+/** The quantities a run can graph. */
+export const runQuantities = (run: Run): Quantity[] => run.quantities ?? (run.sim === "custom" ? [] : SIMS[run.sim].quantities);
+/** Simulated time that passes in one real second at 1×. */
+export const runTimeScale = (run: Run): number => run.timeScale ?? (run.sim === "custom" ? 1 : SIMS[run.sim].timeScale);
+/** The unit of time on the clock and graphs. */
+export const runTimeUnit = (run: Run): string => run.timeUnit ?? (run.sim === "custom" ? "s" : SIMS[run.sim].timeUnit);
+
 /** A quantity's name and unit, for a graph's axis. */
-export function quantityOf(sim: SimId, key: string): Quantity {
-  return SIMS[sim].quantities.find((q) => q.key === key) ?? SIMS[sim].quantities[0];
+export function quantityOf(run: Run, key: string): Quantity {
+  const qs = runQuantities(run);
+  return qs.find((q) => q.key === key) ?? qs[0] ?? { key, label: key, unit: "" };
 }
