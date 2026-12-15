@@ -18,6 +18,18 @@ const nextConfig: NextConfig = {
     // MAX_VIDEO_BYTES); the default 10 MB would cut them off.
     proxyClientMaxBodySize: "52mb",
   },
+  // The pictures and clips in public/ keep their names when they change, so
+  // they can't be cached for ever; a day, then refreshed in the background
+  // for a month, saves every repeat visit from fetching them again.
+  async headers() {
+    const cached = [
+      { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" },
+    ];
+    return ["/covers/:path*", "/features/:path*", "/icons/:path*", "/pixel/:path*"].map((source) => ({
+      source,
+      headers: cached,
+    }));
+  },
   turbopack: {
     rules: {
       "*.css": {

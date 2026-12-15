@@ -1,6 +1,7 @@
 import { Check, Cloud, HardDrive, Minus, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { preload } from "react-dom";
 import editorScreenshot from "@/components/landing/editor.webp";
 import { FlickerImage } from "@/components/landing/flicker-image";
 import { HeroDemo } from "@/components/landing/hero-demo";
@@ -246,6 +247,9 @@ function TogetherScene() {
 }
 
 export default function WelcomePage() {
+  // The hero's pixel street is the first thing anyone sees: fetch its still
+  // picture straight away, alongside the stylesheet.
+  preload("/pixel/street.png", { as: "image", fetchPriority: "high" });
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader account={<SignedOutLinks />} />
@@ -305,9 +309,9 @@ export default function WelcomePage() {
         {/* Four small evenings in pixel art: fireflies, a lamp in the snow, lanterns over the city, a cat at a rainy window. */}
         <section aria-hidden className="px-3 pt-3 sm:px-6" data-testid="pixel-strip">
           <div className="mx-auto grid max-w-[1392px] grid-cols-2 gap-3 lg:grid-cols-4">
-            {(["fireflies", "lamp", "lanterns", "window"] as const).map((scene, i) => (
-              <div key={i} className="overflow-hidden rounded-xl border">
-                <PixelScene scene={scene} className="aspect-square" still={20 + i * 7} />
+            {(["fireflies", "lamp", "lanterns", "window"] as const).map((scene) => (
+              <div key={scene} className="overflow-hidden rounded-xl border">
+                <PixelScene scene={scene} className="aspect-square" />
               </div>
             ))}
           </div>
