@@ -127,5 +127,7 @@ export function checkAnswer(answer: Answer, input: string | number): Verdict {
     }
     case "written":
       return { ok: false, message: "Written answers are marked by the AI." };
+    case "program":
+      return { ok: false, message: "Programs are checked by running their tests." };
   }
 }
