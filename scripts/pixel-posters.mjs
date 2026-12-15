@@ -17,7 +17,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const out = path.join(root, "public/pixel");
 // Scene names as PixelScene knows them, and the frame it starts on.
 const SCENES = {
-  street: "STREET",
+  autumn: "AUTUMN",
   hill: "HILL",
   fireflies: "FIREFLIES",
   lamp: "LAMP",

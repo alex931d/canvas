@@ -236,9 +236,9 @@ function TogetherScene() {
 }
 
 export default function WelcomePage() {
-  // The hero's pixel street is the first thing anyone sees: fetch its still
+  // The hero's pixel scene is the first thing anyone sees: fetch its still
   // picture straight away, alongside the stylesheet.
-  preload("/pixel/street.png", { as: "image", fetchPriority: "high" });
+  preload("/pixel/autumn.png", { as: "image", fetchPriority: "high" });
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader account={<SignedOutLinks />} />
@@ -247,8 +247,8 @@ export default function WelcomePage() {
         {/* ------------------------------------------------------------ hero: a piece of canvas */}
         <section aria-labelledby="hero-title" className="px-3 sm:px-6">
           <div className="relative mx-auto max-w-[1392px] overflow-hidden box" style={DOT_GRID}>
-            {/* A snowy street at night, in moving pixel art. */}
-            <PixelScene scene="street" className="h-[170px] sm:h-[250px] xl:h-[340px]" position="44% 35%" />
+            {/* An autumn lake, in moving 16-bit pixel art. */}
+            <PixelScene scene="autumn" className="h-[170px] sm:h-[250px] xl:h-[340px]" position="40% 40%" />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-12 px-5 pb-14 sm:px-12 sm:pb-20 xl:grid-cols-[minmax(0,1fr)_632px] xl:items-center xl:gap-10 xl:px-16 xl:pb-24">
               <div>
                 <div aria-hidden className="relative z-10 -mt-10 mb-8 grid size-20 place-items-center rounded-xl border bg-card text-[44px] leading-none sm:size-24 sm:text-[52px]">

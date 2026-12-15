@@ -1,4 +1,4 @@
-import { hash, type Painter, rng, type Scene } from "./engine";
+import { blob, hash, type Painter, rampAt, rng, type Scene } from "./engine";
 
 /*
  * The front page's pixel-art scenes: quiet evenings, warm windows, snow,
@@ -103,297 +103,6 @@ function fireflies(
     }
   }
 }
-
-// ------------------------------------------------------------------ hero: a snowy street at night
-
-const N = {
-  sky: [
-    "#121828",
-    "#151c30",
-    "#182138",
-    "#1c2741",
-    "#202d4a",
-    "#253454",
-    "#2a3b5e",
-  ],
-  star: "#c9d2ea",
-  starDim: "#6f7b9c",
-  moon: "#efe4c6",
-  moonShade: "#d6c8a2",
-  far: "#1a2340",
-  farLit: "#a9844a",
-  wallA: "#2b2635",
-  wallB: "#342d3f",
-  wallC: "#3c3449",
-  trim: "#211d29",
-  roof: "#c7d1e5",
-  roofShade: "#8f9bb7",
-  dark: "#1a1722",
-  lit: "#f2c46b",
-  litDeep: "#d79a4c",
-  glow: "#4a3f45",
-  snow: "#b9c5dc",
-  snowShade: "#8592ad",
-  road: "#262e43",
-  roadLine: "#3a4560",
-  post: "#0f121c",
-  lamp: "#fff0c2",
-  flake: "#eef3fb",
-  flakeFar: "#8e9ab6",
-  smoke: "#5a6482",
-  cat: "#0d0c12",
-  person: "#5b3f2f",
-};
-
-type Win = {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  id: number;
-  always?: boolean;
-  desk?: boolean;
-};
-const streetWindows: Win[] = [];
-
-function block(
-  p: Painter,
-  x: number,
-  top: number,
-  w: number,
-  wall: string,
-  floors: number,
-  cols: number,
-  ground: number,
-  idBase: number,
-) {
-  p.rect(x, top, w, ground - top, wall);
-  // A snow-capped flat roof with a little cornice.
-  p.rect(x - 1, top - 2, w + 2, 2, N.roof);
-  p.rect(x - 1, top, w + 2, 1, N.trim);
-  p.dither(x, top + 1, w, 1, N.roofShade);
-  const fh = Math.floor((ground - top - 4) / floors);
-  for (let fl = 0; fl < floors; fl++) {
-    for (let c = 0; c < cols; c++) {
-      const wx = x + 3 + Math.round((c * (w - 6)) / cols) + 1;
-      const wy = top + 4 + fl * fh;
-      const win = {
-        x: wx,
-        y: wy,
-        w: 4,
-        h: Math.min(6, fh - 3),
-        id: idBase + fl * 10 + c,
-      };
-      p.rect(win.x - 1, win.y - 1, win.w + 2, win.h + 2, N.trim);
-      p.rect(win.x, win.y, win.w, win.h, N.dark);
-      // Snow on each sill.
-      p.rect(win.x - 1, win.y + win.h, win.w + 2, 1, N.roofShade);
-      streetWindows.push(win);
-    }
-  }
-}
-
-function gable(
-  p: Painter,
-  x: number,
-  peak: number,
-  w: number,
-  wall: string,
-  ground: number,
-  id: number,
-) {
-  const eave = peak + Math.ceil(w / 2) - 2;
-  p.rect(x, eave, w, ground - eave, wall);
-  // A snowy pitched roof.
-  for (let i = 0; i <= w / 2 + 1; i++) {
-    const y = peak + i;
-    p.rect(
-      x + w / 2 - i - 1,
-      y,
-      (i + 1) * 2,
-      1,
-      i < 2 ? N.roof : (i + y) % 3 === 0 ? N.roofShade : N.roof,
-    );
-  }
-  p.rect(x - 2, eave + 1, w + 4, 1, N.roofShade);
-  // A door and two windows.
-  p.rect(x + w / 2 - 2, ground - 8, 5, 8, N.trim);
-  const wins = [
-    { x: x + 3, y: eave + 4, w: 4, h: 5, id },
-    { x: x + w - 7, y: eave + 4, w: 4, h: 5, id: id + 1 },
-  ];
-  for (const win of wins) {
-    p.rect(win.x - 1, win.y - 1, win.w + 2, win.h + 2, N.trim);
-    p.rect(win.x, win.y, win.w, win.h, N.dark);
-    p.rect(win.x - 1, win.y + win.h, win.w + 2, 1, N.roofShade);
-    streetWindows.push(win);
-  }
-}
-
-export const STREET: Scene = {
-  w: 320,
-  h: 100,
-  fps: 10,
-  still(p) {
-    streetWindows.length = 0;
-    const ground = 84;
-    p.sky(N.sky, 0, ground);
-    // The moon, with a soft halo.
-    p.halo(259, 16, 7, 14, "#2c3858");
-    p.disc(259, 16, 6, N.moon);
-    p.px(256, 14, N.moonShade);
-    p.px(261, 19, N.moonShade);
-    p.px(262, 13, N.moonShade);
-    // The far city: blocks of different heights, a few windows still lit.
-    const r = rng(7);
-    let x = 0;
-    while (x < p.w) {
-      const bw = 6 + Math.floor(r() * 12);
-      const bh = 50 + Math.floor(r() * 16);
-      p.rect(x, bh, bw, ground - bh, N.far);
-      for (let k = 0; k < 3; k++)
-        if (r() < 0.6)
-          p.px(
-            x + 1 + Math.floor(r() * (bw - 2)),
-            bh + 2 + Math.floor(r() * 14),
-            N.farLit,
-          );
-      x += bw;
-    }
-    // The street, left to right.
-    block(p, 6, 38, 50, N.wallA, 4, 4, ground, 100);
-    gable(p, 62, 44, 34, N.wallC, ground, 200);
-    block(p, 104, 26, 62, N.wallB, 5, 4, ground, 300);
-    gable(p, 204, 46, 34, N.wallA, ground, 400);
-    block(p, 246, 34, 68, N.wallC, 4, 5, ground, 500);
-    // A shop on the tall block's ground floor: a wide warm window and an awning.
-    p.rect(110, ground - 11, 50, 11, N.trim);
-    p.rect(112, ground - 9, 30, 8, "#e9b765");
-    p.dither(112, ground - 9, 30, 3, "#f3cf84");
-    for (let i = 114; i < 142; i += 6) p.rect(i, ground - 5, 3, 4, "#c58d4a");
-    p.rect(146, ground - 9, 6, 9, "#4a3a31");
-    for (let i = 0; i < 52; i++)
-      p.rect(
-        109 + i,
-        ground - 14 + (i % 2),
-        1,
-        2,
-        i % 8 < 4 ? "#7a3f3a" : "#c7d1e5",
-      );
-    p.rect(109, ground - 15, 52, 1, N.roof);
-    p.dither(110, ground, 34, 2, "#e8d29e");
-    // A snowy pine between the first block and the house.
-    for (let i = 0; i < 16; i++) {
-      const w = 1 + Math.floor(i * 0.8);
-      p.rect(
-        59 - w,
-        52 + i * 1.6,
-        w * 2 + 1,
-        2,
-        i % 4 === 0 ? N.roofShade : "#1d3033",
-      );
-      if (i % 4 === 0) p.rect(59 - w + 1, 52 + i * 1.6, w * 2 - 1, 1, N.roof);
-    }
-    p.rect(58, ground - 3, 3, 3, N.trim);
-    // A chimney on the last block.
-    p.rect(296, 26, 6, 8, N.trim);
-    p.rect(295, 25, 8, 2, N.roof);
-    // The pavement and road, banked with snow.
-    p.rect(0, ground, p.w, 6, N.snow);
-    p.dither(0, ground + 4, p.w, 2, N.snowShade);
-    p.rect(0, ground + 6, p.w, p.h - ground - 6, N.road);
-    for (let i = 4; i < p.w; i += 22) p.rect(i, ground + 11, 9, 1, N.roadLine);
-    p.rect(0, p.h - 3, p.w, 3, N.snowShade);
-    p.dither(0, p.h - 4, p.w, 1, N.snowShade);
-    // The street lamp, between the tall block and the house.
-    const lx = 184;
-    p.cone(lx + 4, 42, ground, 13, "#2f3753", "#3e4058");
-    p.rect(lx, 38, 1, ground - 38, N.post);
-    p.rect(lx - 1, ground - 2, 3, 2, N.post);
-    p.rect(lx, 38, 5, 1, N.post);
-    p.rect(lx + 3, 39, 3, 2, N.post);
-    p.rect(lx + 3, 41, 3, 1, N.lamp);
-    // A pool of light on the snow.
-    p.dither(lx - 10, ground, 30, 2, "#e6d6a8");
-    // Overhead wires, sagging between the lamp and the far poles.
-    const wire = (
-      x0: number,
-      y0: number,
-      x1: number,
-      y1: number,
-      sag: number,
-    ) => {
-      for (let x = x0; x <= x1; x++) {
-        const t = (x - x0) / (x1 - x0);
-        p.px(x, y0 + (y1 - y0) * t + sag * 4 * t * (1 - t), "#0d1019");
-      }
-    };
-    p.rect(2, 20, 1, 18, N.post);
-    p.rect(0, 20, 5, 1, N.post);
-    p.rect(316, 14, 1, 20, N.post);
-    p.rect(314, 14, 5, 1, N.post);
-    wire(2, 20, lx, 38, 6);
-    wire(4, 20, lx, 39, 9);
-    wire(lx, 38, 316, 14, 8);
-    wire(lx, 39, 318, 14, 11);
-  },
-  frame(p, f) {
-    const ground = 84;
-    stars(p, f, 3, 70, 34, N.star, N.starDim);
-    // Windows: most stay put, a few go on and off as the evening goes on.
-    for (const w of streetWindows) {
-      const slot = Math.floor((f + w.id * 7) / 90);
-      const on = w.id === 312 || hash(w.id, slot) < 0.42;
-      if (!on) continue;
-      p.rect(w.x, w.y, w.w, w.h, N.lit);
-      p.rect(w.x, w.y + w.h - 1, w.w, 1, N.litDeep);
-      if (hash(w.id, 9) < 0.5) p.rect(w.x + 1, w.y, 1, w.h - 1, N.litDeep); // a curtain
-    }
-    // The study window: someone at a desk lamp, head bent over a book.
-    const sw = streetWindows.find((w) => w.id === 312);
-    if (sw) {
-      const nod = Math.floor(f / 14) % 5 === 0 ? 1 : 0;
-      p.px(sw.x + 1, sw.y + 2 + nod, N.person);
-      p.rect(sw.x + 1, sw.y + 3 + nod, 2, sw.h - 3 - nod, N.person);
-      p.px(sw.x + 3, sw.y + 1, "#fff6d8");
-    }
-    // Chimney smoke, drifting up and to the right.
-    for (let i = 0; i < 9; i++) {
-      const life = (f * 0.25 + i * 4) % 36;
-      const sx = 299 + life * 0.45 + Math.sin((f + i * 9) * 0.1) * 1.2;
-      const sy = 24 - life * 0.6;
-      if (sy > 2) p.px(sx, sy, life > 24 ? "#343c57" : N.smoke);
-    }
-    // A cat under the lamp, tail swishing.
-    const cx = 196;
-    const cy = ground - 1;
-    p.rect(cx, cy - 4, 4, 4, N.cat);
-    p.rect(cx + 3, cy - 6, 3, 3, N.cat);
-    p.px(cx + 3, cy - 7, N.cat);
-    p.px(cx + 5, cy - 7, N.cat);
-    const t = Math.floor(f / 5) % 4;
-    const tail = [
-      [-1, -1, -2, -2, -3, -3],
-      [-1, -1, -2, -1, -3, -2],
-      [-1, 0, -2, 0, -3, -1],
-      [-1, -1, -2, -1, -3, -2],
-    ][t];
-    for (let i = 0; i < tail.length; i += 2)
-      p.px(cx + tail[i], cy + tail[i + 1], N.cat);
-    // Snow, brighter where it falls through the lamp's light.
-    snow(p, f, {
-      count: 260,
-      seed: 11,
-      near: N.flake,
-      far: N.flakeFar,
-      top: 0,
-      bottom: p.h,
-      inside: (x, y) =>
-        y > 42 && y < ground && Math.abs(x - 188) < 1 + ((y - 42) / 42) * 13,
-      bright: "#fff7dc",
-    });
-  },
-};
 
 // ------------------------------------------------------------------ small squares
 
@@ -710,5 +419,264 @@ export const HILL: Scene = {
       "#5c7f3c",
       "#d9f07c",
     );
+  },
+};
+
+// ------------------------------------------------------------------ hero: an autumn lake, 16-bit
+
+/*
+ * Peach skies and coral trees, in the 16-bit manner: every surface is a ramp
+ * of four or five tones, shaded from the upper left and dithered between
+ * steps, with darker edges instead of black outlines.
+ */
+const A = {
+  sky: ["#fbe6d3", "#fbdcc6", "#fad1b6", "#f9c5a5", "#f7b996"],
+  cloud: ["#e9a089", "#f4b597", "#fbcdae", "#ffe3cb", "#fff4e6"],
+  cloudFar: ["#eeb39d", "#f5c3a8", "#fad5bb", "#fde5d2"],
+  coral: ["#8f4048", "#b9554f", "#de7461", "#f49a7d", "#fbc2a2"],
+  orange: ["#8e4632", "#c0623a", "#e5834a", "#f7a96a", "#ffd39c"],
+  rose: ["#86405a", "#ad5a70", "#d27c8c", "#eca2aa", "#f9cbc8"],
+  gold: ["#8c5a34", "#bd7f3e", "#e1a650", "#f5c972", "#ffe6a6"],
+  lilac: ["#b98a98", "#cea0a8", "#e0b8b8", "#efcdc6"],
+  wall: ["#7c3337", "#a3463f", "#c95f4f", "#e47e66"],
+  roof: ["#4d2733", "#663341", "#80434d", "#9a5759"],
+  glass: "#ffd98c",
+  glassHi: "#fff2c8",
+  trim: "#f6e6d8",
+  water: ["#d98f8a", "#e6a29a", "#efb7a8", "#f6cbb9", "#fbddcc"],
+  shine: "#fff3e6",
+  pole: ["#6e3233", "#97483f", "#bf6551", "#de8a6c", "#f0aa8a"],
+  wire: "#a14c47",
+  bark: ["#5c2c33", "#7f3f42", "#a3574f", "#c4725f"],
+  leaf: ["#a8452f", "#d4643a", "#ee8a4a", "#fab06e", "#ffd6a0"],
+  bird: "#3b2835",
+  ground: ["#8a3f3e", "#b0574a", "#d07a5c", "#e99a75"],
+};
+const AW = 400;
+const AH = 112;
+const SHORE = 76;
+
+/** A tree top: a few shaded lumps, the biggest in the middle. */
+function canopy(p: Painter, x: number, y: number, size: number, ramp: string[], seed: number, clip = SHORE) {
+  const r = rng(seed);
+  const parts = 3 + Math.floor(r() * 3);
+  // The trunk first, peeking out under the leaves.
+  p.rect(x - 1, y + size * 0.4, 2, clip - (y + size * 0.4), ramp[0]);
+  for (let i = 0; i < parts; i++) {
+    const a = (i / parts) * Math.PI * 2 + r();
+    const d = i === 0 ? 0 : size * 0.45;
+    blob(p, x + Math.cos(a) * d * 1.1, y + Math.sin(a) * d * 0.6 - (i === 0 ? size * 0.15 : 0), size * (0.55 + r() * 0.2), size * (0.5 + r() * 0.15), ramp, (r() - 0.5) * 0.12, clip);
+  }
+}
+
+/** A cumulus cloud: lumps of different sizes heaped up, soft and flat underneath. */
+function cloud(p: Painter, x: number, y: number, w: number, ramp: string[], seed: number, big = 1) {
+  const r = rng(seed);
+  const n = Math.max(4, Math.round(w / 10));
+  const lumps: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const hump = Math.sin(t * Math.PI);
+    const rad = (5 + hump * 9 + r() * 4) * big;
+    lumps.push([x + t * w + (r() - 0.5) * 6, y - rad * 0.55 - hump * 3 * big, rad]);
+  }
+  // Back lumps first (higher, smaller), then the front row, so they overlap like heaps.
+  lumps.sort((a, b) => a[2] - b[2]);
+  for (const [cx, cy, rad] of lumps) blob(p, cx, cy, rad * 1.15, rad, ramp, 0.08, y + 2);
+}
+
+/** Wires sagging between two points. */
+function wire(p: Painter, x0: number, y0: number, x1: number, y1: number, sag: number, c: string) {
+  let last = -1;
+  for (let x = Math.round(x0); x <= x1; x++) {
+    const t = (x - x0) / (x1 - x0);
+    const y = Math.round(y0 + (y1 - y0) * t + sag * 4 * t * (1 - t));
+    if (last >= 0 && Math.abs(y - last) > 1) p.rect(x, Math.min(y, last) + 1, 1, Math.abs(y - last) - 1, c);
+    p.px(x, y, c);
+    last = y;
+  }
+}
+
+/** Where a wire is at x (to sit the bird on it). */
+const wireY = (x: number, x0: number, y0: number, x1: number, y1: number, sag: number) => {
+  const t = (x - x0) / (x1 - x0);
+  return Math.round(y0 + (y1 - y0) * t + sag * 4 * t * (1 - t));
+};
+
+const POLE = 334;
+
+export const AUTUMN: Scene = {
+  w: AW,
+  h: AH,
+  fps: 10,
+  still(p) {
+    // The sky, lighter towards the top, with soft dithered steps.
+    for (let y = 0; y < SHORE; y++) for (let x = 0; x < AW; x += 1) p.px(x, y, rampAt([...A.sky].reverse(), 1 - y / SHORE, x, y));
+    // A bank of far clouds along the horizon.
+    for (let i = 0; i < 7; i++) cloud(p, -30 + i * 66, 60 + (i % 2) * 2, 64, A.cloudFar, 50 + i, 1.25);
+    // Hills of trees, far (lilac) to near (coral and orange).
+    const r = rng(17);
+    // The hills roll: higher towards the edges, dipping behind the house.
+    const hill = (x: number) => -5 * Math.cos((x / AW) * Math.PI * 2) - 2 * Math.sin(x * 0.05);
+    for (let x = -6; x < AW + 6; x += 8) canopy(p, x + r() * 4, 54 + hill(x) + r() * 3, 7 + r() * 3, A.lilac, 100 + x);
+    for (let x = -4; x < AW + 6; x += 10) canopy(p, x + r() * 5, 60 + hill(x) * 0.7 + r() * 3, 8 + r() * 3, r() < 0.5 ? A.rose : A.coral, 200 + x);
+    for (let x = -2; x < AW + 6; x += 12) {
+      if (x > 150 && x < 214) continue; // room for the house
+      canopy(p, x + r() * 4, 66 + hill(x) * 0.4 + r() * 3, 9 + r() * 3, [A.orange, A.coral, A.gold, A.rose][Math.floor(r() * 4)], 300 + x);
+    }
+    // The house by the water: a long low cabin with a hipped roof.
+    const hx = 160;
+    const hy = 63;
+    for (let y = hy; y < SHORE - 1; y++) for (let x = hx; x < hx + 48; x++) p.px(x, y, rampAt(A.wall, 0.75 - (y - hy) / 30 - (x - hx) / 160, x, y));
+    for (let i = 0; i < 9; i++) {
+      const y = hy - 9 + i;
+      for (let x = hx - 3 + i - 6 + (8 - i); x < hx + 51 - (8 - i) + 0; x++) {
+        if (x < hx - 3 + (8 - i) * 0.9) continue;
+        p.px(x, y, rampAt(A.roof, 0.85 - i / 12 - (x - hx) / 220, x, y));
+      }
+    }
+    p.rect(hx - 3, hy - 1, 54, 1, A.roof[0]);
+    p.rect(hx + 36, hy - 13, 4, 6, A.roof[1]);
+    p.rect(hx + 35, hy - 14, 6, 1, A.roof[3]);
+    // Lit windows with pale frames, and a door.
+    for (const wx of [hx + 4, hx + 13, hx + 30, hx + 39]) {
+      p.rect(wx - 1, hy + 2, 7, 7, A.trim);
+      p.rect(wx, hy + 3, 5, 5, A.glass);
+      p.rect(wx, hy + 3, 2, 2, A.glassHi);
+      p.rect(wx + 2, hy + 3, 1, 5, A.trim);
+      p.rect(wx, hy + 5, 5, 1, A.trim);
+    }
+    p.rect(hx + 21, hy + 3, 6, 10, A.trim);
+    p.rect(hx + 22, hy + 4, 4, 9, A.wall[0]);
+    p.rect(hx - 2, SHORE - 1, 52, 1, A.wall[0]);
+    // Two small trees beside it.
+    canopy(p, hx - 8, 64, 7, A.gold, 901);
+    canopy(p, hx + 56, 65, 8, A.orange, 902);
+    // The shore, then the lake reflecting everything above it, tinted and
+    // broken by ripple lines.
+    p.rect(0, SHORE, AW, 1, A.ground[0]);
+    const g = p.g;
+    const above = g.getImageData(0, SHORE - (AH - SHORE), AW, AH - SHORE);
+    for (let y = SHORE + 1; y < AH; y++) {
+      const src = SHORE - (y - SHORE);
+      const depth = (y - SHORE) / (AH - SHORE);
+      for (let x = 0; x < AW; x++) {
+        const k = ((src - (SHORE - (AH - SHORE))) * AW + x) * 4;
+        const base = rampAt(A.water, 0.75 - depth * 0.5, x, y);
+        // Mix the reflected colour towards the water.
+        const bc = parseInt(base.slice(1), 16);
+        const mix = (c: number, b: number) => Math.round(c * 0.55 + b * 0.45);
+        const rr = mix(above.data[k], (bc >> 16) & 255);
+        const gg = mix(above.data[k + 1], (bc >> 8) & 255);
+        const bb = mix(above.data[k + 2], bc & 255);
+        p.px(x, y, `rgb(${rr},${gg},${bb})`);
+      }
+    }
+    // A low bank in the near right corner, where the pole stands.
+    for (let x = 300; x < AW; x++) {
+      const top = Math.round(104 - Math.sin(((x - 300) / 100) * Math.PI * 0.8) * 4);
+      for (let y = top; y < AH; y++) p.px(x, y, rampAt(A.ground, 1 - (y - top) / 10, x, y));
+      // Tufts of dry grass along the top.
+      if (hash(8, x) < 0.35) p.rect(x, top - 1 - Math.floor(hash(9, x) * 3), 1, 2, A.ground[3]);
+    }
+  },
+  frame(p, f) {
+    // Clouds drifting slowly across the upper sky.
+    const clouds = [
+      [20, 24, 80, 1],
+      [140, 14, 60, 2],
+      [250, 30, 96, 3],
+      [380, 18, 70, 4],
+    ] as const;
+    for (const [x0, y, w, seed] of clouds) {
+      const x = ((x0 + f * 0.12 * (1 + seed * 0.1)) % (AW + 140)) - 100;
+      cloud(p, x, y, w, A.cloud, seed);
+    }
+    // Ripples: light streaks on the water, sliding sideways.
+    for (let i = 0; i < 20; i++) {
+      const y = SHORE + 3 + Math.floor(hash(1, i) * (AH - SHORE - 5));
+      const len = 4 + Math.floor(hash(2, i) * 10);
+      const x = (hash(3, i) * AW + f * (0.3 + hash(4, i) * 0.4) * (i % 2 ? 1 : -1) + AW * 4) % AW;
+      const on = (f + i * 5) % 40 < 30;
+      if (on) p.rect(x, y, len, 1, i % 4 ? A.water[3] : A.water[4]);
+    }
+    // The telephone pole, with its crossarms and insulators.
+    const top = 4;
+    for (let y = top; y < 104; y++) for (let x = POLE - 2; x <= POLE + 2; x++) p.px(x, y, rampAt(A.pole, 0.95 - (x - (POLE - 2)) / 5 - y / 420, x, y));
+    for (const [ay, half] of [
+      [14, 18],
+      [24, 13],
+    ] as const) {
+      for (let x = POLE - half; x <= POLE + half; x++) {
+        p.px(x, ay, rampAt(A.pole, 0.8, x, ay));
+        p.px(x, ay + 1, rampAt(A.pole, 0.35, x, ay + 1));
+      }
+      for (let k = -half + 2; k <= half - 2; k += 6) {
+        p.rect(POLE + k, ay - 2, 2, 2, A.pole[4]);
+        p.px(POLE + k, ay - 3, A.pole[3]);
+      }
+    }
+    p.rect(POLE - 4, 40, 9, 6, A.pole[1]);
+    p.rect(POLE - 3, 41, 7, 4, A.pole[2]);
+    p.rect(POLE - 3, 41, 2, 1, A.pole[4]);
+    // Wires sweeping in from the left, and on to the right edge.
+    const wires = [
+      [60, 2, POLE - 16, 12, 10],
+      [0, 10, POLE - 10, 12, 14],
+      [0, 24, POLE - 4, 22, 12],
+      [POLE + 4, 12, AW, 8, 4],
+      [POLE + 10, 22, AW, 30, 5],
+    ] as const;
+    for (const [x0, y0, x1, y1, sag] of wires) wire(p, x0, y0, x1, y1, sag, A.wire);
+    // A bird on the wire, bobbing, now and then turning its head.
+    const bx = 276;
+    const by = wireY(bx, 0, 10, POLE - 10, 12, 14);
+    const bob = Math.floor(f / 7) % 6 === 0 ? 1 : 0;
+    const look = Math.floor(f / 23) % 3 === 1 ? -1 : 1;
+    p.rect(bx - 2, by - 5 + bob, 5, 4, A.bird);
+    p.rect(bx - 1, by - 6 + bob, 3, 1, A.bird);
+    p.rect(bx + look * 2, by - 8 + bob, 3, 3, A.bird);
+    p.px(bx + look * 2 + (look > 0 ? 3 : -1), by - 7 + bob, "#e8a25c");
+    p.px(bx + look * 2 + (look > 0 ? 1 : 1), by - 7 + bob, "#f7e0c8");
+    p.rect(bx - 4 * look, by - 3 + bob, 2, 1, A.bird);
+    p.px(bx - 1, by - 1, A.bird);
+    p.px(bx + 1, by - 1, A.bird);
+    // A branch reaching in from the top left, swaying a little.
+    const sway = Math.sin(f * 0.07) * 1.2;
+    const limb = (x0: number, y0: number, x1: number, y1: number, w: number) => {
+      const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const x = x0 + (x1 - x0) * t + sway * t * t;
+        const y = y0 + (y1 - y0) * t + sway * t * t * 0.5;
+        const ww = Math.max(1, Math.round(w * (1 - t * 0.6)));
+        for (let k = 0; k < ww; k++) p.px(x, y + k, rampAt(A.bark, 0.85 - k / ww, Math.round(x), Math.round(y + k)));
+      }
+    };
+    limb(-4, 2, 46, 18, 4);
+    limb(20, 10, 38, 0, 2);
+    limb(34, 15, 58, 30, 2);
+    limb(44, 17, 70, 14, 2);
+    const leaves = [
+      [40, 0, 6],
+      [50, 13, 7],
+      [62, 26, 6],
+      [70, 12, 6],
+      [26, 7, 5],
+      [58, 33, 4],
+    ] as const;
+    leaves.forEach(([x, y, r], i) => blob(p, x + sway * 0.9, y + sway * 0.4, r, r * 0.8, A.leaf, i % 2 ? 0.05 : -0.05));
+    // Leaves falling, tumbling as they go.
+    for (let i = 0; i < 12; i++) {
+      const sp = 0.25 + hash(5, i) * 0.25;
+      const span = AH + 20;
+      const y = ((hash(6, i) * span + f * sp) % span) - 10;
+      const x = (hash(7, i) * AW + f * 0.35 + Math.sin(f * 0.1 + i) * 6) % AW;
+      const flip = Math.floor(f / 4 + i) % 2;
+      const c = A.leaf[1 + (i % 3)];
+      p.px(x, y, c);
+      p.px(x + (flip ? 1 : -1), y + 1, c);
+      if (i % 2) p.px(x + 1, y, A.leaf[4]);
+    }
   },
 };

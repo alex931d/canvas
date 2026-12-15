@@ -3,10 +3,10 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { paint, Painter } from "./engine";
-import { FIREFLIES, HILL, LAMP, LANTERNS, STREET, WINDOW } from "./scenes";
+import { AUTUMN, FIREFLIES, HILL, LAMP, LANTERNS, WINDOW } from "./scenes";
 
 const SCENES = {
-  street: STREET,
+  autumn: AUTUMN,
   hill: HILL,
   fireflies: FIREFLIES,
   lamp: LAMP,
@@ -14,6 +14,8 @@ const SCENES = {
   window: WINDOW,
 };
 export type SceneName = keyof typeof SCENES;
+/** What shows behind a scene for the moment before its still arrives. */
+const BACKDROP: Partial<Record<SceneName, string>> = { autumn: "#fad1b6" };
 
 /**
  * A pixel-art scene on a tiny canvas, scaled up crisply and cropped to fill
@@ -92,7 +94,7 @@ export function PixelScene({
       // away, before the script that animates the scene has loaded.
       style={{
         objectPosition: position,
-        backgroundColor: "#14182a",
+        backgroundColor: BACKDROP[name] ?? "#14182a",
         backgroundImage: `url(/pixel/${name}.png)`,
         backgroundSize: "cover",
         backgroundPosition: position,
