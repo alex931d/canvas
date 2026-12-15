@@ -186,6 +186,42 @@ export class Painter {
   }
 }
 
+/** The 4×4 ordered-dither (Bayer) thresholds, for 16-bit style shading between colour steps. */
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+
+/**
+ * A colour from a ramp (dark to light) for a brightness `v` from 0 to 1,
+ * dithered between neighbouring steps with the ordered pattern at (x, y):
+ * smooth shading in a handful of colours, the 16-bit way.
+ */
+export function rampAt(ramp: string[], v: number, x: number, y: number) {
+  const t = Math.max(0, Math.min(0.9999, v)) * (ramp.length - 1);
+  const base = Math.floor(t);
+  const up = t - base > BAYER[(y & 3) * 4 + (x & 3)] ? 1 : 0;
+  return ramp[Math.min(ramp.length - 1, base + up)];
+}
+
+/**
+ * A round, shaded lump (an ellipse) lit from the upper left: clouds, tree
+ * tops, bunches of leaves. `bias` brightens or darkens it as a whole.
+ */
+export function blob(p: Painter, cx: number, cy: number, rx: number, ry: number, ramp: string[], bias = 0, clipBottom = Infinity) {
+  const lx = -0.55;
+  const ly = -0.75;
+  for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+    if (y > clipBottom) break;
+    for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      const nx = (x - cx) / rx;
+      const ny = (y - cy) / ry;
+      const d = nx * nx + ny * ny;
+      if (d > 1) continue;
+      const nz = Math.sqrt(1 - d);
+      const light = -(nx * lx + ny * ly) * 0.5 + nz * 0.45 + 0.12 + bias;
+      p.px(x, y, rampAt(ramp, light, x, y));
+    }
+  }
+}
+
 /** Paint a scene's frame `f` onto a context the scene's size. */
 export function paint(
   g: Ctx,
