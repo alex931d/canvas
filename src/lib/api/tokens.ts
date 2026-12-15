@@ -37,7 +37,7 @@ export type ApiUser = { id: string; name: string; tokenId: string };
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 export function tokenNameProblem(name: string): string | null {
-  if (!name) return "Give the token a name, like “desktop assistants”.";
+  if (!name) return "Give the token a name, like “My assistant”.";
   if (name.length > 60) return "Keep the name to 60 characters.";
   return null;
 }
@@ -90,7 +90,7 @@ export async function apiUserFrom(request: Request): Promise<ApiUser | Response>
   const header = request.headers.get("authorization") ?? "";
   const token = header.match(/^Bearer\s+(\S+)$/i)?.[1] ?? "";
   if (!TOKEN_PATTERN.test(token)) {
-    return json(401, "Send your API token as “Authorization: Bearer stb_…”. Make one in Settings, under API and AI assistant.");
+    return json(401, "Send your API token as “Authorization: Bearer stb_…”. Make one in Settings, under API and assistants.");
   }
   const [row] = await db
     .select({ tokenId: apiTokens.id, lastUsedAt: apiTokens.lastUsedAt, id: users.id, name: users.name })

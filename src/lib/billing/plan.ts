@@ -133,6 +133,6 @@ export const MEMBERSHIP_INCLUDES = [
   "Geometry, trig, matrices, groups, circuits, free-body diagrams and proof tools, and worksheets with answer keys",
   "Chemistry tools and flashcards",
   "Drawing live with others, with a chat beside the drawing, and team workspaces with progress charts",
-  "AI assistant drawing on your canvas, through the assistant plugin or desktop assistants",
+  "An AI assistant drawing on your canvas, through the Studiables MCP server",
   "Cancel any time",
 ] as const;

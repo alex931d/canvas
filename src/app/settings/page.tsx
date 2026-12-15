@@ -33,7 +33,7 @@ async function HeaderUser() {
   return <HeaderUserMenu user={user} className="md:hidden" />;
 }
 
-/** Your name and picture, how you log in, how drawings and to-do boards animate, and API tokens for AI assistant. */
+/** Your name and picture, how you log in, how drawings and to-do boards animate, and API tokens for AI assistants. */
 export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
@@ -138,7 +138,7 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
         className="@container scroll-mt-6 rounded-xl bg-card p-5 md:p-8"
       >
         <h2 id="api-title" className="mb-6 text-xl font-bold">
-          API and AI assistant
+          API and assistants
         </h2>
         {membership.isMember ? <ApiTokensSection initial={tokens} origin={origin} /> : <ApiTokensForMembers />}
       </Reveal>

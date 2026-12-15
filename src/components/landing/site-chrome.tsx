@@ -149,13 +149,13 @@ export function SiteFooter() {
             Courses
           </Link>
           <Link
-            href="/assistant"
+            href="/assistants"
             className={cn(
               navLink,
               "",
             )}
           >
-            AI assistant
+            AI assistants
           </Link>
           <Link
             href="/pricing"

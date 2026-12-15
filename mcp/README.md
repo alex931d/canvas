@@ -1,50 +1,26 @@
-# Studiables for AI assistant
+# Studiables MCP server
 
-This is an MCP server that lets AI assistant draw on your Studiables canvas. Ask
-AI assistant to explain something, and it can put the equations, chemistry, graphs,
-notes, diagrams, to-do boards and slides straight onto a drawing. If you have
-the drawing open, you see them appear as AI assistant adds them.
+This is an MCP server that lets an AI assistant draw on your Studiables canvas.
+Ask your assistant to explain something, and it can put the equations,
+chemistry, graphs, notes, diagrams, to-do boards and slides straight onto a
+drawing. If you have the drawing open, you see them appear as it adds them.
 
-It works with coding assistants, desktop assistants and any other MCP client. It needs a
-Studiables membership and Node.js 18 or later.
+It works with any assistant that can use MCP servers. It needs a Studiables
+membership and Node.js 18 or later.
 
 ## Set it up
 
 ### 1. Make an API token
 
-In Studiables, open **Settings › API and AI assistant**, give the token a name (like
-"desktop assistants") and select **Make token**.
+In Studiables, open **Settings › API and assistants**, give the token a name
+(like "My assistant") and select **Make token**.
 
-The token is shown once. Studiables fills it into the setup lines below for
-you, so you can copy them from there.
+The token is shown once. Studiables fills it into the setup below for you, so
+you can copy it from there.
 
-### 2. Add the server to AI assistant
+### 2. Add the server to your assistant
 
-**coding assistants**: run this in a terminal, with your token and the address of
-your Studiables site:
-
-```bash
-assistant mcp add --env STUDIABLES_TOKEN=stb_your_token --env STUDIABLES_URL=https://your-studiables-site --scope user studiables -- npx -y github:alex931d/canvas#mcp
-```
-
-`--scope user` makes Studiables available in every project. Leave it out to add
-it to the current project only. Check it's connected with `assistant mcp list`, or
-`/mcp` inside coding assistants.
-
-**assistant plugin**: instead of the command above, you can install the
-Studiables plugin, which also teaches AI assistant to lay out good study notes
-(`/studiables:draw <topic>`). Run these in coding assistants:
-
-```
-/plugin marketplace add alex931d/canvas
-/plugin install studiables@studiables
-```
-
-It asks for your token when you enable it and keeps it in your system's
-secure storage. Change it later with `/plugin configure studiables@studiables`.
-
-**desktop assistants**: open **Settings › Developer › Edit Config** and add
-`studiables` to `mcpServers` in `mcp.json`:
+Open your assistant's MCP settings and add `studiables` to `mcpServers`:
 
 ```json
 {
@@ -61,17 +37,16 @@ secure storage. Change it later with `/plugin configure studiables@studiables`.
 }
 ```
 
-Then quit and reopen desktop assistants.
-
-**Other MCP clients**: run `npx -y github:alex931d/canvas#mcp` as a stdio
-server with the two environment variables set.
+Then restart the assistant. Assistants that add servers another way need the
+same things: run `npx -y github:alex931d/canvas#mcp` as a stdio server with
+the two environment variables set.
 
 | Variable           | What it is                                                     |
 | ------------------ | -------------------------------------------------------------- |
 | `STUDIABLES_TOKEN` | Your API token. Required.                                      |
 | `STUDIABLES_URL`   | Your Studiables site. Defaults to `https://studiables.com`.    |
 
-### 3. Ask AI assistant to draw
+### 3. Ask it to draw
 
 For example:
 
@@ -80,20 +55,20 @@ For example:
 - "Make three slides introducing Newton's laws, one law per slide, each with an equation and a diagram."
 - "Read my Revision drawing and add a to-do board for the topics I haven't covered yet."
 
-AI assistant shares the drawing's link when it's done.
+The assistant shares the drawing's link when it's done.
 
-## What AI assistant can do
+## What the assistant can do
 
 | Tool              | What it does                                                                 |
 | ----------------- | ---------------------------------------------------------------------------- |
 | `list_drawings`   | Lists your drawings and the ones shared with you.                            |
 | `create_drawing`  | Makes a new drawing in your account.                                         |
-| `read_drawing`    | Describes what's on a drawing, so AI assistant can add to it or change it.         |
+| `read_drawing`    | Describes what's on a drawing, so the assistant can add to it or change it.  |
 | `add_to_drawing`  | Puts items on a drawing (see below).                                         |
 | `update_elements` | Moves elements, or changes their text, equation, color or size.              |
-| `delete_elements` | Removes elements by id. AI assistant is told to delete only what you ask it to.    |
+| `delete_elements` | Removes elements by id. It's told to delete only what you ask it to.         |
 
-AI assistant can only reach drawings you can reach. On a drawing shared with you as
+The assistant can only reach drawings you can reach. On a drawing shared with you as
 view only, it can read but not change anything.
 
 ## Items
@@ -180,7 +155,7 @@ A token can read and change every drawing you can. Treat it like a password:
 
 - Don't commit it or paste it into shared documents.
 - Make one token per app, so you can revoke one without affecting the others.
-- Revoke a token in **Settings › API and AI assistant** if it leaks. It stops working at once.
+- Revoke a token in **Settings › API and assistants** if it leaks. It stops working at once.
 
 Studiables stores only a hash of each token, so it can't show you a token
 again. If you lose one, revoke it and make a new one.
@@ -203,7 +178,7 @@ client's setup, in place of `npx -y github:alex931d/canvas#mcp`.
 - **"STUDIABLES_TOKEN isn't set"**: the token isn't in the server's environment. Check the `env` in your setup, then restart the client.
 - **"That API token isn't valid"**: the token was revoked or mistyped. Make a new one.
 - **"Couldn't reach …"** or **"something that isn't JSON"**: check `STUDIABLES_URL`. It's the address of the site, without `/api`.
-- **desktop assistants doesn't show the tools**: check that `node --version` is 18 or later, and that `npx` runs in a terminal. Then quit and reopen desktop assistants.
+- **The assistant doesn't show the tools**: check that `node --version` is 18 or later, and that `npx` runs in a terminal. Then quit and reopen the assistant.
 
 The server's code is on the [`main` branch](https://github.com/alex931d/canvas/tree/main/mcp),
 in `mcp/`. This branch is generated from that folder.

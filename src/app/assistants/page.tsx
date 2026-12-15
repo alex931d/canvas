@@ -3,16 +3,13 @@ import Link from "next/link";
 import { CanvasCta, Faq, refLink, ReferenceShell, RefSection } from "@/components/reference/page-shell";
 
 export const metadata: Metadata = {
-  title: "Use AI assistant with Studiables: setup and how to use it",
+  title: "Use an AI assistant with Studiables: setup and how to use it",
   description:
-    "Connect AI assistant to your Studiables canvas with the assistant plugin or the MCP server for desktop assistants. AI assistant then draws typeset equations, chemistry, graphs, notes, diagrams and slides straight onto your drawings.",
-  alternates: { canonical: "/assistant" },
+    "Connect an AI assistant to your Studiables canvas with the Studiables MCP server. It then draws typeset equations, chemistry, graphs, notes, diagrams and slides straight onto your drawings.",
+  alternates: { canonical: "/assistants" },
 };
 
-const PLUGIN = "/plugin marketplace add alex931d/canvas\n/plugin install studiables@studiables";
-const ASSISTANT_CODE =
-  "assistant mcp add --env STUDIABLES_TOKEN=stb_your_token --env STUDIABLES_URL=https://studiables.com --scope user studiables -- npx -y github:alex931d/canvas#mcp";
-const DESKTOP = JSON.stringify(
+const CONFIG = JSON.stringify(
   {
     mcpServers: {
       studiables: {
@@ -54,7 +51,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 const TOOLS = [
   ["list_drawings", "Finds your drawings and the ones shared with you."],
   ["create_drawing", "Makes a new drawing in your account."],
-  ["read_drawing", "Reads what's on a drawing, so AI assistant can add to it or change it."],
+  ["read_drawing", "Reads what's on a drawing, so the assistant can add to it or change it."],
   ["add_to_drawing", "Puts text, equations, chemistry, graphs, notes, shapes, arrows, to-do boards and slides on a drawing."],
   ["update_elements", "Moves things, or changes their text, equation, color or size."],
   ["delete_elements", "Removes things, only when you ask."],
@@ -67,13 +64,13 @@ const PROMPTS = [
   "Read my Revision drawing and add a to-do board for the topics I haven't covered yet.",
 ];
 
-export default function AI assistantSetupPage() {
+export default function AssistantSetupPage() {
   return (
     <ReferenceShell
-      title="Use AI assistant with Studiables"
+      title="Use an AI assistant with Studiables"
       cover="night"
       icon="🤖"
-      intro="Connect AI assistant to your Studiables account and ask it to explain something: it puts typeset equations, chemistry, graphs, notes and diagrams straight onto your drawing. If the drawing is open, you watch them appear."
+      intro="Connect an AI assistant to your Studiables account and ask it to explain something: it puts typeset equations, chemistry, graphs, notes and diagrams straight onto your drawing. If the drawing is open, you watch them appear."
     >
       <RefSection id="need" title="What you need">
         <ul>
@@ -85,7 +82,7 @@ export default function AI assistantSetupPage() {
             .
           </li>
           <li>
-            coding assistants or the desktop assistants app, and{" "}
+            An AI assistant that can use MCP servers (most desktop and coding assistants can), and{" "}
             <a href="https://nodejs.org" className={refLink} rel="noreferrer" target="_blank">
               Node.js
             </a>{" "}
@@ -100,39 +97,30 @@ export default function AI assistantSetupPage() {
             <p>
               On Studiables, open{" "}
               <Link href="/settings#api" className={refLink}>
-                Settings › API and AI assistant
+                Settings › API and assistants
               </Link>
-              , give the token a name like &ldquo;coding assistants&rdquo;, and select <strong>Make token</strong>. It starts
+              , give the token a name like &ldquo;My assistant&rdquo;, and select <strong>Make token</strong>. It starts
               with <code className="font-mono">stb_</code> and is shown only once, already filled into the setup lines
               there, so copy them from that page.
             </p>
           </Step>
 
-          <Step n={2} title="Add Studiables to AI assistant">
+          <Step n={2} title="Add Studiables to your assistant">
             <p>
-              <strong>assistant plugin (recommended).</strong> Run these in coding assistants, one at a time. It asks for
-              your token when you enable the plugin and keeps it in your system&rsquo;s secure storage. The plugin also
-              teaches AI assistant to lay out good study notes.
+              Open your assistant&rsquo;s MCP settings (often a file called something like{" "}
+              <code className="font-mono">mcp.json</code>, under Settings › Developer or Settings › MCP), add this
+              with your token, then restart the assistant:
             </p>
-            <Code>{PLUGIN}</Code>
+            <Code>{CONFIG}</Code>
             <p>
-              <strong>coding assistants without the plugin.</strong> Run this in a terminal, with your token:
+              Assistants that add servers from a terminal need the same three things: the command{" "}
+              <code className="font-mono">npx -y github:alex931d/canvas#mcp</code> and the two settings{" "}
+              <code className="font-mono">STUDIABLES_TOKEN</code> and <code className="font-mono">STUDIABLES_URL</code>.
             </p>
-            <Code>{ASSISTANT_CODE}</Code>
-            <p>
-              <strong>desktop assistants.</strong> Open Settings › Developer › Edit Config, add this to{" "}
-              <code className="font-mono">mcp.json</code> with your token, then quit and reopen
-              desktop assistants:
-            </p>
-            <Code>{DESKTOP}</Code>
           </Step>
 
-          <Step n={3} title="Ask AI assistant to draw">
-            <p>
-              Ask in plain words. In coding assistants with the plugin you can also run{" "}
-              <code className="font-mono">/studiables:draw</code> followed by a topic. AI assistant shares the
-              drawing&rsquo;s link when it&rsquo;s done.
-            </p>
+          <Step n={3} title="Ask it to draw">
+            <p>Ask in plain words. It shares the drawing&rsquo;s link when it&rsquo;s done.</p>
             <ul>
               {PROMPTS.map((p) => (
                 <li key={p}>&ldquo;{p}&rdquo;</li>
@@ -142,7 +130,7 @@ export default function AI assistantSetupPage() {
         </ol>
       </RefSection>
 
-      <RefSection id="tools" title="What AI assistant can do" wide>
+      <RefSection id="tools" title="What the assistant can do" wide>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] border-collapse text-left">
             <thead className="text-sm text-grey-500">
@@ -162,7 +150,7 @@ export default function AI assistantSetupPage() {
           </table>
         </div>
         <p className="max-w-[68ch]">
-          AI assistant can only reach drawings you can. On a drawing shared with you as view only, it can read but not
+          The assistant can only reach drawings you can. On a drawing shared with you as view only, it can read but not
           change anything.
         </p>
       </RefSection>
@@ -172,7 +160,7 @@ export default function AI assistantSetupPage() {
           <li>A token can read and change every drawing you can, so treat it like a password.</li>
           <li>Make one token per app, so you can revoke one without affecting the others.</li>
           <li>
-            If a token leaks, revoke it in Settings › API and AI assistant. It stops working at once. Studiables stores only
+            If a token leaks, revoke it in Settings › API and assistants. It stops working at once. Studiables stores only
             a scrambled copy, so it can&rsquo;t show you a token again; make a new one instead.
           </li>
         </ul>
@@ -182,20 +170,20 @@ export default function AI assistantSetupPage() {
         <Faq
           items={[
             {
-              q: "AI assistant says the token isn't valid",
-              a: "It was revoked or mistyped. Make a new one in Settings and update it: in the plugin with /plugin configure studiables@studiables, otherwise in your coding assistants command or Desktop config.",
+              q: "The assistant says the token isn't valid",
+              a: "It was revoked or mistyped. Make a new one in Settings and put it in your assistant's MCP settings instead of the old one.",
             },
             {
-              q: "AI assistant says the membership has ended",
+              q: "The assistant says the membership has ended",
               a: "The API only works for members. Rejoin on the membership page and the same token works again.",
             },
             {
-              q: "desktop assistants doesn't show the Studiables tools",
-              a: "Check that node --version in a terminal says 18 or later, and that the config file is valid JSON. Then quit desktop assistants fully and reopen it.",
+              q: "The assistant doesn't show the Studiables tools",
+              a: "Check that node --version in a terminal says 18 or later, and that the settings file is valid JSON. Then quit the assistant fully and reopen it.",
             },
             {
               q: "Nothing appears on my open drawing",
-              a: "Check AI assistant used the drawing you have open: ask it to list your drawings. Items go below what's already there, so scroll down or zoom out.",
+              a: "Check the assistant used the drawing you have open: ask it to list your drawings. Items go below what's already there, so scroll down or zoom out.",
             },
             {
               q: "Can I call the API myself?",
@@ -206,7 +194,7 @@ export default function AI assistantSetupPage() {
       </RefSection>
 
       <CanvasCta>
-        You can also work on your own, without AI assistant: draw by hand, typeset equations and graph functions on an
+        You can also work on your own, without an assistant: draw by hand, typeset equations and graph functions on an
         infinite canvas. Free in your browser, no account needed.
       </CanvasCta>
     </ReferenceShell>
