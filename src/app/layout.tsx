@@ -10,6 +10,7 @@ import "./globals.css";
 import { SIDEBAR_KEY } from "@/components/app-sidebar-key";
 import { TipProvider, Toaster } from "@/components/kit";
 import { MotionProvider } from "@/components/motion/provider";
+import { ServiceWorker } from "@/components/offline/service-worker";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 
 export const metadata: Metadata = {
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TipProvider>{children}</TipProvider>
         </MotionProvider>
         <Toaster />
+        <ServiceWorker />
         {/* Analytics (Umami): empty until UMAMI_WEBSITE_ID is set on the server. */}
         <Script src="/analytics.js" strategy="afterInteractive" />
       </body>

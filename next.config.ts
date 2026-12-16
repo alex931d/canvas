@@ -25,10 +25,14 @@ const nextConfig: NextConfig = {
     const cached = [
       { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=2592000" },
     ];
-    return ["/covers/:path*", "/features/:path*", "/icons/:path*", "/pixel/:path*", "/lua/:path*"].map((source) => ({
-      source,
-      headers: cached,
-    }));
+    return [
+      ...["/covers/:path*", "/features/:path*", "/icons/:path*", "/pixel/:path*", "/lua/:path*"].map((source) => ({
+        source,
+        headers: cached,
+      })),
+      // The offline service worker: always checked for a new version.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+    ];
   },
   turbopack: {
     // wasmoon (Lua for the physics lab's worker) has a Node-only branch that imports "module": never taken in a browser.

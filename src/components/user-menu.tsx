@@ -9,6 +9,7 @@ import { setDecorationsHidden, useSeasonState } from "@/components/seasonal/seas
 import { can, type Role } from "@/lib/auth/roles";
 import { THEME_INFO } from "@/lib/seasons";
 import { clearLocalDataOnSignOut } from "@/lib/local-store/sign-out";
+import { forgetAccountOffline } from "@/lib/offline/boards";
 import { useBrowserAvatar } from "@/lib/profile/browser-profile";
 import { ThemeMenuItems } from "@/components/theme-picker";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function useSignOut(user: MenuUser) {
   const run = () =>
     start(async () => {
       const { keptUnsynced } = await clearLocalDataOnSignOut(user.id);
+      await forgetAccountOffline();
       if (keptUnsynced > 0) {
         toast.info(
           `${keptUnsynced} drawing${keptUnsynced === 1 ? " has" : "s have"} changes that haven't synced yet. They stay in this browser and sync when you sign in again.`,

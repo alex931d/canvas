@@ -183,6 +183,13 @@
       "when": 1796878865958,
       "tag": "0025_learn_courses",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797388381164,
+      "tag": "0026_course_certificates",
+      "breakpoints": true
     }
   ]
 }
