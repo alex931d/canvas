@@ -1,4 +1,4 @@
-import { ArrowLeft, PlayCircle } from "lucide-react";
+import { ArrowLeft, Award, PlayCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { io } from "next/cache";
 import Link from "next/link";
@@ -14,6 +14,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { confirmCheckout } from "@/lib/learn/billing";
 import { courseById, courseSize } from "@/lib/learn/catalog";
+import { issueIfComplete } from "@/lib/learn/certificates";
 import { courseProgress, ownsCourse } from "@/lib/learn/data";
 import { COURSE_PRICE } from "@/lib/learn/types";
 import { coverUrl } from "@/lib/space/shared";
@@ -54,6 +55,11 @@ async function CoursePage({
   ).length;
   const nextLesson =
     course.lessons.find((l) => !progress.get(l.id)?.done) ?? course.lessons[0];
+  // Finished: the certificate (issued now if it somehow wasn't yet).
+  const certificate =
+    owned && doneCount === course.lessons.length
+      ? await issueIfComplete(user.id, course.id)
+      : null;
   return (
     <>
       <div className="mx-auto w-full max-w-[1000px] px-4 pt-6 md:px-10 md:pt-8">
@@ -116,6 +122,22 @@ async function CoursePage({
               className="box grid gap-3 px-5 py-5"
               data-testid="course-buy-box"
             >
+              {certificate ? (
+                <Link
+                  href={`/certificates/${certificate.id}`}
+                  className="flex items-center gap-3 rounded-lg border border-green bg-muted px-4 py-3"
+                  data-testid="course-certificate"
+                >
+                  <Award className="size-7 shrink-0 text-green" aria-hidden />
+                  <span className="grid">
+                    <span className="font-semibold">You finished this course</span>
+                    <span className="text-sm text-grey-500">
+                      See your certificate
+                      {certificate.shared ? " (shared)" : ""}
+                    </span>
+                  </span>
+                </Link>
+              ) : null}
               {owned ? (
                 <>
                   <p

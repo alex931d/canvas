@@ -986,5 +986,30 @@ export const lessonProgress = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.courseId, t.lessonId] }), index("lesson_progress_user_course_idx").on(t.userId, t.courseId)],
 ).enableRLS();
 
+/**
+ * A certificate for finishing a Learn course: every lesson done and every
+ * chapter test passed. Its id is the unguessable code in its link
+ * (/certificates/<id>), which only works while the owner shares it.
+ */
+export const courseCertificates = pgTable(
+  "course_certificates",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    courseId: text("course_id").notNull(),
+    /** The name printed on it; the owner can change it. */
+    name: text("name").notNull(),
+    /** The chapter tests' scores when it was issued, by lesson id: right and total. */
+    scores: jsonb("scores").$type<Record<string, { right: number; total: number }>>().notNull().default({}),
+    /** Anyone with the link can see it. Off until the owner shares it. */
+    shared: boolean("shared").notNull().default(false),
+    issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("course_certificates_user_course_idx").on(t.userId, t.courseId)],
+).enableRLS();
+
 export type CoursePurchase = typeof coursePurchases.$inferSelect;
 export type LessonProgressRow = typeof lessonProgress.$inferSelect;
+export type CourseCertificate = typeof courseCertificates.$inferSelect;

@@ -1,20 +1,6 @@
 "use client";
 
-import {
-  BookOpenText,
-  Columns3,
-  Copy,
-  GalleryVerticalEnd,
-  GraduationCap,
-  Lock,
-  MessageCircleQuestion,
-  Network,
-  Pencil,
-  Play,
-  Repeat2,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { BookOpenText, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, Lock, MessageCircleQuestion, Network, Pencil, Play, Repeat2, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/kit";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { CanvasElement, FlashcardElement, KanbanElement } from "@/lib/canvas/schema";
@@ -36,6 +22,7 @@ export function SelectionToolbar({
   onCheck,
   checkLocked = false,
   onFlashcard,
+  onExport,
   onAskAi,
   askLocked = false,
   onPresent,
@@ -62,6 +49,8 @@ export function SelectionToolbar({
   /** Part of the membership, which this person doesn't have: Check math offers it. */
   checkLocked?: boolean;
   onFlashcard?: () => void;
+  /** Save a picture or PDF of what's selected (offered for mind maps and frames). */
+  onExport?: () => void;
   /** Ask the AI chat about what's selected. */
   onAskAi?: () => void;
   askLocked?: boolean;
@@ -130,6 +119,11 @@ export function SelectionToolbar({
         >
           <MessageCircleQuestion /> Ask AI
           {askLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
+        </Button>
+      ) : null}
+      {onExport && (el?.type === "mindmap" || el?.type === "frame") ? (
+        <Button size="sm" variant="ghost" onClick={onExport} title="Save a picture or PDF of this" data-testid="export-selection">
+          <Download /> Export
         </Button>
       ) : null}
       {onFlashcard && el?.type !== "frame" && el?.type !== "flashcard" ? (

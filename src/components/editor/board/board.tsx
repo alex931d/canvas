@@ -142,6 +142,7 @@ export function Board({
   onPointerWorld,
   onSelectionChange,
   onMakeFlashcard,
+  onExportSelection,
   onAskAi,
   askAiLocked = false,
   onTracePicture,
@@ -191,6 +192,8 @@ export function Board({
   onSelectionChange?: (ids: string[]) => void;
   /** Capture the selection as a picture and start a flashcard from it. */
   onMakeFlashcard?: (capture: FlashcardCapture) => void;
+  /** Open the export dialog for what's selected. */
+  onExportSelection?: () => void;
   /** Ask the AI chat about a picture of what's selected (or inside a lasso loop). */
   onAskAi?: (capture: ChatCapture) => void;
   askAiLocked?: boolean;
@@ -2067,6 +2070,7 @@ export function Board({
           onCheck={checkSelection}
           checkLocked={mathCheckLocked}
           onFlashcard={onMakeFlashcard ? () => void makeFlashcard() : undefined}
+          onExport={onExportSelection}
           onAskAi={onAskAi ? askAi : undefined}
           askLocked={askAiLocked}
           onPresent={onPresentFrame}

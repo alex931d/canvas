@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   Check,
   Lightbulb,
   MessageCircleQuestion,
@@ -118,6 +119,16 @@ export function LessonPlayer({
 
   // Save progress (a moment after it changes).
   const saved = useRef("");
+  const [certificate, setCertificate] = useState<string | null>(null);
+  const finishedCourse = certificate ? (
+    <Link
+      href={`/certificates/${certificate}`}
+      className="mx-auto flex items-center gap-2 rounded-lg border border-green bg-muted px-4 py-3 font-semibold"
+      data-testid="course-certificate-link"
+    >
+      <Award className="size-5 text-green" aria-hidden /> You finished {course.title}! See your certificate
+    </Link>
+  ) : null;
   useEffect(() => {
     const payload = JSON.stringify({
       course: course.id,
@@ -133,7 +144,11 @@ export function LessonPlayer({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: payload,
-      });
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        // The last lesson done finishes the course: there's a certificate.
+        .then((j: { certificate?: string | null } | null) => j?.certificate && setCertificate(j.certificate))
+        .catch(() => {});
     }, 400);
     return () => clearTimeout(t);
   }, [course.id, lesson.id, furthest, answers, done]);
@@ -170,6 +185,7 @@ export function LessonPlayer({
             ? "That chapter is yours."
             : `You need ${Math.round(score.passMark * 100)}% to pass. Look back over the questions you missed, then try again.`}
         </p>
+        {finishedCourse}
         <div className="flex flex-wrap justify-center gap-2">
           <Button
             variant="secondary"
@@ -214,6 +230,7 @@ export function LessonPlayer({
             ? ` Quiz: ${score.right} of ${score.total}.`
             : ""}
         </p>
+        {finishedCourse}
         <div className="flex flex-wrap justify-center gap-2">
           <Button
             variant="secondary"

@@ -24,6 +24,7 @@ import {
   BookOpenText,
   GraduationCap,
   GalleryHorizontalEnd,
+  WifiOff,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -61,7 +62,9 @@ import { mathCheckSchema, type MathCheck } from "@/lib/ai/math-check-schema";
 import { slidesOf } from "@/lib/canvas/geometry";
 import { AssetCache, inspectGif } from "@/lib/canvas/images";
 import { reorderSlides } from "@/lib/canvas/present";
-import { exportRegion, makeThumbnail, renderRegion, type RenderEnv } from "@/lib/canvas/render";
+import { makeThumbnail, type RenderEnv } from "@/lib/canvas/render";
+import { ExportDialog } from "./export-dialog";
+import { rememberBoard } from "@/lib/offline/boards";
 import {
   assetIdsOf,
   drawingDataSchema,
@@ -241,6 +244,11 @@ export function CanvasEditor({
   const [style, setStyle] = useState<Style>(DEFAULT_STYLE);
 
   const [title, setTitle] = useState(initialTitle);
+  // This board opens offline next time (the service worker keeps its page):
+  // list it on the offline page.
+  useEffect(() => {
+    rememberBoard(browser ? `/local/${id}` : `/drawings/${id}`, title);
+  }, [browser, id, title]);
   const [savedTitle, setSavedTitle] = useState(initialTitle);
   const titleFocused = useRef(false);
 
@@ -269,11 +277,25 @@ export function CanvasEditor({
   const syncRef = useRef<DrawingSync | null>(null);
   const readOnlyRef = useRef(readOnly);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(INITIAL_STATUS);
+  // Out of touch with the server: offline, or connected to a network that
+  // doesn't reach it (lecture-hall Wi-Fi) for more than a few seconds.
+  const [cutOff, setCutOff] = useState(false);
+  const away = syncStatus.connection === "offline" || syncStatus.connection === "connecting";
+  useEffect(() => {
+    if (!away) {
+      const t = setTimeout(() => setCutOff(false), 0);
+      return () => clearTimeout(t);
+    }
+    const t = setTimeout(() => setCutOff(true), syncStatus.connection === "offline" ? 0 : 5000);
+    return () => clearTimeout(t);
+  }, [away, syncStatus.connection]);
   const [peers, setPeers] = useState<Peer[]>([]);
   /** What other people are drawing right now, put together from their presence. */
   const [peerDrafts] = useState(() => new PeerDrafts());
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const selectionRef = useRef<string[]>([]);
+  /** The export dialog, with what was selected when it opened. */
+  const [exporting, setExporting] = useState<string[] | null>(null);
   const [panelMessage, setPanelMessage] = useState<string | null>(null);
   const [chemOpen, setChemOpenState] = useState(false);
   const [mathOpen, setMathOpenState] = useState(false);
@@ -1075,19 +1097,15 @@ export function CanvasEditor({
       Icon: Share2,
       run: share,
     },
-    { id: "export", label: "Export PNG", hint: "A picture of the whole drawing", words: "download image save", Icon: FileImage, run: exportPng },
+    { id: "export", label: "Export…", hint: "A picture or PDF of the board, a frame or a mind map", words: "download image save png jpeg pdf print hand in", Icon: FileImage, run: openExport },
     { id: "backup", label: "Download backup", hint: "The drawing as a .json file", words: "save export json", Icon: FileDown, run: () => void downloadBackup() },
     ...(readOnly
       ? []
       : [{ id: "clear", label: "Clear board", hint: "Remove everything (undo brings it back)", words: "delete all empty", Icon: Trash2, run: () => doc.dispatch({ type: "clear" }) }]),
   ];
 
-  function exportPng() {
-    const region = exportRegion(elements, 48);
-    const scale = Math.min(2, 8000 / Math.max(region.w, region.h));
-    renderRegion({ elements, background, region, scale, env }).toBlob((blob) => {
-      if (blob) downloadBlob(blob, `${fileSafe(title)}.png`);
-    }, "image/png");
+  function openExport() {
+    setExporting([...selectionRef.current]);
   }
 
   async function downloadBackup() {
@@ -1174,7 +1192,7 @@ export function CanvasEditor({
 
   // ------------------------------------------------------------------ UI
 
-  const banner =
+  const banner: { text: string; action?: string; onAction?: () => unknown; calm?: boolean } | null =
     browser && openElsewhere
       ? {
           text: "This drawing is open in another tab, so it can only be changed there. Close it there to edit it here.",
@@ -1213,7 +1231,16 @@ export function CanvasEditor({
               }
             : localMode !== "indexeddb" && localStatus?.notice
               ? { text: localStatus.notice, action: "Download backup", onAction: downloadBackup }
-              : null;
+              : !browser && cutOff && localMode === "indexeddb"
+                ? {
+                    // Calm, not an error: nothing is lost.
+                    text:
+                      syncStatus.connection === "offline"
+                        ? "You're offline. Keep going: your changes are saved on this device and sync when you're back online."
+                        : "Can't reach the server right now. Keep going: your changes are saved on this device and sync when it's back.",
+                    calm: true,
+                  }
+                : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -1324,8 +1351,8 @@ export function CanvasEditor({
               </Button>
             </MenuTrigger>
             <MenuContent align="end" className="w-56">
-              <MenuItem onSelect={exportPng}>
-                <FileImage /> Export PNG
+              <MenuItem onSelect={openExport} data-testid="menu-export">
+                <FileImage /> Export picture or PDF…
               </MenuItem>
               <MenuItem onSelect={() => void downloadBackup()}>
                 <FileDown /> Download backup (.json)
@@ -1417,8 +1444,8 @@ export function CanvasEditor({
                 {locked("chemistry") ? <Lock className="ml-auto size-3.5 opacity-60" aria-label="Members" /> : null}
               </MenuItem>
               <MenuSeparator />
-              <MenuItem onSelect={exportPng}>
-                <FileImage /> Export PNG
+              <MenuItem onSelect={openExport} data-testid="menu-export">
+                <FileImage /> Export picture or PDF…
               </MenuItem>
               <MenuItem onSelect={() => void downloadBackup()}>
                 <FileDown /> Download backup (.json)
@@ -1488,12 +1515,19 @@ export function CanvasEditor({
         {banner ? (
           <div
             role="status"
-            className="flex items-center gap-4 rounded-xl border-l-4 border-red bg-card px-5 py-3 text-sm"
+            className={cn(
+              "flex items-center gap-4 rounded-xl border-l-4 bg-card px-5 py-3 text-sm",
+              banner.calm ? "border-grey-500" : "border-red",
+            )}
+            data-testid={banner.calm ? "editor-offline" : undefined}
           >
+            {banner.calm ? <WifiOff className="size-4 shrink-0 text-grey-500" aria-hidden /> : null}
             <p className="flex-1">{banner.text}</p>
-            <Button size="sm" onClick={() => void banner.onAction()}>
-              {banner.action}
-            </Button>
+            {banner.action && banner.onAction ? (
+              <Button size="sm" onClick={() => void banner.onAction?.()}>
+                {banner.action}
+              </Button>
+            ) : null}
           </div>
         ) : null}
 
@@ -1520,6 +1554,7 @@ export function CanvasEditor({
             peers={peers}
             onPointerWorld={onPointerWorld}
             onSelectionChange={onSelectionChange}
+            onExportSelection={openExport}
             onMakeFlashcard={(capture) => allow("flashcards") && setFlashcard(capture)}
             onAskAi={askAi}
             askAiLocked={chatLocked}
@@ -1753,6 +1788,16 @@ export function CanvasEditor({
         onPickAnother={() => traceInputRef.current?.click()}
       />
 
+      <ExportDialog
+        open={!!exporting}
+        onClose={() => setExporting(null)}
+        elements={elements}
+        background={background}
+        selected={exporting ?? []}
+        env={env}
+        title={title}
+        fileName={fileSafe(title)}
+      />
       <FlashcardDialog
         capture={flashcard}
         drawingId={browser ? null : id}

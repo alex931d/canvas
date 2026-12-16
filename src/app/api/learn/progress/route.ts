@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { getCurrentSession } from "@/lib/auth/session";
 import { lessonOf, passedTest } from "@/lib/learn/catalog";
+import { issueIfComplete } from "@/lib/learn/certificates";
 import { canOpenLesson, saveProgress } from "@/lib/learn/data";
 
 /**
  * POST { course, lesson, step, answers, done } saves how far someone is
- * through a lesson (the furthest step only grows; answers merge).
+ * through a lesson (the furthest step only grows; answers merge). When
+ * that finishes the course, the certificate is issued, and its id returned.
  */
 const body = z.object({
   course: z.string().max(40),
@@ -36,11 +38,13 @@ export async function POST(request: Request) {
       { error: "Buy the course to keep your progress." },
       { status: 402 },
     );
+  const done = b.done && (!found.lesson.test || passedTest(found.lesson, b.answers));
   await saveProgress(user.id, b.course, b.lesson, {
     step: Math.min(b.step, found.lesson.steps.length - 1),
     answers: b.answers,
     // A chapter test is done only once passed.
-    done: b.done && (!found.lesson.test || passedTest(found.lesson, b.answers)),
+    done,
   });
-  return Response.json({ ok: true });
+  const certificate = done ? await issueIfComplete(user.id, b.course) : null;
+  return Response.json({ ok: true, certificate: certificate?.id ?? null });
 }

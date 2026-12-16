@@ -95,6 +95,7 @@ export class LocalDrawingStore {
   private listeners = new Set<(s: LocalStatus) => void>();
   private disposed = false;
   private releaseLock: (() => void) | null = null;
+  private watchingPage = false;
 
   constructor(drawingId: string, userId: string, clientId: string) {
     this.drawingId = drawingId;
@@ -230,13 +231,39 @@ export class LocalDrawingStore {
     if (this.retryTimer) clearInterval(this.retryTimer);
     this.listeners.clear();
     this.releaseLock?.();
+    this.releaseLock = null;
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pagehide", this.onPageHide);
+      window.removeEventListener("pageshow", this.onPageShow);
+    }
   }
+
+  /*
+   * A page that's left can stay frozen in the browser's back/forward cache,
+   * still holding its lock, so the drawing opened again would think this
+   * tab is alive and leave its unsent changes alone (they'd wait until the
+   * frozen page is thrown away). So the lock goes when the page does, and
+   * comes back if the page is brought back; a batch sent twice is ignored
+   * by the server.
+   */
+  private readonly onPageHide = () => {
+    this.releaseLock?.();
+    this.releaseLock = null;
+  };
+  private readonly onPageShow = (e: PageTransitionEvent) => {
+    if (e.persisted && !this.disposed) void this.holdTabLock();
+  };
 
   // ---------------------------------------------------------- tabs, locks
 
   private async holdTabLock() {
     const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
     if (!locks?.request) return;
+    if (!this.watchingPage && typeof window !== "undefined") {
+      this.watchingPage = true;
+      window.addEventListener("pagehide", this.onPageHide);
+      window.addEventListener("pageshow", this.onPageShow);
+    }
     await new Promise<void>((settled) => {
       void locks
         // Never wait for it: it only tells other tabs that this one is alive.
