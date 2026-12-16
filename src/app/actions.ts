@@ -8,7 +8,8 @@ import { db } from "@/db";
 import { courses, drawings, workspaceMembers } from "@/db/schema";
 import { getCurrentSession, requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
-import { emptyDrawing, presentationSchema, titleSchema } from "@/lib/canvas/schema";
+import { emptyDrawing, normalizeDrawing, presentationSchema, titleSchema } from "@/lib/canvas/schema";
+import { templateById } from "@/lib/canvas/templates";
 import { canEdit, getRole } from "@/lib/collab/access";
 import { notify } from "@/lib/collab/notify";
 import { canEditInWorkspace } from "@/lib/workspaces/roles";
@@ -67,9 +68,18 @@ export async function createDrawing(form?: FormData) {
     const [c] = await db.select({ id: courses.id }).from(courses).where(and(eq(courses.id, course), eq(courses.userId, user.id)));
     courseId = c?.id ?? null;
   }
+  // Laid out from a template, if one was chosen (src/lib/canvas/templates.ts).
+  const template = templateById(String(form?.get("template") ?? ""));
+  const fromTemplate = template && template.id !== "blank" ? template : null;
   const [row] = await db
     .insert(drawings)
-    .values({ title: "Untitled", data: emptyDrawing(), userId: user.id, workspaceId, courseId })
+    .values({
+      title: fromTemplate?.title ?? "Untitled",
+      data: fromTemplate ? normalizeDrawing(fromTemplate.build()) : emptyDrawing(),
+      userId: user.id,
+      workspaceId,
+      courseId,
+    })
     .returning({ id: drawings.id });
 
   redirect(`/drawings/${row.id}`);

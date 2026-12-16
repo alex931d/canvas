@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Presentation } from "@/lib/canvas/schema";
 import type { DraftPiece } from "./peer-drafts";
+import type { SessionState } from "./session";
 import { bus } from "./bus";
 import { hub } from "./hub";
 
@@ -44,7 +45,12 @@ export type HubMessage =
   | { t: "deleted"; d: string }
   /** A chat message was posted (or, with `gone`, deleted). */
   | { t: "message"; d: string; m: ChatMessage }
+  /** The study-together timer changed (null: it stopped). */
+  | { t: "session"; d: string; s: SessionWire | null }
   | { t: "unmessage"; d: string; id: string };
+
+/** The timer as the people on the drawing get it: its anchor, and who started it by name. */
+export type SessionWire = SessionState & { startedByName: string | null };
 
 /** A chat message as the people on the drawing get it. */
 export type ChatMessage = {

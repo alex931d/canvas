@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, ConfirmDialog, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, Skeleton, toast } from "@/components/kit";
 import { LocalTime } from "@/components/local-time";
+import { templateById, type TemplateId } from "@/lib/canvas/templates";
 import { BrowserLibrary, type BrowserDrawingSummary } from "@/lib/local-store/library";
 import { BrowserDrawingMover, type MoveProgress, type MoveResult } from "@/lib/local-store/mover";
 import { cn } from "@/lib/utils";
+import { TemplatePicker } from "./template-picker";
 import { DrawingCard } from "./drawing-card";
 
 /** This browser's drawings, kept up to date as they change here or in another tab. Null while loading. */
@@ -31,31 +33,36 @@ export function useBrowserDrawings(): BrowserDrawingSummary[] | null {
   return drawings;
 }
 
-/** Makes a drawing in this browser and opens it. */
+/** Makes a drawing in this browser, from the template chosen, and opens it. */
 export function NewBrowserDrawingButton({ label, className }: { label?: React.ReactNode; className?: string }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const create = async () => {
-    setPending(true);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<TemplateId | null>(null);
+  const create = async (id: TemplateId) => {
+    setBusy(id);
     try {
-      const drawing = await BrowserLibrary.shared.create();
+      const template = templateById(id)!;
+      const drawing = await BrowserLibrary.shared.create(id === "blank" ? undefined : { title: template.title, data: template.build() });
       router.push(`/local/${drawing.id}`);
     } catch {
-      setPending(false);
+      setBusy(null);
       toast.error("This browser couldn't make a new drawing. Its storage may be full or turned off.");
     }
   };
   return (
-    <Button size="xl" loading={pending} onClick={() => void create()} className={cn("shrink-0 px-5", className)}>
-      {pending ? null : <Plus />}
-      {pending
-        ? "Opening…"
-        : (label ?? (
-            <span>
-              New<span className="max-[399px]:sr-only"> Drawing</span>
-            </span>
-          ))}
-    </Button>
+    <>
+      <Button size="xl" loading={!!busy} onClick={() => setOpen(true)} className={cn("shrink-0 px-5", className)} data-testid="new-drawing">
+        {busy ? null : <Plus />}
+        {busy
+          ? "Opening…"
+          : (label ?? (
+              <span>
+                New<span className="max-[399px]:sr-only"> Drawing</span>
+              </span>
+            ))}
+      </Button>
+      <TemplatePicker open={open} onOpenChange={(o) => !busy && setOpen(o)} busy={busy} onPick={(id) => void create(id)} />
+    </>
   );
 }
 

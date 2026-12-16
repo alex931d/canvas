@@ -19,6 +19,8 @@ const bodySchema = z.object({
     .string()
     .max(8_000_000, "Selection image too large")
     .regex(/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/, "Expected an image data URL"),
+  /** How many lines of writing are numbered in the picture's margin (0: none). */
+  lines: z.number().int().min(0).max(60).default(0),
 });
 
 export async function POST(request: Request) {
@@ -42,7 +44,9 @@ export async function POST(request: Request) {
 
   return withAiAllowance(user.id, async () => {
     try {
-      const result = await checkMath(parsed.data.image);
+      const result = await checkMath(parsed.data.image, parsed.data.lines);
+      // A line past the ones numbered is a guess: drop it.
+      if (result.firstWrongLine && result.firstWrongLine > parsed.data.lines) result.firstWrongLine = null;
       return Response.json(result);
     } catch (err) {
       if (err instanceof MathCheckError) {

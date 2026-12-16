@@ -21,6 +21,7 @@ import {
   insideFrame,
   insidePolygon,
   padRect,
+  pointInPolygon,
   polygonBounds,
   rectContainsRect,
   rectFromPoints,
@@ -108,9 +109,13 @@ import type {
   Handle,
   Interaction,
   MathRequest,
+  ReplayRequest,
   TextEdit,
   TracedPicture,
 } from "./types";
+import { writingLines, type WritingLine } from "@/lib/canvas/replay";
+import { PenInput, penSeenHere, readPenMode, savePenMode, type PenMode } from "./pen-input";
+import { PenModeButton } from "./pen-mode-button";
 import { chatImage, mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
 import { cardMoveResult, cardTargetAt, kanbanById, newBoardAt } from "./kanban-drag";
 import { MediaImporter, isMediaFile, tracedStrokes } from "./media";
@@ -133,6 +138,7 @@ export function Board({
   images,
   imageVersion,
   onCheckMath,
+  onReplay,
   mathCheckLocked = false,
   onLocked,
   readOnly = false,
@@ -174,7 +180,9 @@ export function Board({
   ready: boolean;
   images: AssetCache | null;
   imageVersion: number;
-  onCheckMath: (imageDataUrl: string) => Promise<MathCheck>;
+  onCheckMath: (imageDataUrl: string, lines: number) => Promise<MathCheck>;
+  /** Replay how something was written (the whole board when `ids` is null). */
+  onReplay?: (request: ReplayRequest) => void;
   /** Checking math is part of the membership and this person isn't a member: offer it instead. */
   mathCheckLocked?: boolean;
   /** They reached for something that's part of the membership. */
@@ -286,6 +294,20 @@ export function Board({
     readOnly: false,
   });
   const interRef = useRef<Interaction>({ kind: "none" });
+  /** Pen, finger or palm (pen-input.ts); its mode is this device's choice. */
+  const penRef = useRef(new PenInput());
+  const [penUi, setPenUi] = useState<{ mode: PenMode; seen: boolean; touch: boolean }>({ mode: "auto", seen: false, touch: false });
+  useEffect(() => {
+    const pen = penRef.current;
+    pen.mode = readPenMode();
+    pen.penSeen = penSeenHere();
+    const show = () => setPenUi({ mode: pen.mode, seen: pen.penSeen, touch: window.matchMedia("(any-pointer: coarse)").matches });
+    pen.onPenSeen = show;
+    show();
+    return () => {
+      pen.onPenSeen = null;
+    };
+  }, []);
   const overridesRef = useRef<Map<string, CanvasElement> | null>(null);
   const hiddenRef = useRef(new Set<string>());
   const pointersRef = useRef(new Map<number, Point>());
@@ -949,12 +971,19 @@ export function Board({
   const runCheck = useCallback(
     async (region: Rect, polygon: Point[] | null) => {
       const token = ++mathTokenRef.current;
-      const req: MathRequest = { region, polygon, token };
+      // What's being checked: things whose middle is in the region (and inside the loop, for a lasso).
+      const inside = elementsRef.current.filter((e) => {
+        const b = elementBounds(e);
+        const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        return c.x >= region.x && c.x <= region.x + region.w && c.y >= region.y && c.y <= region.y + region.h && (!polygon || pointInPolygon(c, polygon));
+      });
+      const lines = writingLines(inside);
+      const req: MathRequest = { region, polygon, token, lines, ids: inside.map((e) => e.id) };
       setMath({ req, state: { status: "loading" } });
-      const dataUrl = mathCheckImage(elementsRef.current, propsRef.current.background, region, polygon, pictureEnv());
+      const dataUrl = mathCheckImage(elementsRef.current, propsRef.current.background, region, polygon, pictureEnv(), lines);
 
       try {
-        const result = await onCheckMath(dataUrl);
+        const result = await onCheckMath(dataUrl, lines.length > 1 ? lines.length : 0);
         if (mathTokenRef.current === token) setMath({ req, state: { status: "done", result } });
       } catch (err) {
         if (mathTokenRef.current === token) {
@@ -1000,6 +1029,10 @@ export function Board({
     const capture = await captureSelection();
     if (capture) onMakeFlashcard?.(capture);
   };
+
+  /** The line the check found the first mistake on, if it could tell. */
+  const mistakeOf = (m: NonNullable<typeof math>): WritingLine | null =>
+    m.state.status === "done" && m.state.result.firstWrongLine ? (m.req.lines[m.state.result.firstWrongLine - 1] ?? null) : null;
 
   const addMathNote = (result: MathCheck) => {
     if (!math) return;
@@ -1329,6 +1362,22 @@ export function Board({
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!ready) return;
+    // Pen and fingers (src/components/editor/board/pen-input.ts): a palm is
+    // ignored, and with pen-only on a finger moves the board.
+    const pen = penRef.current.down(e.nativeEvent, tool !== "select" && tool !== "hand");
+    if (pen.verdict === "ignore") return;
+    if (pen.drop.length) {
+      // A pen came down on a resting palm: drop whatever the palm started.
+      for (const id of pen.drop) pointersRef.current.delete(id);
+      if (interRef.current.kind !== "none") {
+        hiddenRef.current.clear();
+        overridesRef.current = null;
+        painter.release();
+        if (interRef.current.kind === "draw") onDraft?.(null);
+        interRef.current = { kind: "none" };
+        schedulePaint();
+      }
+    }
     if (editing) {
       commitText();
       if (tool !== "text") return;
@@ -1388,7 +1437,7 @@ export function Board({
     const p = screenToWorld(sx, sy);
     // View-only: anything but selecting and lassoing pans.
     const viewOnlyPan = readOnly && tool !== "select" && tool !== "lasso";
-    const pan = e.button === 1 || tool === "hand" || spaceRef.current || viewOnlyPan;
+    const pan = e.button === 1 || tool === "hand" || spaceRef.current || viewOnlyPan || pen.verdict === "pan";
     if (pan) {
       interRef.current = { kind: "pan", sx, sy, cam0: camRef.current };
       setCursor("grabbing");
@@ -1502,6 +1551,7 @@ export function Board({
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (penRef.current.isIgnored(e.pointerId)) return;
     const { sx, sy } = eventPoint(e);
     if (turnRef.current) {
       graphEditorRef.current?.turn(sx - turnRef.current.x, sy - turnRef.current.y);
@@ -1630,6 +1680,9 @@ export function Board({
   };
 
   const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
+    const ignored = penRef.current.isIgnored(e.pointerId);
+    penRef.current.up(e.nativeEvent);
+    if (ignored) return;
     pointersRef.current.delete(e.pointerId);
     if (turnRef.current) {
       turnRef.current = null;
@@ -1842,6 +1895,12 @@ export function Board({
       case "fit-selection":
         zoomToRect(selectionBox(selected), 4);
         break;
+      case "type-equation": {
+        const c = camRef.current;
+        e.preventDefault(); // the "=" isn't typed into the box as it opens
+        openEquation(hoverRef.current ?? { x: c.x + viewport.w / 2 / c.z - 60, y: c.y + viewport.h / 2 / c.z - 20 }, null);
+        break;
+      }
       case "tool":
         setTool(command.tool);
         break;
@@ -2012,7 +2071,7 @@ export function Board({
         role="img"
         aria-label={`Drawing with ${elements.length} items. Zoom ${Math.round(cam.z * 100)}%.`}
         data-testid="board"
-        className="absolute inset-0 h-full w-full touch-none select-none"
+        className="absolute inset-0 h-full w-full touch-none select-none [-webkit-touch-callout:none]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
@@ -2071,6 +2130,11 @@ export function Board({
           checkLocked={mathCheckLocked}
           onFlashcard={onMakeFlashcard ? () => void makeFlashcard() : undefined}
           onExport={onExportSelection}
+          onReplay={
+            onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))
+              ? () => onReplay({ ids: [...selected] })
+              : undefined
+          }
           onAskAi={onAskAi ? askAi : undefined}
           askLocked={askAiLocked}
           onPresent={onPresentFrame}
@@ -2158,6 +2222,14 @@ export function Board({
           onClose={() => setMath(null)}
           onRetry={() => void runCheck(math.req.region, math.req.polygon)}
           onAddNote={addMathNote}
+          mistake={mistakeOf(math)}
+          onCircle={(line) => {
+            // A red box round the line, on the board (undo takes it away).
+            const box = padRect(line.box, 10);
+            const ring: CanvasElement = { id: newId(), type: "rect", x: round1(box.x), y: round1(box.y), w: round1(box.w), h: round1(box.h), color: "#c94736", size: 3, fill: null };
+            dispatch({ type: "add", elements: [ring] });
+          }}
+          onReplay={onReplay ? (line) => onReplay({ ids: math.req.ids, mistake: line }) : undefined}
         />
       ) : null}
 
@@ -2165,6 +2237,18 @@ export function Board({
         <p className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-foreground px-4 py-1.5 text-sm text-background">
           Draw a loop around the math you want to check
         </p>
+      ) : null}
+
+      {penUi.touch || penUi.seen ? (
+        <PenModeButton
+          mode={penUi.mode}
+          penOnly={penUi.mode === "on" || (penUi.mode === "auto" && penUi.seen)}
+          onChange={(mode) => {
+            penRef.current.mode = mode;
+            savePenMode(mode);
+            setPenUi((u) => ({ ...u, mode }));
+          }}
+        />
       ) : null}
 
       <ZoomControls

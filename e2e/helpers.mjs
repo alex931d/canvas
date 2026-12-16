@@ -155,3 +155,14 @@ export async function chooseFile(page, act, timeout = 10_000) {
   await act();
   return chooser;
 }
+
+/**
+ * Make a new board from the home page, the way a person does: New Drawing,
+ * then Blank in the template picker. Resolves once the editor's page loads.
+ */
+export async function newBoard(page) {
+  await page.click("main [data-testid=new-drawing]");
+  const blank = await page.waitForSelector("[data-testid=template-blank]", { timeout: 10_000 });
+  // The editor keeps a live connection open: wait for "load", not an idle network.
+  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), blank.click()]);
+}

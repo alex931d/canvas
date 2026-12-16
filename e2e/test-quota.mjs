@@ -8,6 +8,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { signUp, localDbName } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
@@ -70,7 +71,7 @@ async function scribble(i) {
 async function newDrawing() {
   await page.goto(BASE, { waitUntil: "networkidle0" });
   // The editor keeps a live connection open: wait for "load", not an idle network.
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+  await newBoard(page);
   await waitStatus(/Saved here/);
   await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
   return page.url().split("/drawings/")[1];

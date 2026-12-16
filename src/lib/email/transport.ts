@@ -11,7 +11,14 @@ import { createTransport } from "nodemailer";
  * resets still work while you develop.
  */
 
-export type Email = { to: string; subject: string; text: string; html: string };
+export type Email = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  /** For mail people can turn off (the weekly summary): a link that does it in one click, sent as List-Unsubscribe. */
+  unsubscribe?: string;
+};
 
 let transport: ReturnType<typeof createTransport> | null | undefined;
 let warned = false;
@@ -41,5 +48,8 @@ export async function deliver(email: Email): Promise<void> {
     subject: email.subject,
     text: email.text,
     html: email.html,
+    ...(email.unsubscribe
+      ? { list: { unsubscribe: email.unsubscribe }, headers: { "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }
+      : {}),
   });
 }

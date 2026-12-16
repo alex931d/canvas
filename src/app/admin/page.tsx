@@ -1,3 +1,5 @@
+import { ReportedBoards } from "@/components/admin/reported-boards";
+import { reportedBoards } from "@/lib/boards/published";
 import { ArrowLeft, ArrowRight, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -76,13 +78,14 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
   const actor = await requirePermission("admin:open");
   const query = parseAdminQuery(await searchParams);
   const siteSettings = can(actor.role, "site:settings");
-  const [stats, results, detail, seasonal, wild, emails] = await Promise.all([
+  const [stats, results, detail, seasonal, wild, emails, reported] = await Promise.all([
     userStats(),
     searchUsers(query),
     query.user ? userDetail(query.user) : null,
     siteSettings ? readSeasonalSetting() : null,
     siteSettings ? readWildSetting() : null,
     siteSettings ? queueStats() : null,
+    can(actor.role, "users:edit") ? reportedBoards() : [],
   ]);
   // Past the last page (say, after a search narrowed things): show the last one, and say so in the address.
   if (query.page > results.pageCount) redirect(adminHref(query, { page: results.pageCount }));
@@ -125,6 +128,20 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
               <Pager query={query} page={results.page} pageCount={results.pageCount} />
             </div>
           </section>
+
+          {reported.length ? (
+            <section aria-labelledby="reported-title" className="mt-8 box p-4 sm:p-6">
+              <h2 id="reported-title" className="text-xl font-bold">
+                Reported study guides
+              </h2>
+              <p className="mt-2 max-w-[46rem] text-sm leading-relaxed text-grey-500">
+                Public boards people have reported. Three reports hide one until it&apos;s reviewed here.
+              </p>
+              <ReportedBoards
+                rows={reported.map((r) => ({ ...r, hidden: !!r.hiddenAt, reasons: r.reasons ?? [], details: r.details ?? [] }))}
+              />
+            </section>
+          ) : null}
 
           {seasonal ? (
             <section aria-labelledby="season-title" className="mt-8 box p-4 sm:p-6">

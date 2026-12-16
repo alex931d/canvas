@@ -10,6 +10,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { signUp, sql, sleep, pickTool } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 const SECOND = process.env.SECOND_URL ?? "http://localhost:3001";
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 
@@ -59,7 +60,7 @@ async function drag(p, pts) {
 
 // Maya on the first server makes a drawing and shares it.
 await signUp(a, { name: "Maya Chen" });
-await Promise.all([a.waitForNavigation({ waitUntil: "load" }), a.click("main form button[type=submit]")]);
+await newBoard(a);
 await a.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const id = a.url().split("/drawings/")[1];
 await synced(a);
@@ -73,7 +74,7 @@ await a.keyboard.press("Escape");
 // Alex joins, then opens it on the second server (cookies are per host, not per port).
 await signUp(b, { name: "Alex Kim" });
 await b.goto(link, { waitUntil: "networkidle0" });
-await Promise.all([b.waitForNavigation({ waitUntil: "load" }), b.click("main form button[type=submit]")]);
+await newBoard(b);
 await b.goto(`${SECOND}/drawings/${id}`, { waitUntil: "load" });
 await synced(b);
 check("the second server shows the drawing", new URL(b.url()).origin === SECOND && (await items(b)) === 0);

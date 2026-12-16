@@ -13,6 +13,8 @@ export type BoardCommand =
   | { kind: "nudge"; dx: number; dy: number; alone: boolean }
   | { kind: "fit-all" }
   | { kind: "fit-selection" }
+  /** Start typing an equation where the pointer is (or mid-view). */
+  | { kind: "type-equation" }
   | { kind: "tool"; tool: Tool }
   | { kind: "action"; action: ActionId };
 
@@ -64,6 +66,8 @@ export class Shortcuts {
       const [dx, dy] = NUDGE[e.key];
       return { kind: "nudge", dx: dx * step, dy: dy * step, alone: e.altKey };
     }
+    // "=" opens the equation box straight away: on some layouts it takes Shift.
+    if (e.key === "=" && !e.altKey) return readOnly ? null : { kind: "type-equation" };
     if (e.shiftKey && e.key === "!") return { kind: "fit-all" };
     if (e.shiftKey && e.key === "@") return { kind: "fit-selection" };
     if (e.altKey || e.shiftKey) return null;

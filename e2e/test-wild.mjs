@@ -11,7 +11,7 @@ import nextEnv from "@next/env";
 import { randomUUID } from "node:crypto";
 
 nextEnv.loadEnvConfig(process.cwd());
-const { BASE, signUp, sql, sleep } = await import("./helpers.mjs");
+const { BASE, signUp, sql, sleep, newBoard } = await import("./helpers.mjs");
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 
 let failures = 0;
@@ -112,7 +112,7 @@ const wearDown = (id) =>
   );
 async function openDrawing() {
   await page.goto(`${BASE}/`, { waitUntil: "load" });
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+  await newBoard(page);
   await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
   await page.waitForSelector("[data-testid=board]");
   return page.url();

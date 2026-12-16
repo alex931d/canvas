@@ -4,6 +4,7 @@
 import puppeteer from "puppeteer-core";
 import { createHash } from "node:crypto";
 import nextEnv from "@next/env";
+const { newBoard } = await import("./helpers.mjs");
 
 nextEnv.loadEnvConfig(process.cwd());
 const { BASE, sleep, sql, signUp, logIn, uniqueEmail, PASSWORD, localDbName, grantMembership, waitForEmail } = await import(
@@ -115,7 +116,7 @@ await ctxDup.close();
 
 // ------------------------------------------------------------ A makes a drawing with an image
 // The editor keeps a live connection open: wait for "load", not an idle network.
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
 const drawingId = page.url().split("/drawings/")[1];
 check("new drawing is owned by its creator", sql(`select user_id from drawings where id = '${drawingId}'`) === a.id);

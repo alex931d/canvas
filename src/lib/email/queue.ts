@@ -52,7 +52,7 @@ const POLL_MS = 2000;
 const KEEP_SENT_DAYS = 7;
 const KEEP_FAILED_DAYS = 30;
 
-type Body = Pick<Email, "subject" | "text" | "html">;
+type Body = Pick<Email, "subject" | "text" | "html" | "unsubscribe">;
 let warnedPlain = false;
 
 function seal(body: Body): { body: Buffer; sealed: boolean } {
@@ -84,7 +84,7 @@ export async function queueEmail(email: Email, options: QueueOptions): Promise<n
       toAddress: email.to,
       kind: options.kind,
       priority: EMAIL_PRIORITY[options.priority],
-      ...seal({ subject: email.subject, text: email.text, html: email.html }),
+      ...seal({ subject: email.subject, text: email.text, html: email.html, unsubscribe: email.unsubscribe }),
     })
     .returning({ id: emailJobs.id });
   EmailWorker.wake();

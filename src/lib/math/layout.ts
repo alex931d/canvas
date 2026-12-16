@@ -1,3 +1,4 @@
+import { plainToTex } from "./plain";
 import type { MathLayout, MathOp } from "./layout-types";
 
 /**
@@ -34,8 +35,8 @@ export function errorMessage(err: unknown): string {
 }
 
 /** The TeX that an equation element renders. */
-export function texSource(el: { source: string; syntax: "tex" | "chem" }): string {
-  return el.syntax === "chem" ? `\\ce{${el.source}}` : el.source;
+export function texSource(el: { source: string; syntax: "tex" | "chem" | "plain" }): string {
+  return el.syntax === "chem" ? `\\ce{${el.source}}` : el.syntax === "plain" ? plainToTex(el.source) : el.source;
 }
 
 /** Typeset (one at a time: MathJax keeps state while fonts load). Throws TeX errors. */

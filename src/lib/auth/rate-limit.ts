@@ -114,6 +114,16 @@ function makeLimiters() {
     apiByUser: bucket("apiByUser", 120, 0.5),
     /** API tokens made: 10, then one every 30 s, per user. */
     apiTokensByUser: bucket("apiTokensByUser", 10, 30),
+    /** Boards published or updated: 20, then one every 30 s, per user. */
+    publishByUser: bucket("publishByUser", 20, 30),
+    /** Reports of public boards: 10, then one every 60 s, per IP. */
+    reportsByIp: bucket("reportsByIp", 10, 60),
+    /** Public boards copied into one's own: 20, then one every 10 s, per user. */
+    copiesByUser: bucket("copiesByUser", 20, 10),
+    /** Study session timer changes: 60, then one a second, per user. */
+    sessionsByUser: bucket("sessionsByUser", 60, 1),
+    /** Hand-ins to a school platform (and their lookups): 60, then one every 2 s, per user. */
+    lmsByUser: bucket("lmsByUser", 60, 2),
   };
 }
 

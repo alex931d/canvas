@@ -13,6 +13,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, sql, signUp, pickTool, chooseFile } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -111,7 +112,7 @@ const page = await (await browser.createBrowserContext()).newPage();
 await page.setViewport({ width: 1280, height: 900 });
 page.on("pageerror", (e) => errors.push(e.message));
 await signUp(page, { name: "Trace Test" });
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const drawingId = page.url().split("/drawings/")[1];
 const status = () => page.$eval("[data-testid=storage-status]", (b) => b.innerText.replace(/\s+/g, " ")).catch(() => "");
@@ -273,7 +274,7 @@ const phone = await (await browser.createBrowserContext()).newPage();
 await phone.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
 phone.on("pageerror", (e) => errors.push(e.message));
 await signUp(phone, { name: "Trace Phone" });
-await Promise.all([phone.waitForNavigation({ waitUntil: "load" }), phone.click("main form button[type=submit]")]);
+await newBoard(phone);
 await phone.waitForFunction(() => /^\/drawings\//.test(location.pathname), { timeout: 15_000 });
 await phone.waitForSelector("[data-testid=tool-dock]", { timeout: 10_000 });
 const chooser5 = await chooseFile(phone, () => pickTool(phone, "Trace a picture"));

@@ -15,11 +15,15 @@ export const mathCheckSchema = z.object({
         latex: z.string().catch(""),
         status: z.enum(["correct", "incorrect", "unclear"]).catch("unclear"),
         note: z.string().nullish(),
+        /** Which numbered line of the picture it's on, when the lines were numbered. */
+        line: z.number().int().min(1).max(60).nullish().catch(null),
       }),
     )
     .catch([]),
   /** The right result or line, as LaTeX, when something is wrong. */
   correction: z.string().nullish(),
+  /** The numbered line with the first mistake, when the lines were numbered (null: none, or not sure). */
+  firstWrongLine: z.number().int().min(1).max(60).nullish().catch(null),
 });
 
 export type MathCheck = z.infer<typeof mathCheckSchema>;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { WeekSummary } from "@/lib/digest/weekly";
 import type { Email } from "./send";
 
 /*
@@ -303,6 +304,118 @@ export function storageReminderEmail(held: Held): Message {
       (held.pricingLink ? button(held.pricingLink, "Renew membership") : "") +
       p(
         `Or move your drawings into your browser from the home page${held.homeLink ? ` (<a href="${esc(held.homeLink)}" style="color:#201f24;">${esc(held.homeLink)}</a>)` : ""} to keep them on the free plan.`,
+        true,
+      ),
+  );
+  return { subject, text, html };
+}
+
+// ------------------------------------------------------------ weekly summary
+
+type WeekLinks = { site: string; settingsLink: string; unsubscribeLink: string };
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** "42 flashcards, 2 lessons and 1 test", or null when there's nothing to count. */
+function weekCounts(s: WeekSummary): string | null {
+  const lessons = s.courses.reduce((n, c) => n + c.finished, 0);
+  const parts = [
+    s.cards ? plural(s.cards, "flashcard") : null,
+    lessons ? plural(lessons, "lesson") : null,
+    s.tests.count ? plural(s.tests.count, "test") : null,
+    s.boards.count ? plural(s.boards.count, "board") : null,
+  ].filter((p): p is string => !!p);
+  if (!parts.length) return null;
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+}
+
+const andMore = (titles: string[], count: number) =>
+  titles.join(", ") + (count > titles.length ? ` and ${plural(count - titles.length, "more", "more")}` : "");
+
+/** Sunday evening: what someone studied in the week just gone (src/lib/digest/weekly.ts). */
+export function weeklySummaryEmail(s: WeekSummary, links: WeekLinks): Message {
+  const counts = weekCounts(s);
+  const studiedDays = s.days.filter(Boolean).length;
+  const subject =
+    s.streak >= 2
+      ? `${s.streak} days in a row: your week on Studiables`
+      : `Your week on Studiables${counts ? `: ${counts}` : ""}`;
+  const streakLine =
+    s.streak >= 2
+      ? `You've studied ${s.streak} days in a row. Study a little tomorrow to keep the streak going.`
+      : s.streak === 1
+        ? "You studied today. Study a little tomorrow to start a streak."
+        : `You studied on ${plural(studiedDays, "day")} this week. A little each day starts a streak.`;
+  const courseHref = (id: string) => `${links.site}/learn/${id}`;
+  const certHref = (id: string) => `${links.site}/certificates/${id}`;
+
+  const text = [
+    `Hi ${s.name},`,
+    "",
+    `Here's your week on Studiables${counts ? `: ${counts}` : ""}.`,
+    "",
+    `Days studied: ${s.days.map((d, i) => (d ? DAY_NAMES[i].slice(0, 3) : null)).filter(Boolean).join(", ") || "none"}`,
+    streakLine,
+    ...(s.tests.count ? ["", `Tests: ${andMore(s.tests.titles, s.tests.count)}`] : []),
+    ...(s.boards.count ? ["", `Boards you worked on: ${andMore(s.boards.titles, s.boards.count)}`] : []),
+    ...(s.courses.length
+      ? [
+          "",
+          "Courses:",
+          ...s.courses.map(
+            (c) => `- ${c.title}: ${c.done} of ${c.total} lessons done${c.finished ? ` (${c.finished} this week)` : ""}. ${courseHref(c.id)}`,
+          ),
+        ]
+      : []),
+    ...s.certificates.flatMap((c) => ["", `You finished ${c.courseTitle}. Your certificate: ${certHref(c.id)}`]),
+    "",
+    `Open Studiables: ${links.site}/`,
+    "",
+    "You get this on Sundays after a week you've studied.",
+    `Turn it off: ${links.unsubscribeLink}  (or in Settings: ${links.settingsLink})`,
+  ].join("\n");
+
+  const strip = `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 12px;"><tr>${s.days
+    .map(
+      (d, i) =>
+        `<td style="padding:0 6px 0 0;"><div title="${DAY_NAMES[i]}${d ? ": studied" : ""}" style="width:34px;height:34px;line-height:34px;border-radius:17px;text-align:center;font-weight:700;font-size:13px;${
+          d ? "background:#201f24;color:#ffffff;" : "background:#efe9e3;color:#98908b;"
+        }">${DAY_LETTERS[i]}</div></td>`,
+    )
+    .join("")}</tr></table>`;
+
+  const bar = (done: number, total: number) => {
+    const pct = total ? Math.max(0, Math.min(100, Math.round((done / total) * 100))) : 0;
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:6px 0 0;border-radius:4px;background:#efe9e3;"><tr>${
+      pct ? `<td width="${pct}%" style="height:8px;line-height:8px;font-size:0;background:#201f24;border-radius:4px;">&nbsp;</td>` : ""
+    }<td style="height:8px;line-height:8px;font-size:0;">&nbsp;</td></tr></table>`;
+  };
+  const link = (href: string, label: string) => `<a href="${esc(href)}" style="color:#201f24;font-weight:700;">${esc(label)}</a>`;
+
+  const html = page(
+    subject,
+    p(`Hi ${esc(s.name)},`) +
+      p(`Here's your week on Studiables${counts ? `: <strong>${esc(counts)}</strong>` : ""}.`) +
+      strip +
+      p(esc(streakLine)) +
+      (s.tests.count ? p(`<strong>Tests:</strong> ${esc(andMore(s.tests.titles, s.tests.count))}`) : "") +
+      (s.boards.count ? p(`<strong>Boards you worked on:</strong> ${esc(andMore(s.boards.titles, s.boards.count))}`) : "") +
+      (s.courses.length
+        ? `<div style="margin:0 0 16px;">${s.courses
+            .map(
+              (c) =>
+                `<div style="margin:0 0 14px;">${link(courseHref(c.id), c.title)}<span style="color:#696868;font-size:13px;"> · ${c.done} of ${c.total} lessons${
+                  c.finished ? `, ${c.finished} this week` : ""
+                }</span>${bar(c.done, c.total)}</div>`,
+            )
+            .join("")}</div>`
+        : "") +
+      s.certificates.map((c) => p(`You finished <strong>${esc(c.courseTitle)}</strong>. ${link(certHref(c.id), "See your certificate")}`)).join("") +
+      button(`${links.site}/`, "Open Studiables") +
+      p(
+        `You get this on Sundays after a week you've studied. <a href="${esc(links.unsubscribeLink)}" style="color:#696868;">Turn it off</a> in one click, or in <a href="${esc(links.settingsLink)}" style="color:#696868;">Settings</a>.`,
         true,
       ),
   );

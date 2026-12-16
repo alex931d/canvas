@@ -8,6 +8,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, sql, signUp, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -72,7 +73,7 @@ sql(
   `insert into user_avatars (user_id, mime_type, bytes, updated_at) values ('${maya.id}', 'image/png', decode('${png}', 'base64'), now());
    update users set avatar_updated_at = now() where id = '${maya.id}'`,
 );
-await Promise.all([a.waitForNavigation({ waitUntil: "load" }), a.click("main form button[type=submit]")]);
+await newBoard(a);
 await a.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const id = a.url().split("/drawings/")[1];
 

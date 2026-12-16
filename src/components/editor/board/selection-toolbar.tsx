@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenText, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, Lock, MessageCircleQuestion, Network, Pencil, Play, Repeat2, Sparkles, Trash2 } from "lucide-react";
+import { BookOpenText, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, Lock, MessageCircleQuestion, Network, Pencil, Play, Repeat2, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/kit";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { CanvasElement, FlashcardElement, KanbanElement } from "@/lib/canvas/schema";
@@ -23,6 +23,7 @@ export function SelectionToolbar({
   checkLocked = false,
   onFlashcard,
   onExport,
+  onReplay,
   onAskAi,
   askLocked = false,
   onPresent,
@@ -51,6 +52,8 @@ export function SelectionToolbar({
   onFlashcard?: () => void;
   /** Save a picture or PDF of what's selected (offered for mind maps and frames). */
   onExport?: () => void;
+  /** Replay how what's selected was written (offered when it has handwriting). */
+  onReplay?: () => void;
   /** Ask the AI chat about what's selected. */
   onAskAi?: () => void;
   askLocked?: boolean;
@@ -119,6 +122,11 @@ export function SelectionToolbar({
         >
           <MessageCircleQuestion /> Ask AI
           {askLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
+        </Button>
+      ) : null}
+      {onReplay ? (
+        <Button size="sm" variant="ghost" onClick={onReplay} title="Watch it being written again" data-testid="replay-selection">
+          <History /> Replay
         </Button>
       ) : null}
       {onExport && (el?.type === "mindmap" || el?.type === "frame") ? (

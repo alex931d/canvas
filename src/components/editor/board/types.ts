@@ -1,3 +1,4 @@
+import type { WritingLine } from "@/lib/canvas/replay";
 import type { Point, Rect } from "@/lib/canvas/geometry";
 import type { CanvasElement, CodeLang, LabSim, MathElement, TextElement } from "@/lib/canvas/schema";
 import type { FigurePart } from "@/lib/math/figures";
@@ -117,6 +118,17 @@ export type TextEdit = {
   text: string;
 };
 
-export type MathRequest = { region: Rect; polygon: Point[] | null; token: number };
+export type MathRequest = {
+  region: Rect;
+  polygon: Point[] | null;
+  token: number;
+  /** The lines of writing checked, numbered in the picture (1 is the first). */
+  lines: WritingLine[];
+  /** What was checked: the elements inside the region. */
+  ids: string[];
+};
+
+/** Replay how something was written: some elements (or all of them), and the line with a mistake to jump to. */
+export type ReplayRequest = { ids: string[] | null; mistake?: WritingLine | null };
 
 export type EquationEdit = { at: Point; existing: MathElement | null };

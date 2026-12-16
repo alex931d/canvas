@@ -367,7 +367,9 @@ export type AuditAction =
   | "sessions.revoked"
   | "password_reset.sent"
   | "avatar.removed"
-  | "two_factor.disabled";
+  | "two_factor.disabled"
+  | "board.kept"
+  | "board.removed";
 
 export type User = typeof users.$inferSelect;
 export type Session = typeof sessions.$inferSelect;
@@ -1010,6 +1012,175 @@ export const courseCertificates = pgTable(
   (t) => [uniqueIndex("course_certificates_user_course_idx").on(t.userId, t.courseId)],
 ).enableRLS();
 
+/**
+ * A board (or one mind map or frame of it) published to a public page,
+ * /boards/<id>. A snapshot: what was there when it was published or last
+ * updated, never the live board. Listed ones show in the gallery and in
+ * search; link-only ones are seen only by people with the link.
+ */
+export const publishedBoards = pgTable(
+  "published_boards",
+  {
+    /** The unguessable code in its link. */
+    id: text("id").primaryKey(),
+    /** One publication per board; publishing again updates it. */
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The whole board, one mind map, or one frame (a study guide). */
+    kind: text("kind").$type<"board" | "mindmap" | "frame">().notNull(),
+    elementId: text("element_id"),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    subject: text("subject").notNull().default(""),
+    /** The snapshot: { version, background, elements }. */
+    data: jsonb("data").$type<unknown>().notNull(),
+    /** A small picture of it (data URL), for the gallery and link previews. */
+    thumbnail: text("thumbnail"),
+    listed: boolean("listed").notNull().default(true),
+    showAuthor: boolean("show_author").notNull().default(true),
+    views: integer("views").notNull().default(0),
+    /** Taken down (by reports or an admin): the page is gone until it's reviewed. */
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    hiddenReason: text("hidden_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("published_boards_drawing_idx").on(t.drawingId),
+    index("published_boards_listed_idx").on(t.listed, t.updatedAt),
+  ],
+).enableRLS();
+
+/** "This shouldn't be here": reports of public boards, for review. Enough of them hide the board. */
+export const boardReports = pgTable(
+  "board_reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    boardId: text("board_id")
+      .notNull()
+      .references(() => publishedBoards.id, { onDelete: "cascade" }),
+    /** Who reported it, or a hash of where from when signed out, so one person counts once. */
+    reporter: text("reporter").notNull(),
+    reason: text("reason").notNull(),
+    details: text("details").notNull().default(""),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("board_reports_once_idx").on(t.boardId, t.reporter)],
+).enableRLS();
+
+/**
+ * A study-together session on a shared board: everyone looking sees the
+ * same timer (focus, then a break, round after round).
+ */
+export const drawingSessions = pgTable("drawing_sessions", {
+  drawingId: uuid("drawing_id")
+    .primaryKey()
+    .references(() => drawings.id, { onDelete: "cascade" }),
+  startedBy: uuid("started_by").references(() => users.id, { onDelete: "set null" }),
+  focusMinutes: integer("focus_minutes").notNull().default(25),
+  breakMinutes: integer("break_minutes").notNull().default(5),
+  /** Round 1, 2, 3…: a focus and the break after it. */
+  round: integer("round").notNull().default(1),
+  phase: text("phase").$type<"focus" | "break">().notNull().default("focus"),
+  /** When the current phase ends; null while paused. */
+  endsAt: timestamp("ends_at", { withTimezone: true }),
+  /** Time left when paused, in ms. */
+  pausedLeft: integer("paused_left"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/**
+ * A school learning platform connected for handing work in: Canvas or
+ * Moodle, by the school's address and the person's own access token
+ * (encrypted with ENCRYPTION_KEY). Google Classroom needs no connection:
+ * work goes there through Google's own share window.
+ */
+export const lmsConnections = pgTable(
+  "lms_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<"canvas" | "moodle">().notNull(),
+    /** The school's address, https://school.instructure.com or https://moodle.school.edu. */
+    baseUrl: text("base_url").notNull(),
+    /** Who it's signed in as there, to show. */
+    accountName: text("account_name").notNull().default(""),
+    /** The access token, encrypted. */
+    token: bytea("token").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("lms_connections_user_provider_idx").on(t.userId, t.provider, t.baseUrl)],
+).enableRLS();
+
+/**
+ * A PDF handed in by link (to Google Classroom, or anywhere that takes a
+ * link): served at /handin/<id>, an unguessable code, until its owner
+ * deletes it.
+ */
+export const handinFiles = pgTable(
+  "handin_files",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    drawingId: uuid("drawing_id").references(() => drawings.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    bytes: bytea("bytes").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("handin_files_user_idx").on(t.userId, t.createdAt)],
+).enableRLS();
+
+/** What was handed in where, so a board shows it and the person can find it again. */
+export const lmsSubmissions = pgTable(
+  "lms_submissions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    drawingId: uuid("drawing_id").references(() => drawings.id, { onDelete: "set null" }),
+    provider: text("provider").notNull(),
+    courseName: text("course_name").notNull(),
+    assignmentName: text("assignment_name").notNull(),
+    /** The assignment's page on the platform. */
+    url: text("url").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lms_submissions_drawing_idx").on(t.drawingId, t.createdAt)],
+).enableRLS();
+
 export type CoursePurchase = typeof coursePurchases.$inferSelect;
 export type LessonProgressRow = typeof lessonProgress.$inferSelect;
 export type CourseCertificate = typeof courseCertificates.$inferSelect;
+export type PublishedBoard = typeof publishedBoards.$inferSelect;
+export type DrawingSession = typeof drawingSessions.$inferSelect;
+export type LmsConnection = typeof lmsConnections.$inferSelect;
+
+/**
+ * The weekly "here's what you studied" email (src/lib/digest/weekly.ts): one
+ * row per person once it has been sent or switched off. `token` is the
+ * unguessable code in its one-click unsubscribe link.
+ */
+export const weeklyEmails = pgTable("weekly_emails", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  off: boolean("off").notNull().default(false),
+  /** The week (its Sunday send time) last summed up, sent or skipped for being empty. */
+  lastWeek: timestamp("last_week", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+}).enableRLS();

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, Copy, Link2, LoaderCircle, RefreshCw, Users, UsersRound } from "lucide-react";
+import { Check, ChevronDown, Copy, Globe, Link2, LoaderCircle, RefreshCw, Users, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import {
@@ -43,12 +43,15 @@ export function ShareDialog({
   me,
   open,
   onOpenChange,
+  onPublish,
 }: {
   drawingId: string;
   title: string;
   me: { id: string; name: string; avatarUrl?: string | null };
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Open the publish dialog (owners only). */
+  onPublish?: () => void;
 }) {
   const [state, setState] = useState<SharingState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -234,6 +237,26 @@ export function ShareDialog({
                 <p className="py-2 text-sm text-muted-foreground">Nobody else yet. Send someone the link.</p>
               ) : null}
             </section>
+            {onPublish ? (
+              <section className="flex flex-wrap items-center gap-3 rounded-xl border p-4">
+                <Globe className="size-5 shrink-0 text-grey-500" aria-hidden />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="block font-bold">Publish to the web</span>
+                  <span className="text-muted-foreground">A public page of this board, a mind map or a frame, for anyone to see and copy.</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    onOpenChange(false);
+                    onPublish();
+                  }}
+                  data-testid="share-publish"
+                >
+                  Publish…
+                </Button>
+              </section>
+            ) : null}
           </>
         ) : (
           <>

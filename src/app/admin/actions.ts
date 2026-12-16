@@ -4,8 +4,9 @@ import { randomUUID } from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { db } from "@/db";
-import { emailVerificationCodes, passwordResetTokens, sessions, subscriptions, userAvatars, users } from "@/db/schema";
+import { emailVerificationCodes, passwordResetTokens, publishedBoards, sessions, subscriptions, userAvatars, users } from "@/db/schema";
 import { audit } from "@/lib/admin/users";
+import { reviewBoard } from "@/lib/boards/published";
 import { isValidEmail, normalizeEmail } from "@/lib/auth/account";
 import { sendPasswordResetLink } from "@/lib/auth/password-reset";
 import { turnOff } from "@/lib/auth/two-factor";
@@ -283,4 +284,19 @@ export async function saveWildPandas(_prev: WildActionState, formData: FormData)
       : "Saved. No new wild pandas will turn up until they're switched back on.",
     saved: result.rules,
   };
+}
+
+/** A reported public board: keep it up (clearing the reports), or take it down. */
+export async function reviewReportedBoard(_prev: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const actor = await staff("users:edit");
+  if (!actor) return NO_ACCESS;
+  const id = str(formData.get("board"));
+  const decision = str(formData.get("decision"));
+  if (!/^[a-z0-9]{6,20}$/.test(id) || (decision !== "keep" && decision !== "remove")) return { error: "That board isn't there." };
+  const [board] = await db.select({ userId: publishedBoards.userId, title: publishedBoards.title }).from(publishedBoards).where(eq(publishedBoards.id, id));
+  if (!board) return { error: "That board isn't there any more." };
+  await reviewBoard(id, decision);
+  await audit(db, actor.id, board.userId, decision === "keep" ? "board.kept" : "board.removed", { board: id, title: board.title });
+  refresh();
+  return { ok: decision === "keep" ? "Kept: it's back up and its reports are cleared." : "Taken down." };
 }

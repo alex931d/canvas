@@ -1,8 +1,9 @@
 "use client";
 
-import { CircleCheck, CircleQuestionMark, CircleX, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
+import { Circle, CircleCheck, CircleQuestionMark, CircleX, History, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
 import { Badge, Button, Skeleton, type BadgeTone } from "@/components/kit";
 import type { MathCheck } from "@/lib/ai/math-check-schema";
+import type { WritingLine } from "@/lib/canvas/replay";
 import { cn } from "@/lib/utils";
 import { Tex } from "./tex";
 
@@ -26,12 +27,20 @@ export function MathCard({
   onClose,
   onRetry,
   onAddNote,
+  mistake,
+  onCircle,
+  onReplay,
 }: {
   state: MathState;
   style: React.CSSProperties;
   onClose: () => void;
   onRetry: () => void;
   onAddNote: (result: MathCheck) => void;
+  /** The line of writing with the first mistake, when the check could tell. */
+  mistake?: WritingLine | null;
+  onCircle?: (line: WritingLine) => void;
+  /** Replay how it was written, up to the mistake. */
+  onReplay?: (line: WritingLine) => void;
 }) {
   return (
     <section
@@ -73,7 +82,26 @@ export function MathCard({
             </Button>
           </div>
         ) : (
-          <Result result={state.result} />
+          <>
+            {mistake && state.result.firstWrongLine ? (
+              <div className="mb-4 grid gap-2 rounded-lg border border-red/40 bg-red/5 p-3" data-testid="math-mistake">
+                <p className="font-semibold">The first mistake is on line {state.result.firstWrongLine}.</p>
+                <div className="flex flex-wrap gap-2">
+                  {onCircle ? (
+                    <Button size="sm" variant="secondary" onClick={() => onCircle(mistake)} data-testid="math-circle">
+                      <Circle /> Circle it
+                    </Button>
+                  ) : null}
+                  {onReplay ? (
+                    <Button size="sm" variant="secondary" onClick={() => onReplay(mistake)} data-testid="math-replay">
+                      <History /> Replay to it
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            <Result result={state.result} />
+          </>
         )}
       </div>
 

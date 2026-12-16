@@ -8,6 +8,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { BASE, sleep, sql, signUp, uniqueEmail } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -226,7 +227,7 @@ try {
   );
 
   // The editor: decorations but nothing moving next to the drawing.
-  await adminPage.click("main form button[type=submit]");
+  await newBoard(adminPage);
   await adminPage.waitForSelector("[data-testid=board]", { timeout: 15_000 });
   await sleep(800);
   const editorMenu = await adminPage.evaluate(() => ({

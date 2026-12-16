@@ -5,7 +5,7 @@
 //
 // Start the app with SMTP_URL=smtp://localhost:2525 (see README, Tests).
 //
-//   GET    /messages?to=a@b.c   → [{ to, from, subject, text, html, at }], oldest first
+//   GET    /messages?to=a@b.c   → [{ to, from, subject, text, html, listUnsubscribe, at }], oldest first
 //   DELETE /messages            → empty the inbox
 //
 // Addresses starting busy-once+ are refused with 451 (try again later) the
@@ -91,6 +91,8 @@ function store(recipients, from, data) {
       subject: decodeWords(message.headers.subject ?? ""),
       text: (parts.text ?? "").replace(/\r\n/g, "\n"),
       html: parts.html ?? "",
+      listUnsubscribe: message.headers["list-unsubscribe"] ?? null,
+      listUnsubscribePost: message.headers["list-unsubscribe-post"] ?? null,
       at: new Date().toISOString(),
     });
   }

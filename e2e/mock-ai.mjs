@@ -306,7 +306,12 @@ createServer((req, res) => {
       const user = typeof json.messages?.[1]?.content === "string" ? json.messages[1].content : "";
       if (/two-column proofs/.test(system)) answer = proofVerdict(user);
       else if (/worksheets/.test(system)) answer = worksheet(system, user);
-      writeFileSync("/tmp/mock-ai-text.json", JSON.stringify({ system: system.slice(0, 200), user }));
+      else {
+        // Lines numbered in the margin: say which line each step is on, and that the slip is on line 2.
+        const n = Number(/numbered 1 to (\d+)/.exec(system)?.[1] ?? 0);
+        if (n >= 2) answer = { ...verdict, steps: verdict.steps.map((st, i) => ({ ...st, line: Math.min(n, i + 1) })), firstWrongLine: 2 };
+      }
+      writeFileSync("/tmp/mock-ai-text.json", JSON.stringify({ system: system.slice(0, 200), user, lines: Number(/numbered 1 to (\d+)/.exec(system)?.[1] ?? 0) }));
     } catch {
       /* the math check's verdict */
     }

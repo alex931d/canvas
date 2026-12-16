@@ -6,6 +6,7 @@ import { getCurrentSession } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { preferencesSchema, type Preferences } from "@/lib/preferences";
 import { avatarUrl } from "@/lib/profile/avatar";
+import { setWeeklyEmail } from "@/lib/digest/weekly";
 import { nameProblem, removeAvatar, savePreferences, setAvatar, setName } from "@/lib/profile/server";
 
 /*
@@ -75,5 +76,13 @@ export async function updatePreferences(next: Preferences): Promise<SaveResult> 
   if (!parsed.success) return { ok: false, error: "That setting isn't one canvas knows." };
   if (!(await limiters.preferencesByUser.consume(user.id)).ok) return { ok: false, error: TOO_FAST };
   await savePreferences(user.id, parsed.data);
+  return { ok: true };
+}
+
+/** The weekly "here's what you studied" email: on or off (src/lib/digest/weekly.ts). */
+export async function saveWeeklyEmail(on: boolean): Promise<SaveResult> {
+  const user = await signedIn();
+  if (!user) return { ok: false, error: SIGNED_OUT };
+  await setWeeklyEmail(user.id, on);
   return { ok: true };
 }

@@ -45,6 +45,9 @@ export const strokeElementSchema = z.object({
   points: z.array(coord).min(2).max(40_000),
   /** Pen pressure per point (0–1), when the device reports it. */
   pressures: z.array(z.number().min(0).max(1)).max(20_000).optional(),
+  /** When the stroke was started (ms since 1970) and how long it took (ms): for replaying how it was written. */
+  ts: z.number().min(0).max(1e14).optional(),
+  dur: z.number().min(0).max(3_600_000).optional(),
 });
 
 /** Pixel eraser: punches holes in everything drawn before it. */
@@ -119,7 +122,8 @@ export const imageElementSchema = z.object({
 export const mathElementSchema = z.object({
   id,
   type: z.literal("math"),
-  syntax: z.enum(["tex", "chem"]),
+  /** LaTeX, a chemical equation (mhchem), or maths typed plainly (x^2/3, sqrt(x): src/lib/math/plain.ts). */
+  syntax: z.enum(["tex", "chem", "plain"]),
   source: z.string().trim().min(1).max(2000),
   color,
   x: coord,

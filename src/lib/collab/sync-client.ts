@@ -1,5 +1,5 @@
 import { normalizePresentation, type CanvasElement, type Presentation } from "@/lib/canvas/schema";
-import type { ChatMessage } from "./notify";
+import type { ChatMessage, SessionWire } from "./notify";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { Role } from "./access-types";
 import type { CollabDoc } from "./doc";
@@ -62,6 +62,8 @@ export type SyncEvents = {
   /** A chat message was posted, or deleted. */
   message?: (m: ChatMessage) => void;
   unmessage?: (id: string) => void;
+  /** The study-together timer changed (null: it stopped). */
+  session?: (s: SessionWire | null) => void;
 };
 
 type Options = {
@@ -439,6 +441,9 @@ export class DrawingSync {
         break;
       case "unmessage":
         if (typeof data.id === "string") events.unmessage?.(data.id);
+        break;
+      case "session":
+        events.session?.((data.session ?? null) as SessionWire | null);
         break;
       case "revoked":
         this.end();

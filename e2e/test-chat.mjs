@@ -9,6 +9,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, sql, signUp, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -49,7 +50,7 @@ async function say(p, text) {
 
 // ------------------------------------------------------------ Maya opens a drawing and shares it
 const { page: a, user: maya } = await person("Maya Chen");
-await Promise.all([a.waitForNavigation({ waitUntil: "load" }), a.click("main form button[type=submit]")]);
+await newBoard(a);
 await a.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const id = a.url().split("/drawings/")[1];
 await a.waitForSelector("[data-testid=board]");

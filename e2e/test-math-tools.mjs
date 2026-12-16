@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { BASE, signUp, sql, sleep } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 
 let failures = 0;
@@ -75,7 +76,7 @@ async function added(id, act) {
 }
 
 await signUp(page, { name: "Ines Moreau" });
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const id = page.url().split("/drawings/")[1];
 await synced();
@@ -267,7 +268,8 @@ const board = await page.$eval("[data-testid=board]", (el) => {
 for (const [i, eq] of ["2x + 3 = 11", "x^2 - 9 = 0"].entries()) {
   await page.keyboard.press("m");
   await page.mouse.click(board.x + 120, board.y + 120 + i * 90);
-  await page.waitForSelector("[aria-label='Equation in LaTeX']");
+  await page.waitForSelector("[data-testid=equation-input]");
+  await page.click("[data-testid=equation-kind-tex]");
   await page.type("[aria-label='Equation in LaTeX']", eq);
   await page.waitForSelector("[data-testid=equation-preview] canvas", { timeout: 15_000 });
   await page.keyboard.press("Enter");

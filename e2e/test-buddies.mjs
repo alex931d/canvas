@@ -10,7 +10,7 @@ import nextEnv from "@next/env";
 import { randomUUID } from "node:crypto";
 
 nextEnv.loadEnvConfig(process.cwd());
-const { BASE, signUp, sql, sleep } = await import("./helpers.mjs");
+const { BASE, signUp, sql, sleep, newBoard } = await import("./helpers.mjs");
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 
 let failures = 0;
@@ -190,6 +190,7 @@ await openSettings();
 await page.click("[role=dialog] button[role=switch]");
 await page.keyboard.press("Escape");
 check("the settings switch shows them again", !!(await waitFor(async () => (await buddies()).length === 2, 3000)));
+await sleep(900); // saved after a moment, like hiding them above
 
 // ------------------------------------------------------------ following progress: flashcards
 // 18 points from yesterday: two more answers reach level 2, three reach today's goal.
@@ -232,8 +233,8 @@ await page.keyboard.press("Escape");
 
 // ------------------------------------------------------------ following progress: to-do cards
 await page.goto(`${BASE}/`, { waitUntil: "load" });
-await page.waitForSelector("main form button[type=submit]", { timeout: 15_000 });
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await page.waitForSelector("main [data-testid=new-drawing]", { timeout: 15_000 });
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
 const drawingId = page.url().split("/drawings/")[1];
 await page.waitForSelector("[data-testid=board]");

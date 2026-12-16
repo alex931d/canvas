@@ -13,6 +13,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, sql, signUp, uniqueEmail, waitForEmail, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -88,7 +89,9 @@ check("making one opens it", /^[0-9a-f-]{36}$/.test(ws) && (await a.$eval("[data
 check("with you as its owner", memberRole(ws, maya.id) === "owner");
 
 // A drawing made in it.
-await Promise.all([a.waitForNavigation({ waitUntil: "load" }), clickButton(a, "New Drawing")]);
+await clickButton(a, "New Drawing");
+// It asks how to start: blank.
+await Promise.all([a.waitForNavigation({ waitUntil: "load" }), (await a.waitForSelector("[data-testid=template-blank]")).click()]);
 await a.waitForFunction(() => /^\/drawings\//.test(location.pathname));
 const d1 = a.url().split("/drawings/")[1];
 check("New Drawing in a workspace puts it there", sql(`select workspace_id from drawings where id='${d1}'`) === ws);
@@ -241,7 +244,7 @@ check("a workspace that doesn't exist looks the same", /isn.t open to you/.test(
 
 // ------------------------------------------------------------ moving drawings
 await a.goto(`${BASE}/`, { waitUntil: "networkidle0" });
-await Promise.all([a.waitForNavigation({ waitUntil: "load" }), a.click("main form button[type=submit]")]);
+await newBoard(a);
 await a.waitForFunction(() => /^\/drawings\//.test(location.pathname));
 const d2 = a.url().split("/drawings/")[1];
 await synced(a);

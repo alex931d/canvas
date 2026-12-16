@@ -1,3 +1,4 @@
+import { plainToTex } from "./plain";
 /**
  * Worksheets: numbered problems with room to work, and an answer key.
  *
@@ -67,13 +68,13 @@ export function isProblem(tex: string): boolean {
 /** The drawing's typed equations in reading order (rows of about one line, then left to right), labels and answers left out. */
 export function problemsFromElements(elements: readonly CanvasElement[], only?: ReadonlySet<string>): string[] {
   const maths = elements.filter(
-    (e): e is Extract<CanvasElement, { type: "math" }> => e.type === "math" && e.syntax === "tex" && (!only || only.has(e.id)),
+    (e): e is Extract<CanvasElement, { type: "math" }> => e.type === "math" && e.syntax !== "chem" && (!only || only.has(e.id)),
   );
   const rowHeight = (e: { size: number }) => e.size * 1.2;
   return maths
     .slice()
     .sort((p, q) => (Math.abs(p.y - q.y) < Math.min(rowHeight(p), rowHeight(q)) ? p.x - q.x : p.y - q.y))
-    .map((e) => e.source.trim())
+    .map((e) => (e.syntax === "plain" ? plainToTex(e.source) : e.source).trim())
     .filter((s) => s.length > 0 && s.length <= MAX_SOURCE && isProblem(s))
     .slice(0, MAX_PROBLEMS);
 }
