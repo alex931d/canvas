@@ -266,6 +266,8 @@ await page.waitForSelector("[data-testid=browser-drawings]", { timeout: 10_000 }
 check("/local lists the drawings in this browser", /Free notes/.test(await text()));
 check("linking to the browser editor", !!(await page.$(`a[href='/local/${firstId}']`)));
 await page.click("xpath/.//main//button[contains(normalize-space(), 'New')]");
+// It asks how to start: blank.
+await (await page.waitForSelector("[data-testid=template-blank]")).click();
 await waitFor(async () => /^\/local\/[0-9a-f-]{36}$/.test(path()), 10_000);
 const secondId = path().split("/").pop();
 check("New Drawing makes another one", secondId !== firstId && /^[0-9a-f-]{36}$/.test(secondId));
@@ -296,7 +298,8 @@ await page.waitForSelector("[data-testid=free-plan]", { timeout: 10_000 });
 check("a signed-in non-member's home is the free plan", path() === "/" && /You're on the free plan/.test(await text()));
 await page.waitForSelector("[data-testid=browser-drawings]", { timeout: 10_000 });
 check("with this browser's drawings", /Free notes/.test(await text()));
-await page.click("main header form button[type=submit]");
+await page.click("main header [data-testid=new-drawing]");
+await (await page.waitForSelector("[data-testid=template-blank]")).click();
 await waitFor(async () => /^\/local\/[0-9a-f-]{36}$/.test(path()), 15_000);
 const theirsId = path().split("/").pop();
 check("their New Drawing makes one in the browser", /^[0-9a-f-]{36}$/.test(theirsId) && theirsId !== firstId, path());

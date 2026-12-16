@@ -24,13 +24,13 @@ export function secureCookies() {
 }
 
 /** Pages anyone can open without a session cookie… */
-export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/terms", "/forgot-password", "/local", "/tools", "/guides", "/assistants", "/courses", "/sitemap.xml", "/robots.txt", "/offline"];
+export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/terms", "/forgot-password", "/local", "/tools", "/guides", "/assistants", "/courses", "/sitemap.xml", "/robots.txt", "/offline", "/boards"];
 /**
  * …and everything under these (password reset links, Google sign-in and its
  * return, drawings kept in this browser: the free plan needs no account, and
  * the pricing page's feature videos in public/features).
  */
-export const PUBLIC_PREFIXES = ["/reset-password/", "/login/google", "/local/", "/features/", "/covers/", "/pixel/", "/lua/", "/tools/", "/guides/", "/courses/", "/certificates/"];
+export const PUBLIC_PREFIXES = ["/reset-password/", "/login/google", "/local/", "/features/", "/covers/", "/pixel/", "/lua/", "/tools/", "/guides/", "/courses/", "/certificates/", "/boards/"];
 
 export function isPublicPath(path: string) {
   return PUBLIC_PATHS.includes(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));

@@ -25,6 +25,8 @@ import {
   GraduationCap,
   GalleryHorizontalEnd,
   WifiOff,
+  Globe,
+  History,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -61,6 +63,9 @@ import { AssetCache, inspectGif } from "@/lib/canvas/images";
 import { reorderSlides } from "@/lib/canvas/present";
 import { makeThumbnail, type RenderEnv } from "@/lib/canvas/render";
 import { ExportDialog } from "./export-dialog";
+import { PublishDialog } from "./publish-dialog";
+import { ReplayDialog } from "./replay-dialog";
+import type { ReplayRequest } from "./board/types";
 import { rememberBoard } from "@/lib/offline/boards";
 import {
   assetIdsOf,
@@ -109,6 +114,8 @@ import { MathPanel, type MathTab } from "./math-tools/math-panel";
 import type { Place } from "./math-tools/shared";
 import { FlashcardDialog } from "./flashcard-dialog";
 import { PeerAvatars } from "./peer-avatars";
+import { StudySessionButton, useStudySession } from "./study-session";
+import type { SessionWire } from "@/lib/collab/notify";
 import { DrawingChat, useDrawingChat } from "./drawing-chat";
 import type { ChatMessage } from "@/lib/collab/notify";
 import { Presenter } from "./presenter";
@@ -282,6 +289,17 @@ export function CanvasEditor({
   const selectionRef = useRef<string[]>([]);
   /** The export dialog, with what was selected when it opened. */
   const [exporting, setExporting] = useState<string[] | null>(null);
+  /** Replaying how something was written. */
+  const [replay, setReplay] = useState<ReplayRequest | null>(null);
+  const replayed = useMemo(() => {
+    if (!replay) return [];
+    const ids = replay.ids ? new Set(replay.ids) : null;
+    return elements.filter((e) => !ids || ids.has(e.id));
+  }, [replay, elements]);
+  /** The publish dialog, with what was selected when it opened. */
+  const [publishing, setPublishing] = useState<string[] | null>(null);
+  /** Owners of boards kept on the server can publish them. */
+  const canPublish = !browser && role === "owner";
   const [panelMessage, setPanelMessage] = useState<string | null>(null);
   const [chemOpen, setChemOpenState] = useState(false);
   const [mathOpen, setMathOpenState] = useState(false);
@@ -298,6 +316,9 @@ export function CanvasEditor({
   /** The chat with the other people on a shared drawing. */
   const [talkOpen, setTalkOpenState] = useState(false);
   const talk = useDrawingChat(id, user?.id ?? null);
+  // The study-together timer, for boards kept on the server.
+  const study = useStudySession(id, !browser && !!user);
+  const onSession = useEffectEvent((s: SessionWire | null) => study.receive(s));
   /** The AI chat has been opened at least once: from then on it stays mounted, keeping its messages. */
   const [chatUsed, setChatUsed] = useState(false);
   /** A picture of part of the canvas, waiting to go with the next question. */
@@ -613,6 +634,7 @@ export function CanvasEditor({
             role: onRole,
             message: onChatMessage,
             unmessage: onChatUnmessage,
+            session: onSession,
             revoked: () => setEnded("revoked"),
             deleted: () => setEnded("deleted"),
             rejected: (message) => toast.error(message, { id: "rejected" }),
@@ -1084,6 +1106,10 @@ export function CanvasEditor({
       run: share,
     },
     { id: "export", label: "Export…", hint: "A picture or PDF of the board, a frame or a mind map", words: "download image save png jpeg pdf print hand in", Icon: FileImage, run: openExport },
+    { id: "replay", label: "Replay how it was written", hint: "Watch the board being written again, step by step", words: "history playback strokes worked solution", Icon: History, run: () => setReplay({ ids: null }) },
+    ...(canPublish
+      ? [{ id: "publish", label: "Publish to the web…", hint: "A public page anyone can find and copy", words: "public share study guide gallery", Icon: Globe, run: openPublish }]
+      : []),
     { id: "backup", label: "Download backup", hint: "The drawing as a .json file", words: "save export json", Icon: FileDown, run: () => void downloadBackup() },
     ...(readOnly
       ? []
@@ -1092,6 +1118,10 @@ export function CanvasEditor({
 
   function openExport() {
     setExporting([...selectionRef.current]);
+  }
+  function openPublish() {
+    if (!allow("sharing")) return;
+    setPublishing([...selectionRef.current]);
   }
 
   async function downloadBackup() {
@@ -1157,13 +1187,13 @@ export function CanvasEditor({
     await storeRef.current?.freeUpSpace();
   }
 
-  async function checkMath(imageDataUrl: string): Promise<MathCheck> {
+  async function checkMath(imageDataUrl: string, lines = 0): Promise<MathCheck> {
     let res: Response;
     try {
       res = await fetch("/api/check-math", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: imageDataUrl }),
+        body: JSON.stringify({ image: imageDataUrl, lines }),
       });
     } catch {
       throw new Error("Couldn't reach the server. Checking math needs a connection.");
@@ -1256,6 +1286,14 @@ export function CanvasEditor({
           />
 
           <PeerAvatars peers={peers} />
+          {!browser && user ? (
+            <StudySessionButton
+              study={study}
+              peopleHere={new Set(peers.map((p) => p.userId)).size}
+              onOpenChat={() => setTalkOpen(true)}
+              className="max-sm:hidden"
+            />
+          ) : null}
 
           {browser || !chatShown ? null : (
             <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
@@ -1338,6 +1376,14 @@ export function CanvasEditor({
               <MenuItem onSelect={openExport} data-testid="menu-export">
                 <FileImage /> Export picture or PDF…
               </MenuItem>
+              <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
+                <History /> Replay how it was written
+              </MenuItem>
+              {canPublish ? (
+                <MenuItem onSelect={openPublish} data-testid="menu-publish">
+                  <Globe /> Publish to the web…
+                </MenuItem>
+              ) : null}
               <MenuItem onSelect={() => void downloadBackup()}>
                 <FileDown /> Download backup (.json)
               </MenuItem>
@@ -1431,6 +1477,14 @@ export function CanvasEditor({
               <MenuItem onSelect={openExport} data-testid="menu-export">
                 <FileImage /> Export picture or PDF…
               </MenuItem>
+              <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
+                <History /> Replay how it was written
+              </MenuItem>
+              {canPublish ? (
+                <MenuItem onSelect={openPublish} data-testid="menu-publish">
+                  <Globe /> Publish to the web…
+                </MenuItem>
+              ) : null}
               <MenuItem onSelect={() => void downloadBackup()}>
                 <FileDown /> Download backup (.json)
               </MenuItem>
@@ -1538,6 +1592,7 @@ export function CanvasEditor({
             onPointerWorld={onPointerWorld}
             onSelectionChange={onSelectionChange}
             onExportSelection={openExport}
+            onReplay={setReplay}
             onMakeFlashcard={(capture) => allow("flashcards") && setFlashcard(capture)}
             onAskAi={askAi}
             askAiLocked={chatLocked}
@@ -1771,6 +1826,27 @@ export function CanvasEditor({
         onPickAnother={() => traceInputRef.current?.click()}
       />
 
+      {canPublish ? (
+        <PublishDialog
+          open={!!publishing}
+          onClose={() => setPublishing(null)}
+          drawingId={id}
+          title={title}
+          elements={elements}
+          background={background}
+          selected={publishing ?? []}
+          env={env}
+        />
+      ) : null}
+      <ReplayDialog
+        open={!!replay}
+        onClose={() => setReplay(null)}
+        elements={replayed}
+        background={background}
+        env={env}
+        mistake={replay?.mistake ?? null}
+        title={replay?.mistake ? "Replay to the mistake" : replay?.ids ? "Replay" : `Replay: ${title}`}
+      />
       <ExportDialog
         open={!!exporting}
         onClose={() => setExporting(null)}
@@ -1795,6 +1871,7 @@ export function CanvasEditor({
           me={{ id: user.id, name: user.name, avatarUrl: user.avatarUrl }}
           open={shareOpen}
           onOpenChange={setShareOpen}
+          onPublish={canPublish ? openPublish : undefined}
         />
       ) : null}
 

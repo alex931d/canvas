@@ -137,6 +137,9 @@ class Hub {
       case "unmessage":
         for (const s of subs) s.send("unmessage", { id: msg.id });
         break;
+      case "session":
+        for (const s of subs) s.send("session", { session: msg.s });
+        break;
     }
   }
 

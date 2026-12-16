@@ -46,6 +46,8 @@ export class DraftSession {
           brush: s.brush,
           points: [x, y],
           ...pressure,
+          // When it was written, for the replay (src/lib/canvas/replay.ts).
+          ts: Date.now(),
         };
         break;
       }
@@ -139,6 +141,7 @@ export class DraftSession {
     this.draft = {
       ...d,
       id: newId(),
+      ...(d.type === "stroke" ? { ts: Date.now() } : {}),
       points: d.points.slice(-2),
       ...(d.type === "stroke" && d.pressures ? { pressures: d.pressures.slice(-1) } : {}),
     } as CanvasElement;
@@ -235,7 +238,10 @@ export class DraftSession {
   /** A copy that later changes to the draft won't touch (render caches key on the object). */
   snapshot(): CanvasElement {
     const d = this.draft;
-    if (d.type === "stroke") return { ...d, points: d.points.slice(), ...(d.pressures ? { pressures: d.pressures.slice() } : {}) };
+    if (d.type === "stroke") {
+      const timing = d.ts ? { dur: Math.min(3_600_000, Math.max(0, Date.now() - d.ts)) } : {};
+      return { ...d, points: d.points.slice(), ...(d.pressures ? { pressures: d.pressures.slice() } : {}), ...timing };
+    }
     if (d.type === "eraser") return { ...d, points: d.points.slice() };
     return { ...d };
   }

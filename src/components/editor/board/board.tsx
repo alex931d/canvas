@@ -21,6 +21,7 @@ import {
   insideFrame,
   insidePolygon,
   padRect,
+  pointInPolygon,
   polygonBounds,
   rectContainsRect,
   rectFromPoints,
@@ -107,9 +108,11 @@ import type {
   Handle,
   Interaction,
   MathRequest,
+  ReplayRequest,
   TextEdit,
   TracedPicture,
 } from "./types";
+import { writingLines, type WritingLine } from "@/lib/canvas/replay";
 import { chatImage, mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
 import { cardMoveResult, cardTargetAt, kanbanById, newBoardAt } from "./kanban-drag";
 import { MediaImporter, isMediaFile, tracedStrokes } from "./media";
@@ -132,6 +135,7 @@ export function Board({
   images,
   imageVersion,
   onCheckMath,
+  onReplay,
   mathCheckLocked = false,
   onLocked,
   readOnly = false,
@@ -173,7 +177,9 @@ export function Board({
   ready: boolean;
   images: AssetCache | null;
   imageVersion: number;
-  onCheckMath: (imageDataUrl: string) => Promise<MathCheck>;
+  onCheckMath: (imageDataUrl: string, lines: number) => Promise<MathCheck>;
+  /** Replay how something was written (the whole board when `ids` is null). */
+  onReplay?: (request: ReplayRequest) => void;
   /** Checking math is part of the membership and this person isn't a member: offer it instead. */
   mathCheckLocked?: boolean;
   /** They reached for something that's part of the membership. */
@@ -942,12 +948,19 @@ export function Board({
   const runCheck = useCallback(
     async (region: Rect, polygon: Point[] | null) => {
       const token = ++mathTokenRef.current;
-      const req: MathRequest = { region, polygon, token };
+      // What's being checked: things whose middle is in the region (and inside the loop, for a lasso).
+      const inside = elementsRef.current.filter((e) => {
+        const b = elementBounds(e);
+        const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        return c.x >= region.x && c.x <= region.x + region.w && c.y >= region.y && c.y <= region.y + region.h && (!polygon || pointInPolygon(c, polygon));
+      });
+      const lines = writingLines(inside);
+      const req: MathRequest = { region, polygon, token, lines, ids: inside.map((e) => e.id) };
       setMath({ req, state: { status: "loading" } });
-      const dataUrl = mathCheckImage(elementsRef.current, propsRef.current.background, region, polygon, pictureEnv());
+      const dataUrl = mathCheckImage(elementsRef.current, propsRef.current.background, region, polygon, pictureEnv(), lines);
 
       try {
-        const result = await onCheckMath(dataUrl);
+        const result = await onCheckMath(dataUrl, lines.length > 1 ? lines.length : 0);
         if (mathTokenRef.current === token) setMath({ req, state: { status: "done", result } });
       } catch (err) {
         if (mathTokenRef.current === token) {
@@ -993,6 +1006,10 @@ export function Board({
     const capture = await captureSelection();
     if (capture) onMakeFlashcard?.(capture);
   };
+
+  /** The line the check found the first mistake on, if it could tell. */
+  const mistakeOf = (m: NonNullable<typeof math>): WritingLine | null =>
+    m.state.status === "done" && m.state.result.firstWrongLine ? (m.req.lines[m.state.result.firstWrongLine - 1] ?? null) : null;
 
   const addMathNote = (result: MathCheck) => {
     if (!math) return;
@@ -2062,6 +2079,11 @@ export function Board({
           checkLocked={mathCheckLocked}
           onFlashcard={onMakeFlashcard ? () => void makeFlashcard() : undefined}
           onExport={onExportSelection}
+          onReplay={
+            onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))
+              ? () => onReplay({ ids: [...selected] })
+              : undefined
+          }
           onAskAi={onAskAi ? askAi : undefined}
           askLocked={askAiLocked}
           onPresent={onPresentFrame}
@@ -2149,6 +2171,14 @@ export function Board({
           onClose={() => setMath(null)}
           onRetry={() => void runCheck(math.req.region, math.req.polygon)}
           onAddNote={addMathNote}
+          mistake={mistakeOf(math)}
+          onCircle={(line) => {
+            // A red box round the line, on the board (undo takes it away).
+            const box = padRect(line.box, 10);
+            const ring: CanvasElement = { id: newId(), type: "rect", x: round1(box.x), y: round1(box.y), w: round1(box.w), h: round1(box.h), color: "#c94736", size: 3, fill: null };
+            dispatch({ type: "add", elements: [ring] });
+          }}
+          onReplay={onReplay ? (line) => onReplay({ ids: math.req.ids, mistake: line }) : undefined}
         />
       ) : null}
 

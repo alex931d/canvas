@@ -27,10 +27,14 @@ const SYSTEM_PROMPT = `You check math for a student. You get an image cropped fr
 }
 Use "partially_correct" when the method is right but there is a slip, "not_math" if there is no math, "unreadable" if you can't read it. Don't invent steps that aren't in the image.`;
 
-export async function checkMath(imageDataUrl: string): Promise<MathCheck> {
+/** When the picture's lines of writing are numbered in its left margin. */
+const LINES_NOTE = (n: number) =>
+  `The ${n} lines of writing are numbered 1 to ${n} in grey circles in the left margin (not part of the math). For every step also give "line": the number of the line it's on. And give "firstWrongLine": the number of the line where the first mistake is, or null if there's none or you can't tell.`;
+
+export async function checkMath(imageDataUrl: string, lines = 0): Promise<MathCheck> {
   const text = await askAi({
     name: "math checker",
-    system: SYSTEM_PROMPT,
+    system: lines > 0 ? `${SYSTEM_PROMPT}\n\n${LINES_NOTE(lines)}` : SYSTEM_PROMPT,
     user: [
       { type: "text", text: "Check the math in this image." },
       { type: "image_url", image_url: { url: imageDataUrl } },
@@ -47,6 +51,7 @@ export async function checkMath(imageDataUrl: string): Promise<MathCheck> {
       summary: text.trim().slice(0, 600) || "The AI didn't return a readable answer.",
       steps: [],
       correction: null,
+      firstWrongLine: null,
     };
   }
 }
