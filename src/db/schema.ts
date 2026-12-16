@@ -1093,8 +1093,9 @@ export const drawingSessions = pgTable("drawing_sessions", {
 
 /**
  * A school learning platform connected for handing work in: Canvas or
- * Moodle (the school's address and the person's access token), or Google
- * Classroom (Google sign-in). Tokens are encrypted with ENCRYPTION_KEY.
+ * Moodle, by the school's address and the person's own access token
+ * (encrypted with ENCRYPTION_KEY). Google Classroom needs no connection:
+ * work goes there through Google's own share window.
  */
 export const lmsConnections = pgTable(
   "lms_connections",
@@ -1103,18 +1104,37 @@ export const lmsConnections = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    provider: text("provider").$type<"canvas" | "moodle" | "classroom">().notNull(),
-    /** The school's address (https://school.instructure.com); empty for Google Classroom. */
-    baseUrl: text("base_url").notNull().default(""),
+    provider: text("provider").$type<"canvas" | "moodle">().notNull(),
+    /** The school's address, https://school.instructure.com or https://moodle.school.edu. */
+    baseUrl: text("base_url").notNull(),
     /** Who it's signed in as there, to show. */
     accountName: text("account_name").notNull().default(""),
-    /** The access token (and for Classroom, the refresh token), encrypted. */
+    /** The access token, encrypted. */
     token: bytea("token").notNull(),
-    refreshToken: bytea("refresh_token"),
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("lms_connections_user_provider_idx").on(t.userId, t.provider, t.baseUrl)],
+).enableRLS();
+
+/**
+ * A PDF handed in by link (to Google Classroom, or anywhere that takes a
+ * link): served at /handin/<id>, an unguessable code, until its owner
+ * deletes it.
+ */
+export const handinFiles = pgTable(
+  "handin_files",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    drawingId: uuid("drawing_id").references(() => drawings.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    bytes: bytea("bytes").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("handin_files_user_idx").on(t.userId, t.createdAt)],
 ).enableRLS();
 
 /** What was handed in where, so a board shows it and the person can find it again. */

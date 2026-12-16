@@ -9,6 +9,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { BASE, sleep, sql, signUp, uniqueEmail, pickTool } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 const MOCK = process.env.MOCK_STRIPE_URL ?? "http://localhost:12111";
@@ -213,7 +214,7 @@ await page.goto(`${BASE}/membership`, { waitUntil: "networkidle0" });
 await clickAndWait(page, "xpath/.//a[normalize-space()='Open your drawings']");
 check("members get the gallery", !!(await page.waitForSelector("[data-testid=dashboard]", { timeout: 15_000 }).catch(() => null)));
 // The editor keeps a live connection open: wait for "load", not an idle network.
-await clickAndWait(page, "main form button[type=submit]", "load");
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
 const drawingId = page.url().split("/drawings/")[1];
 const status = () =>

@@ -1,10 +1,33 @@
 "use client";
 
-import { Coffee, MessageSquare, Pause, Play, SkipForward, Square, Timer, Volume2, VolumeX } from "lucide-react";
+import {
+  Coffee,
+  MessageSquare,
+  Pause,
+  Play,
+  SkipForward,
+  Square,
+  Timer,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Input, Popover, PopoverContent, PopoverTrigger, toast } from "@/components/kit";
+import {
+  Button,
+  Input,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  toast,
+} from "@/components/kit";
 import type { SessionWire } from "@/lib/collab/notify";
-import { clock, PRESETS, sessionAt, type SessionAction, type SessionNow } from "@/lib/collab/session";
+import {
+  clock,
+  PRESETS,
+  sessionAt,
+  type SessionAction,
+  type SessionNow,
+} from "@/lib/collab/session";
 import { cn } from "@/lib/utils";
 
 const SOUND_KEY = "canvas-session-sound";
@@ -72,15 +95,24 @@ export function useStudySession(drawingId: string, enabled: boolean) {
       const at = sessionAt(session, Date.now() + skew.current);
       setNow(at);
       const prev = last.current;
-      if (prev && (prev.phase !== at.phase || prev.round !== at.round) && !at.paused) {
+      if (
+        prev &&
+        (prev.phase !== at.phase || prev.round !== at.round) &&
+        !at.paused
+      ) {
         let sound = true;
         try {
           sound = localStorage.getItem(SOUND_KEY) !== "off";
         } catch {}
         if (sound) chime(at.phase === "focus");
-        toast.info(at.phase === "break" ? `Break: ${session.breakMinutes} minutes. Stretch, drink some water.` : `Round ${at.round}: back to it for ${session.focusMinutes} minutes.`, {
-          id: "session-phase",
-        });
+        toast.info(
+          at.phase === "break"
+            ? `Break: ${session.breakMinutes} minutes. Stretch, drink some water.`
+            : `Round ${at.round}: back to it for ${session.focusMinutes} minutes.`,
+          {
+            id: "session-phase",
+          },
+        );
       }
       last.current = { phase: at.phase, round: at.round };
     };
@@ -158,8 +190,16 @@ export function StudySessionButton({
       <PopoverTrigger asChild>
         <Button
           variant="light"
-          className={cn("h-10 gap-2 px-3 tabular-nums", onBreak && "bg-green/15", className)}
-          aria-label={live ? `Study timer: ${now.phase === "focus" ? "focus" : "break"}, ${clock(now.left)} left` : "Study together"}
+          className={cn(
+            "h-10 gap-2 px-3 tabular-nums",
+            onBreak && "bg-green/15",
+            className,
+          )}
+          aria-label={
+            live
+              ? `Study timer: ${now.phase === "focus" ? "focus" : "break"}, ${clock(now.left)} left`
+              : "Study together"
+          }
           data-testid="session-button"
         >
           {onBreak ? <Coffee /> : <Timer />}
@@ -173,42 +213,88 @@ export function StudySessionButton({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-4" data-testid="session-panel">
+      <PopoverContent
+        align="end"
+        className="w-80 p-4"
+        data-testid="session-panel"
+      >
         {live ? (
           <div className="grid gap-4">
             <div className="grid justify-items-center gap-1 text-center">
-              <p className="text-sm font-semibold text-muted-foreground" data-testid="session-phase">
-                {now.phase === "focus" ? `Focus, round ${now.round}` : `Break after round ${now.round}`}
+              <p
+                className="text-sm font-semibold text-muted-foreground"
+                data-testid="session-phase"
+              >
+                {now.phase === "focus"
+                  ? `Focus, round ${now.round}`
+                  : `Break after round ${now.round}`}
                 {now.paused ? " (paused)" : ""}
               </p>
-              <p className="font-mono text-5xl font-semibold tabular-nums" data-testid="session-clock">
+              <p
+                className="font-mono text-5xl font-semibold tabular-nums"
+                data-testid="session-clock"
+              >
                 {clock(now.left)}
               </p>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+              <div
+                className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                aria-hidden
+              >
                 <div
-                  className={cn("h-full rounded-full", now.phase === "focus" ? "bg-grey-900" : "bg-green")}
+                  className={cn(
+                    "h-full rounded-full",
+                    now.phase === "focus" ? "bg-grey-900" : "bg-green",
+                  )}
                   style={{ width: `${(1 - now.left / now.length) * 100}%` }}
                 />
               </div>
               <p className="text-xs text-muted-foreground">
-                {session.focusMinutes} min focus, {session.breakMinutes} min break
-                {session.startedByName ? `, started by ${session.startedByName}` : ""}. Everyone on this board sees the same timer.
+                {session.focusMinutes} min focus, {session.breakMinutes} min
+                break
+                {session.startedByName
+                  ? `, started by ${session.startedByName}`
+                  : ""}
+                . Everyone on this board sees the same timer.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
               {now.paused ? (
-                <Button size="sm" onClick={() => void run({ action: "resume" })} disabled={busy} data-testid="session-resume">
+                <Button
+                  size="sm"
+                  onClick={() => void run({ action: "resume" })}
+                  disabled={busy}
+                  data-testid="session-resume"
+                >
                   <Play /> Resume
                 </Button>
               ) : (
-                <Button size="sm" variant="secondary" onClick={() => void run({ action: "pause" })} disabled={busy} data-testid="session-pause">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void run({ action: "pause" })}
+                  disabled={busy}
+                  data-testid="session-pause"
+                >
                   <Pause /> Pause
                 </Button>
               )}
-              <Button size="sm" variant="secondary" onClick={() => void run({ action: "skip" })} disabled={busy} data-testid="session-skip">
-                <SkipForward /> {now.phase === "focus" ? "Break now" : "End break"}
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => void run({ action: "skip" })}
+                disabled={busy}
+                data-testid="session-skip"
+              >
+                <SkipForward />{" "}
+                {now.phase === "focus" ? "Break now" : "End break"}
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => void run({ action: "stop" })} disabled={busy} data-testid="session-stop">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void run({ action: "stop" })}
+                disabled={busy}
+                data-testid="session-stop"
+              >
                 <Square /> Stop
               </Button>
             </div>
@@ -218,7 +304,8 @@ export function StudySessionButton({
             <div>
               <p className="font-semibold">Study together</p>
               <p className="text-sm text-muted-foreground">
-                A shared timer: focus, then a short break, round after round. Everyone on this board sees it
+                A shared timer: focus, then a short break, round after round.
+                Everyone on this board sees it
                 {peopleHere ? ` (${peopleHere} here now)` : ""}.
               </p>
             </div>
@@ -227,7 +314,11 @@ export function StudySessionButton({
                 <Button
                   key={p.label}
                   size="sm"
-                  variant={focus === p.focus && rest === p.rest ? "primary" : "secondary"}
+                  variant={
+                    focus === p.focus && rest === p.rest
+                      ? "primary"
+                      : "secondary"
+                  }
                   onClick={() => (setFocus(p.focus), setRest(p.rest))}
                 >
                   {p.label}
@@ -237,21 +328,62 @@ export function StudySessionButton({
             <div className="flex items-center gap-2 text-sm">
               <label className="flex items-center gap-1.5">
                 Focus
-                <Input type="number" min={1} max={180} value={focus} onChange={(e) => setFocus(Math.max(1, Math.min(180, Number(e.target.value) || 1)))} fieldSize="sm" className="w-16" aria-label="Focus minutes" />
+                <Input
+                  type="number"
+                  min={1}
+                  max={180}
+                  value={focus}
+                  onChange={(e) =>
+                    setFocus(
+                      Math.max(1, Math.min(180, Number(e.target.value) || 1)),
+                    )
+                  }
+                  fieldSize="sm"
+                  className="w-16"
+                  aria-label="Focus minutes"
+                />
               </label>
               <label className="flex items-center gap-1.5">
                 Break
-                <Input type="number" min={1} max={60} value={rest} onChange={(e) => setRest(Math.max(1, Math.min(60, Number(e.target.value) || 1)))} fieldSize="sm" className="w-16" aria-label="Break minutes" />
+                <Input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={rest}
+                  onChange={(e) =>
+                    setRest(
+                      Math.max(1, Math.min(60, Number(e.target.value) || 1)),
+                    )
+                  }
+                  fieldSize="sm"
+                  className="w-16"
+                  aria-label="Break minutes"
+                />
               </label>
               <span className="text-muted-foreground">min</span>
             </div>
-            <Button onClick={() => void run({ action: "start", focusMinutes: focus, breakMinutes: rest })} disabled={busy} data-testid="session-start">
+            <Button
+              onClick={() =>
+                void run({
+                  action: "start",
+                  focusMinutes: focus,
+                  breakMinutes: rest,
+                })
+              }
+              disabled={busy}
+              data-testid="session-start"
+            >
               <Play /> Start the timer
             </Button>
           </div>
         )}
         <div className="mt-4 flex items-center justify-between border-t pt-3">
-          <Button size="sm" variant="ghost" onClick={() => (setOpen(false), onOpenChat())} data-testid="session-chat">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => (setOpen(false), onOpenChat())}
+            data-testid="session-chat"
+          >
             <MessageSquare /> Chat
           </Button>
           <Button
@@ -265,9 +397,14 @@ export function StudySessionButton({
               } catch {}
             }}
             aria-pressed={sound}
-            aria-label={sound ? "Chime at the end of each phase: on" : "Chime at the end of each phase: off"}
+            aria-label={
+              sound
+                ? "Chime at the end of each phase: on"
+                : "Chime at the end of each phase: off"
+            }
           >
-            {sound ? <Volume2 /> : <VolumeX />} {sound ? "Chime on" : "Chime off"}
+            {sound ? <Volume2 /> : <VolumeX />}{" "}
+            {sound ? "Chime on" : "Chime off"}
           </Button>
         </div>
       </PopoverContent>

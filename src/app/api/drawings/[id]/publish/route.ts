@@ -2,7 +2,11 @@ import { z } from "zod";
 import { limiters } from "@/lib/auth/rate-limit";
 import { getCurrentSession } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
-import { publicationOf, publishBoard, unpublishBoard } from "@/lib/boards/published";
+import {
+  publicationOf,
+  publishBoard,
+  unpublishBoard,
+} from "@/lib/boards/published";
 
 /*
  * A board's public page, for its owner:
@@ -49,28 +53,50 @@ async function owner(ctx: RouteContext<"/api/drawings/[id]/publish">) {
   return { user, id: idSchema.safeParse(id).success ? id : null };
 }
 
-export async function GET(_req: Request, ctx: RouteContext<"/api/drawings/[id]/publish">) {
+export async function GET(
+  _req: Request,
+  ctx: RouteContext<"/api/drawings/[id]/publish">,
+) {
   const { user, id } = await owner(ctx);
   if (!user) return Response.json({ error: "Sign in first." }, { status: 401 });
   if (!id) return Response.json({ error: "Not found" }, { status: 404 });
   return Response.json({ published: view(await publicationOf(user.id, id)) });
 }
 
-export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[id]/publish">) {
+export async function POST(
+  request: Request,
+  ctx: RouteContext<"/api/drawings/[id]/publish">,
+) {
   const { user, id } = await owner(ctx);
   if (!user) return Response.json({ error: "Sign in first." }, { status: 401 });
   if (!id) return Response.json({ error: "Not found" }, { status: 404 });
-  if (!(await getMembership(user.id)).isMember) return Response.json({ error: "Publishing boards is part of the membership." }, { status: 402 });
+  if (!(await getMembership(user.id)).isMember)
+    return Response.json(
+      { error: "Publishing boards is part of the membership." },
+      { status: 402 },
+    );
   const limit = await limiters.publishByUser.consume(user.id);
-  if (!limit.ok) return Response.json({ error: `Too many in a row. Try again in ${limit.retryAfter} seconds.` }, { status: 429 });
+  if (!limit.ok)
+    return Response.json(
+      { error: `Too many in a row. Try again in ${limit.retryAfter} seconds.` },
+      { status: 429 },
+    );
   const parsed = body.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Bad request" }, { status: 400 });
+  if (!parsed.success)
+    return Response.json(
+      { error: parsed.error.issues[0]?.message ?? "Bad request" },
+      { status: 400 },
+    );
   const result = await publishBoard(user.id, id, parsed.data);
-  if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+  if (!result.ok)
+    return Response.json({ error: result.error }, { status: result.status });
   return Response.json({ published: view(result.board) });
 }
 
-export async function DELETE(_req: Request, ctx: RouteContext<"/api/drawings/[id]/publish">) {
+export async function DELETE(
+  _req: Request,
+  ctx: RouteContext<"/api/drawings/[id]/publish">,
+) {
   const { user, id } = await owner(ctx);
   if (!user) return Response.json({ error: "Sign in first." }, { status: 401 });
   if (!id) return Response.json({ error: "Not found" }, { status: 404 });

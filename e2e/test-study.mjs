@@ -7,6 +7,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { signUp, sql, sleep, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 
 let failures = 0;
@@ -73,7 +74,7 @@ const pixels = (box, rgb, tol = 60) =>
   );
 
 const me = await signUp(page, { name: "Priya Patel" });
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
 const id = page.url().split("/drawings/")[1];
 await synced();

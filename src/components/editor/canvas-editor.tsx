@@ -27,6 +27,7 @@ import {
   WifiOff,
   Globe,
   History,
+  Send,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -65,6 +66,7 @@ import { makeThumbnail, type RenderEnv } from "@/lib/canvas/render";
 import { ExportDialog } from "./export-dialog";
 import { PublishDialog } from "./publish-dialog";
 import { ReplayDialog } from "./replay-dialog";
+import { HandinDialog } from "./handin-dialog";
 import type { ReplayRequest } from "./board/types";
 import { rememberBoard } from "@/lib/offline/boards";
 import {
@@ -289,6 +291,8 @@ export function CanvasEditor({
   const selectionRef = useRef<string[]>([]);
   /** The export dialog, with what was selected when it opened. */
   const [exporting, setExporting] = useState<string[] | null>(null);
+  /** Handing the board in to a school platform, with what was selected when it opened. */
+  const [handingIn, setHandingIn] = useState<string[] | null>(null);
   /** Replaying how something was written. */
   const [replay, setReplay] = useState<ReplayRequest | null>(null);
   const replayed = useMemo(() => {
@@ -1106,6 +1110,9 @@ export function CanvasEditor({
       run: share,
     },
     { id: "export", label: "Export…", hint: "A picture or PDF of the board, a frame or a mind map", words: "download image save png jpeg pdf print hand in", Icon: FileImage, run: openExport },
+    ...(user
+      ? [{ id: "handin", label: "Hand in…", hint: "Send it as a PDF to Canvas, Moodle or Google Classroom", words: "submit assignment teacher lms canvas moodle classroom homework", Icon: Send, run: () => setHandingIn([...selectionRef.current]) }]
+      : []),
     { id: "replay", label: "Replay how it was written", hint: "Watch the board being written again, step by step", words: "history playback strokes worked solution", Icon: History, run: () => setReplay({ ids: null }) },
     ...(canPublish
       ? [{ id: "publish", label: "Publish to the web…", hint: "A public page anyone can find and copy", words: "public share study guide gallery", Icon: Globe, run: openPublish }]
@@ -1376,6 +1383,11 @@ export function CanvasEditor({
               <MenuItem onSelect={openExport} data-testid="menu-export">
                 <FileImage /> Export picture or PDF…
               </MenuItem>
+              {user ? (
+                <MenuItem onSelect={() => setHandingIn([...selectionRef.current])} data-testid="menu-handin">
+                  <Send /> Hand in to Canvas, Moodle or Classroom…
+                </MenuItem>
+              ) : null}
               <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
                 <History /> Replay how it was written
               </MenuItem>
@@ -1477,6 +1489,11 @@ export function CanvasEditor({
               <MenuItem onSelect={openExport} data-testid="menu-export">
                 <FileImage /> Export picture or PDF…
               </MenuItem>
+              {user ? (
+                <MenuItem onSelect={() => setHandingIn([...selectionRef.current])} data-testid="menu-handin">
+                  <Send /> Hand in to Canvas, Moodle or Classroom…
+                </MenuItem>
+              ) : null}
               <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
                 <History /> Replay how it was written
               </MenuItem>
@@ -1836,6 +1853,19 @@ export function CanvasEditor({
           background={background}
           selected={publishing ?? []}
           env={env}
+        />
+      ) : null}
+      {user ? (
+        <HandinDialog
+          open={!!handingIn}
+          onClose={() => setHandingIn(null)}
+          drawingId={browser ? null : id}
+          elements={elements}
+          background={background}
+          selected={handingIn ?? []}
+          env={env}
+          title={title}
+          fileName={fileSafe(title)}
         />
       ) : null}
       <ReplayDialog

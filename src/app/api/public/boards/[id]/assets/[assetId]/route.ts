@@ -18,23 +18,40 @@ const HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
-export async function GET(request: Request, ctx: RouteContext<"/api/public/boards/[id]/assets/[assetId]">) {
+export async function GET(
+  request: Request,
+  ctx: RouteContext<"/api/public/boards/[id]/assets/[assetId]">,
+) {
   await connection();
   const { id, assetId } = await ctx.params;
-  if (!z.uuid().safeParse(assetId).success) return new Response("Not found", { status: 404 });
+  if (!z.uuid().safeParse(assetId).success)
+    return new Response("Not found", { status: 404 });
   const board = await publicBoard(id);
-  if (!board || !showsAsset(board, assetId)) return new Response("Not found", { status: 404 });
-  const mine = and(eq(assets.id, assetId), eq(assets.drawingId, board.drawingId));
+  if (!board || !showsAsset(board, assetId))
+    return new Response("Not found", { status: 404 });
+  const mine = and(
+    eq(assets.id, assetId),
+    eq(assets.drawingId, board.drawingId),
+  );
 
-  const [meta] = await db.select({ mimeType: assets.mimeType, byteSize: assets.byteSize }).from(assets).where(mine);
+  const [meta] = await db
+    .select({ mimeType: assets.mimeType, byteSize: assets.byteSize })
+    .from(assets)
+    .where(mine);
   if (!meta) return new Response("Not found", { status: 404 });
   const rangeHeader = request.headers.get("range");
   const range = rangeHeader ? parseRange(rangeHeader, meta.byteSize) : null;
-  if (range === "invalid") return new Response(null, { status: 416, headers: { ...HEADERS, "Content-Range": `bytes */${meta.byteSize}` } });
+  if (range === "invalid")
+    return new Response(null, {
+      status: 416,
+      headers: { ...HEADERS, "Content-Range": `bytes */${meta.byteSize}` },
+    });
   if (range) {
     const length = range.end - range.start + 1;
     const [row] = await db
-      .select({ chunk: sql<Buffer>`substring(${assets.bytes} from ${range.start + 1}::int for ${length}::int)` })
+      .select({
+        chunk: sql<Buffer>`substring(${assets.bytes} from ${range.start + 1}::int for ${length}::int)`,
+      })
       .from(assets)
       .where(mine);
     return new Response(new Uint8Array(row.chunk), {
@@ -47,8 +64,15 @@ export async function GET(request: Request, ctx: RouteContext<"/api/public/board
       },
     });
   }
-  const [row] = await db.select({ bytes: assets.bytes }).from(assets).where(mine);
+  const [row] = await db
+    .select({ bytes: assets.bytes })
+    .from(assets)
+    .where(mine);
   return new Response(new Uint8Array(row.bytes), {
-    headers: { ...HEADERS, "Content-Type": meta.mimeType, "Content-Length": String(row.bytes.byteLength) },
+    headers: {
+      ...HEADERS,
+      "Content-Type": meta.mimeType,
+      "Content-Length": String(row.bytes.byteLength),
+    },
   });
 }

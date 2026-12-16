@@ -12,6 +12,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { signUp, localDbName, pickTool } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
@@ -139,7 +140,7 @@ await page.goto(BASE, { waitUntil: "networkidle0" });
 check("gallery renders", !!(await page.$("[data-testid=dashboard]")));
 
 // The editor keeps a live connection open, so wait for "load", not an idle network.
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 }); // the redirect is client-side
 const id = page.url().split("/drawings/")[1];
 check("new drawing opens the editor", /^[0-9a-f-]{36}$/.test(id), id);

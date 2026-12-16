@@ -13,6 +13,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, sql, signUp, uniqueEmail, waitForEmail, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -243,7 +244,7 @@ check("a workspace that doesn't exist looks the same", /isn.t open to you/.test(
 
 // ------------------------------------------------------------ moving drawings
 await a.goto(`${BASE}/`, { waitUntil: "networkidle0" });
-await Promise.all([a.waitForNavigation({ waitUntil: "load" }), a.click("main form button[type=submit]")]);
+await newBoard(a);
 await a.waitForFunction(() => /^\/drawings\//.test(location.pathname));
 const d2 = a.url().split("/drawings/")[1];
 await synced(a);

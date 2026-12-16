@@ -20,7 +20,11 @@ export type ReplayStep = {
   draws: boolean;
 };
 
-export type Timeline = { steps: ReplayStep[]; total: number; byId: Map<string, number> };
+export type Timeline = {
+  steps: ReplayStep[];
+  total: number;
+  byId: Map<string, number>;
+};
 
 const MIN_DRAW = 120;
 const MAX_DRAW = 5000;
@@ -39,15 +43,27 @@ export function buildTimeline(elements: readonly CanvasElement[]): Timeline {
   let prev: CanvasElement | null = null;
   for (const e of elements) {
     if (!isStep(e)) continue;
-    const timed = (x: CanvasElement | null): x is CanvasElement & { ts: number; dur?: number } => !!x && x.type === "stroke" && typeof x.ts === "number";
+    const timed = (
+      x: CanvasElement | null,
+    ): x is CanvasElement & { ts: number; dur?: number } =>
+      !!x && x.type === "stroke" && typeof x.ts === "number";
     // The pause before it: the real one, shortened, when both were timed.
     if (steps.length) {
-      const gap = timed(e) && timed(prev) ? e.ts - (prev.ts + (prev.dur ?? 0)) : UNTIMED_GAP;
+      const gap =
+        timed(e) && timed(prev)
+          ? e.ts - (prev.ts + (prev.dur ?? 0))
+          : UNTIMED_GAP;
       t += Math.min(MAX_GAP, Math.max(MIN_GAP, gap));
     }
     const draws = e.type === "stroke" || e.type === "eraser";
     const length = draws
-      ? Math.min(MAX_DRAW, Math.max(MIN_DRAW, timed(e) && e.dur ? e.dur : (e.points.length / 2) * 8))
+      ? Math.min(
+          MAX_DRAW,
+          Math.max(
+            MIN_DRAW,
+            timed(e) && e.dur ? e.dur : (e.points.length / 2) * 8,
+          ),
+        )
       : APPEAR;
     byId.set(e.id, steps.length);
     steps.push({ id: e.id, start: t, end: t + length, draws });
@@ -65,12 +81,21 @@ function partial(e: CanvasElement, f: number): CanvasElement | null {
   if (keep >= n) return e;
   const points = e.points.slice(0, keep * 2);
   if (points.length < 2) return null;
-  if (e.type === "stroke") return { ...e, points, ...(e.pressures ? { pressures: e.pressures.slice(0, keep) } : {}) };
+  if (e.type === "stroke")
+    return {
+      ...e,
+      points,
+      ...(e.pressures ? { pressures: e.pressures.slice(0, keep) } : {}),
+    };
   return { ...e, points };
 }
 
 /** What's on the board at replay time `t`: in the board's own order, the one being written cut where it's got to. */
-export function sceneAt(elements: readonly CanvasElement[], timeline: Timeline, t: number): CanvasElement[] {
+export function sceneAt(
+  elements: readonly CanvasElement[],
+  timeline: Timeline,
+  t: number,
+): CanvasElement[] {
   const out: CanvasElement[] = [];
   for (const e of elements) {
     const i = timeline.byId.get(e.id);
@@ -106,14 +131,17 @@ export function stepAt(timeline: Timeline, t: number): number {
 export type WritingLine = { ids: string[]; box: Rect };
 
 /** What counts as writing: strokes, typed text and equations. */
-const writes = (e: CanvasElement) => e.type === "stroke" || e.type === "text" || e.type === "math";
+const writes = (e: CanvasElement) =>
+  e.type === "stroke" || e.type === "text" || e.type === "math";
 
 /**
  * The lines of writing, top to bottom: things whose heights overlap enough
  * belong to one line (an x under a fraction bar stays with its line, the
  * next line down doesn't).
  */
-export function writingLines(elements: readonly CanvasElement[]): WritingLine[] {
+export function writingLines(
+  elements: readonly CanvasElement[],
+): WritingLine[] {
   const items = elements
     .filter(writes)
     .map((e) => ({ id: e.id, box: elementBounds(e) }))
@@ -135,11 +163,20 @@ export function writingLines(elements: readonly CanvasElement[]): WritingLine[] 
   const byId = new Map(items.map((i) => [i.id, i.box]));
   return lines
     .sort((a, b) => a.top - b.top)
-    .map((l) => ({ ids: l.ids, box: unionRects(l.ids.map((id) => byId.get(id)!))! }));
+    .map((l) => ({
+      ids: l.ids,
+      box: unionRects(l.ids.map((id) => byId.get(id)!))!,
+    }));
 }
 
 /** The first moment of a line in the replay: where its first stroke starts. */
-export function lineStart(timeline: Timeline, line: WritingLine): number | null {
-  const starts = line.ids.map((id) => timeline.byId.get(id)).filter((i): i is number => i !== undefined).map((i) => timeline.steps[i].start);
+export function lineStart(
+  timeline: Timeline,
+  line: WritingLine,
+): number | null {
+  const starts = line.ids
+    .map((id) => timeline.byId.get(id))
+    .filter((i): i is number => i !== undefined)
+    .map((i) => timeline.steps[i].start);
   return starts.length ? Math.min(...starts) : null;
 }

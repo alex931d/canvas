@@ -12,17 +12,39 @@ import { TemplatePicker } from "./template-picker";
  * out in full). In a workspace with `workspaceId`. Opens the template picker;
  * the board is made with the template chosen.
  */
-export function NewDrawingButton({ label, workspaceId, courseId }: { label?: string; workspaceId?: string; courseId?: string | null }) {
+export function NewDrawingButton({
+  label,
+  workspaceId,
+  courseId,
+}: {
+  label?: string;
+  workspaceId?: string;
+  courseId?: string | null;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const template = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<TemplateId | null>(null);
   return (
     <form ref={form} action={createDrawing}>
-      {workspaceId ? <input type="hidden" name="workspace" value={workspaceId} /> : null}
+      {workspaceId ? (
+        <input type="hidden" name="workspace" value={workspaceId} />
+      ) : null}
       {courseId ? <input type="hidden" name="course" value={courseId} /> : null}
-      <input ref={template} type="hidden" name="template" defaultValue="blank" />
-      <Button type="button" size="xl" loading={!!busy} className="shrink-0 px-5" onClick={() => setOpen(true)} data-testid="new-drawing">
+      <input
+        ref={template}
+        type="hidden"
+        name="template"
+        defaultValue="blank"
+      />
+      <Button
+        type="button"
+        size="xl"
+        loading={!!busy}
+        className="shrink-0 px-5"
+        onClick={() => setOpen(true)}
+        data-testid="new-drawing"
+      >
         {busy ? null : <Plus />}
         {busy
           ? "Opening…"

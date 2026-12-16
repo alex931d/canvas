@@ -6,6 +6,7 @@ import nextEnv from "@next/env";
 import fs from "node:fs";
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, signUp, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 const SCRIPT = fs.readFileSync(new URL("./contrast.js", import.meta.url), "utf8");
 async function revealAll(page) {
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -50,9 +51,9 @@ for (const theme of only ? [only] : ["light", "dark"]) {
     await audit(page, path, theme);
   }
   await page.goto(BASE + "/", { waitUntil: "load" });
-  await page.waitForSelector("main form button[type=submit]");
+  await page.waitForSelector("main [data-testid=new-drawing]");
   await sleep(1000);
-  await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+  await newBoard(page);
   await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])");
   await audit(page, "editor", theme);
   for (const panel of ["Math", "Chemistry", "Study", "AI chat", "Slides"]) {

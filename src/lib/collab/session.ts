@@ -40,16 +40,29 @@ export const PRESETS = [
 ] as const;
 
 export const MIN = 60_000;
-const lengthOf = (s: Pick<SessionState, "focusMinutes" | "breakMinutes">, phase: SessionPhase) =>
-  (phase === "focus" ? s.focusMinutes : s.breakMinutes) * MIN;
-const next = (phase: SessionPhase, round: number): { phase: SessionPhase; round: number } =>
-  phase === "focus" ? { phase: "break", round } : { phase: "focus", round: round + 1 };
+const lengthOf = (
+  s: Pick<SessionState, "focusMinutes" | "breakMinutes">,
+  phase: SessionPhase,
+) => (phase === "focus" ? s.focusMinutes : s.breakMinutes) * MIN;
+const next = (
+  phase: SessionPhase,
+  round: number,
+): { phase: SessionPhase; round: number } =>
+  phase === "focus"
+    ? { phase: "break", round }
+    : { phase: "focus", round: round + 1 };
 
 /** Where the timer is at `now`: past phases rolled on (a break follows a focus, then the next round). */
 export function sessionAt(s: SessionState, now: number): SessionNow {
   if (s.endsAt === null) {
     const length = lengthOf(s, s.phase);
-    return { phase: s.phase, round: s.round, left: Math.max(0, Math.min(length, s.pausedLeft ?? length)), length, paused: true };
+    return {
+      phase: s.phase,
+      round: s.round,
+      left: Math.max(0, Math.min(length, s.pausedLeft ?? length)),
+      length,
+      paused: true,
+    };
   }
   let { phase, round } = s;
   let ends = s.endsAt;
@@ -64,7 +77,13 @@ export function sessionAt(s: SessionState, now: number): SessionNow {
     ({ phase, round } = next(phase, round));
     ends += lengthOf(s, phase);
   }
-  return { phase, round, left: ends - now, length: lengthOf(s, phase), paused: false };
+  return {
+    phase,
+    round,
+    left: ends - now,
+    length: lengthOf(s, phase),
+    paused: false,
+  };
 }
 
 export type SessionAction =
@@ -75,22 +94,48 @@ export type SessionAction =
   | { action: "stop" };
 
 /** The new anchor after someone presses a button (null: the session is over). */
-export function applySession(s: SessionState | null, a: SessionAction, now: number, by: string | null): SessionState | null {
+export function applySession(
+  s: SessionState | null,
+  a: SessionAction,
+  now: number,
+  by: string | null,
+): SessionState | null {
   if (a.action === "stop") return null;
   if (a.action === "start") {
-    return { focusMinutes: a.focusMinutes, breakMinutes: a.breakMinutes, round: 1, phase: "focus", endsAt: now + a.focusMinutes * MIN, pausedLeft: null, startedBy: by };
+    return {
+      focusMinutes: a.focusMinutes,
+      breakMinutes: a.breakMinutes,
+      round: 1,
+      phase: "focus",
+      endsAt: now + a.focusMinutes * MIN,
+      pausedLeft: null,
+      startedBy: by,
+    };
   }
   if (!s) return null;
   const at = sessionAt(s, now);
   switch (a.action) {
     case "pause":
-      return at.paused ? s : { ...s, phase: at.phase, round: at.round, endsAt: null, pausedLeft: at.left };
+      return at.paused
+        ? s
+        : {
+            ...s,
+            phase: at.phase,
+            round: at.round,
+            endsAt: null,
+            pausedLeft: at.left,
+          };
     case "resume":
       return at.paused ? { ...s, endsAt: now + at.left, pausedLeft: null } : s;
     case "skip": {
       const n = next(at.phase, at.round);
       const length = lengthOf(s, n.phase);
-      return { ...s, ...n, endsAt: at.paused ? null : now + length, pausedLeft: at.paused ? length : null };
+      return {
+        ...s,
+        ...n,
+        endsAt: at.paused ? null : now + length,
+        pausedLeft: at.paused ? length : null,
+      };
     }
   }
 }

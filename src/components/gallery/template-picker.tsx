@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 /** A small picture of each template, drawn by the canvas's own renderer. */
 function usePreviews(open: boolean) {
   return useMemo(() => {
-    if (!open || typeof document === "undefined") return new Map<TemplateId, string>();
+    if (!open || typeof document === "undefined")
+      return new Map<TemplateId, string>();
     const out = new Map<TemplateId, string>();
     for (const t of TEMPLATES) {
       const data = t.build();
@@ -17,7 +18,16 @@ function usePreviews(open: boolean) {
       const region = exportRegion(data.elements, 24);
       const scale = Math.min(280 / region.w, 180 / region.h);
       try {
-        out.set(t.id, renderRegion({ elements: data.elements, background: data.background, region, scale, env: { getImage: () => null } }).toDataURL("image/png"));
+        out.set(
+          t.id,
+          renderRegion({
+            elements: data.elements,
+            background: data.background,
+            region,
+            scale,
+            env: { getImage: () => null },
+          }).toDataURL("image/png"),
+        );
       } catch {
         // No picture; the card still works.
       }
@@ -44,8 +54,15 @@ export function TemplatePicker({
   const previews = usePreviews(open);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="xl" title="New board" description="Start blank, or with the page already laid out. Everything in a template can be moved and changed.">
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="template-picker">
+      <DialogContent
+        size="xl"
+        title="New board"
+        description="Start blank, or with the page already laid out. Everything in a template can be moved and changed."
+      >
+        <ul
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+          data-testid="template-picker"
+        >
           {TEMPLATES.map((t) => (
             <li key={t.id}>
               <button
@@ -62,15 +79,23 @@ export function TemplatePicker({
                   {previews.get(t.id) ? (
                     // A data URL drawn here; next/image can't optimise these.
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={previews.get(t.id)} alt="" className="max-h-full max-w-full" />
+                    <img
+                      src={previews.get(t.id)}
+                      alt=""
+                      className="max-h-full max-w-full"
+                    />
                   ) : (
                     <span className="text-3xl text-grey-500" aria-hidden>
                       +
                     </span>
                   )}
                 </span>
-                <span className="font-semibold">{busy === t.id ? "Opening…" : t.title}</span>
-                <span className="text-sm leading-snug text-grey-500">{t.blurb}</span>
+                <span className="font-semibold">
+                  {busy === t.id ? "Opening…" : t.title}
+                </span>
+                <span className="text-sm leading-snug text-grey-500">
+                  {t.blurb}
+                </span>
               </button>
             </li>
           ))}

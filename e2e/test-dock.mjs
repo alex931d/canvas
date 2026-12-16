@@ -10,6 +10,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { sleep, sql, signUp, BASE } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -40,7 +41,7 @@ const page = await (await browser.createBrowserContext()).newPage();
 await page.setViewport({ width: 1280, height: 720 });
 page.on("pageerror", (e) => errors.push(e.message));
 await signUp(page, { name: "Dock Test" });
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const id = page.url().split("/drawings/")[1];
 await page.waitForSelector(DOCK);

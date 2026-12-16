@@ -17,7 +17,11 @@ import { applySession, type SessionState } from "@/lib/collab/session";
  */
 
 const actionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start"), focusMinutes: z.number().int().min(1).max(180), breakMinutes: z.number().int().min(1).max(60) }),
+  z.object({
+    action: z.literal("start"),
+    focusMinutes: z.number().int().min(1).max(180),
+    breakMinutes: z.number().int().min(1).max(60),
+  }),
   z.object({ action: z.enum(["pause", "resume", "skip", "stop"]) }),
 ]);
 
@@ -33,35 +37,63 @@ const toState = (r: DrawingSession): SessionState => ({
 
 async function wire(state: SessionState | null): Promise<SessionWire | null> {
   if (!state) return null;
-  const [who] = state.startedBy ? await db.select({ name: users.name }).from(users).where(eq(users.id, state.startedBy)) : [];
+  const [who] = state.startedBy
+    ? await db
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, state.startedBy))
+    : [];
   return { ...state, startedByName: who?.name ?? null };
 }
 
 async function current(id: string): Promise<SessionState | null> {
-  const [row] = await db.select().from(drawingSessions).where(eq(drawingSessions.drawingId, id));
+  const [row] = await db
+    .select()
+    .from(drawingSessions)
+    .where(eq(drawingSessions.drawingId, id));
   return row ? toState(row) : null;
 }
 
-export async function GET(_req: Request, ctx: RouteContext<"/api/drawings/[id]/session">) {
+export async function GET(
+  _req: Request,
+  ctx: RouteContext<"/api/drawings/[id]/session">,
+) {
   const { id } = await ctx.params;
   const auth = await authorizeDrawing(id, "view");
   if (auth instanceof Response) return auth;
-  return Response.json({ session: await wire(await current(id)), now: Date.now() });
+  return Response.json({
+    session: await wire(await current(id)),
+    now: Date.now(),
+  });
 }
 
-export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[id]/session">) {
+export async function POST(
+  request: Request,
+  ctx: RouteContext<"/api/drawings/[id]/session">,
+) {
   const { id } = await ctx.params;
   // Studying together doesn't change the drawing: view-only people can run the timer too.
   const auth = await authorizeDrawing(id, "view");
   if (auth instanceof Response) return auth;
   const { user } = auth;
   const limit = await limiters.sessionsByUser.consume(user.id);
-  if (!limit.ok) return Response.json({ error: `Too many in a row. Try again in ${limit.retryAfter} seconds.` }, { status: 429 });
+  if (!limit.ok)
+    return Response.json(
+      { error: `Too many in a row. Try again in ${limit.retryAfter} seconds.` },
+      { status: 429 },
+    );
   const parsed = actionSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Bad request" }, { status: 400 });
+  if (!parsed.success)
+    return Response.json({ error: "Bad request" }, { status: 400 });
 
-  const next = applySession(await current(id), parsed.data, Date.now(), user.id);
-  if (!next) await db.delete(drawingSessions).where(eq(drawingSessions.drawingId, id));
+  const next = applySession(
+    await current(id),
+    parsed.data,
+    Date.now(),
+    user.id,
+  );
+  if (!next)
+    await db.delete(drawingSessions).where(eq(drawingSessions.drawingId, id));
   else {
     const values = {
       startedBy: next.startedBy,

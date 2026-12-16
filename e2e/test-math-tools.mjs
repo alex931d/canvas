@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { BASE, signUp, sql, sleep } = await import("./helpers.mjs");
+const { newBoard } = await import("./helpers.mjs");
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 
 let failures = 0;
@@ -75,7 +76,7 @@ async function added(id, act) {
 }
 
 await signUp(page, { name: "Ines Moreau" });
-await Promise.all([page.waitForNavigation({ waitUntil: "load" }), page.click("main form button[type=submit]")]);
+await newBoard(page);
 await page.waitForFunction(() => /^\/drawings\/[0-9a-f-]{36}$/.test(location.pathname), { timeout: 15_000 });
 const id = page.url().split("/drawings/")[1];
 await synced();

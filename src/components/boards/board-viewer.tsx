@@ -4,7 +4,11 @@ import { Maximize2, Minus, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/kit";
 import type { Rect } from "@/lib/canvas/geometry";
-import { renderRegion, type MediaView, type RenderEnv } from "@/lib/canvas/render";
+import {
+  renderRegion,
+  type MediaView,
+  type RenderEnv,
+} from "@/lib/canvas/render";
 import type { CanvasElement, MediaElement } from "@/lib/canvas/schema";
 
 type Cam = { x: number; y: number; s: number };
@@ -58,7 +62,12 @@ export function BoardViewer({
       c.width = Math.round(w * dpr);
       c.height = Math.round(h * dpr);
       const k = (cam.current ??= fit());
-      const region = { x: k.x - w / 2 / k.s, y: k.y - h / 2 / k.s, w: w / k.s, h: h / k.s };
+      const region = {
+        x: k.x - w / 2 / k.s,
+        y: k.y - h / 2 / k.s,
+        w: w / k.s,
+        h: h / k.s,
+      };
       const load = (id: string, kind: "img" | "video") => {
         let el = images.current.get(id);
         if (!el) {
@@ -77,7 +86,10 @@ export function BoardViewer({
           }
           images.current.set(id, el);
         }
-        const ready = el instanceof HTMLImageElement ? el.complete && el.naturalWidth > 0 : el.readyState >= 2;
+        const ready =
+          el instanceof HTMLImageElement
+            ? el.complete && el.naturalWidth > 0
+            : el.readyState >= 2;
         return ready ? el : null;
       };
       const env: RenderEnv = {
@@ -89,7 +101,13 @@ export function BoardViewer({
           error: false,
         }),
       };
-      const pic = renderRegion({ elements, background, region, scale: k.s * dpr, env });
+      const pic = renderRegion({
+        elements,
+        background,
+        region,
+        scale: k.s * dpr,
+        env,
+      });
       const g = c.getContext("2d")!;
       g.clearRect(0, 0, c.width, c.height);
       g.drawImage(pic, 0, 0);
@@ -140,12 +158,19 @@ export function BoardViewer({
       const d = Math.hypot(a.x - b.x, a.y - b.y);
       if (pinch.current) {
         const r = box.current!.getBoundingClientRect();
-        zoomBy(d / pinch.current, { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top });
+        zoomBy(d / pinch.current, {
+          x: (a.x + b.x) / 2 - r.left,
+          y: (a.y + b.y) / 2 - r.top,
+        });
       }
       pinch.current = d;
       return;
     }
-    cam.current = { ...k, x: k.x - (now.x - prev.x) / k.s, y: k.y - (now.y - prev.y) / k.s };
+    cam.current = {
+      ...k,
+      x: k.x - (now.x - prev.x) / k.s,
+      y: k.y - (now.y - prev.y) / k.s,
+    };
     draw();
   };
   const onPointerUp = (e: React.PointerEvent) => {
@@ -159,10 +184,18 @@ export function BoardViewer({
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const r = b.getBoundingClientRect();
-      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2) zoomBy(Math.exp(-e.deltaY * 0.0015), { x: e.clientX - r.left, y: e.clientY - r.top });
+      if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2)
+        zoomBy(Math.exp(-e.deltaY * 0.0015), {
+          x: e.clientX - r.left,
+          y: e.clientY - r.top,
+        });
       else {
         const k = cam.current ?? fit();
-        cam.current = { ...k, x: k.x + e.deltaX / k.s, y: k.y + e.deltaY / k.s };
+        cam.current = {
+          ...k,
+          x: k.x + e.deltaX / k.s,
+          y: k.y + e.deltaY / k.s,
+        };
         draw();
       }
     };
@@ -171,7 +204,12 @@ export function BoardViewer({
   });
 
   return (
-    <div ref={box} className={className} style={{ position: "relative", touchAction: "none", background }} data-testid="board-viewer">
+    <div
+      ref={box}
+      className={className}
+      style={{ position: "relative", touchAction: "none", background }}
+      data-testid="board-viewer"
+    >
       <canvas
         ref={canvas}
         role="img"
@@ -187,13 +225,26 @@ export function BoardViewer({
         }}
       />
       <div className="absolute right-3 bottom-3 flex items-center gap-1 rounded-full border bg-card/95 p-1 shadow-float">
-        <Button size="icon-sm" variant="ghost" aria-label="Zoom out" onClick={() => zoomBy(1 / 1.4)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Zoom out"
+          onClick={() => zoomBy(1 / 1.4)}
+        >
           <Minus />
         </Button>
-        <span className="w-12 text-center text-xs tabular-nums" data-testid="board-viewer-zoom">
+        <span
+          className="w-12 text-center text-xs tabular-nums"
+          data-testid="board-viewer-zoom"
+        >
           {Math.round(zoom * 100)}%
         </span>
-        <Button size="icon-sm" variant="ghost" aria-label="Zoom in" onClick={() => zoomBy(1.4)}>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="Zoom in"
+          onClick={() => zoomBy(1.4)}
+        >
           <Plus />
         </Button>
         <Button
