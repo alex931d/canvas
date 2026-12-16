@@ -6,6 +6,7 @@ import nextEnv from "@next/env";
 
 nextEnv.loadEnvConfig(process.cwd());
 const { BASE, sleep, sql, signUp } = await import("./helpers.mjs");
+const SHOTS = process.env.SHOTS;
 
 const CHROME = process.env.CHROME_PATH ?? "/usr/bin/google-chrome";
 let failures = 0;
@@ -193,6 +194,51 @@ await Promise.all([
 ]);
 check("clicking it opens a new drawing", new URL(page.url()).pathname.startsWith("/local"), page.url());
 await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+
+// The mind map to play with: revealing an idea flies the camera in to it,
+// as presenting on the canvas does, then it pulls out to the whole map.
+{
+  const pg = "[data-testid=mindmap-playground]";
+  await page.$eval(pg, (n) => n.scrollIntoView({ block: "center" }));
+  await sleep(400);
+  const state = () =>
+    page.$eval(pg, (n) => ({
+      focus: n.getAttribute("data-focus"),
+      zoom: Number(n.querySelector("canvas").dataset.zoom),
+      count: n.querySelector("[data-testid=mindmap-playground-count]").textContent,
+    }));
+  const before = await state();
+  check("the mind map starts showing all of itself", before.zoom === 1 && before.focus === "" && /0 of 14/.test(before.count), JSON.stringify(before));
+  await page.click("[data-testid=mindmap-playground-next]");
+  const zooms = [];
+  for (let i = 0; i < 12; i++) {
+    await sleep(80);
+    zooms.push((await state()).zoom);
+  }
+  const during = await state();
+  check("revealing an idea puts the camera on it", during.focus === "0/0" && /1 of 14/.test(during.count), JSON.stringify(during));
+  check(
+    "and flies in to it, frame by frame, rather than jumping",
+    during.zoom > 1.2 && zooms.some((z) => z > 1.01 && z < during.zoom - 0.01),
+    zooms.join(" "),
+  );
+  if (SHOTS) await (await page.$(pg)).screenshot({ path: `${SHOTS}/landing-mindmap-in.png` });
+  await page.waitForFunction((sel) => document.querySelector(sel).getAttribute("data-focus") === "", { timeout: 5000 }, pg).catch(() => {});
+  await sleep(1600);
+  const after = await state();
+  check("then pulls out to the whole map again", after.focus === "" && after.zoom === 1, JSON.stringify(after));
+  if (SHOTS) await (await page.$(pg)).screenshot({ path: `${SHOTS}/landing-mindmap-out.png` });
+  await page.click("[data-testid=mindmap-playground-next]");
+  await sleep(250);
+  await page.click("[data-testid=mindmap-playground-next]");
+  await sleep(1300);
+  const second = await state();
+  check("showing the next idea while it's in flies on to the new one", second.focus === "0/0/1" && second.zoom > 1.2, JSON.stringify(second));
+  await page.click("[data-testid=mindmap-playground-reset]");
+  await sleep(1600);
+  const reset = await state();
+  check("starting again pulls out to the hidden map", reset.focus === "" && reset.zoom === 1 && /0 of 14/.test(reset.count), JSON.stringify(reset));
+}
 
 // With reduced motion it's the plain picture and a plain link.
 const calm = await browser.newPage();
