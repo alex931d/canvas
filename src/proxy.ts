@@ -22,6 +22,13 @@ import { SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, isPublicPath, secureCookies } f
  * cookie), and another site can't make a browser send someone's token.
  */
 const STRIPE_WEBHOOK_PATH = "/api/stripe/webhook";
+/**
+ * One-click unsubscribe (RFC 8058): mail providers POST to the link in an
+ * email's List-Unsubscribe header from their own servers, with no Origin. The
+ * unguessable token in the path is what lets it turn the email off, and
+ * that's all it can do (src/lib/digest/weekly.ts).
+ */
+const UNSUBSCRIBE_PREFIX = "/api/unsubscribe/";
 const API_PREFIX = "/api/v1/";
 
 export function proxy(request: NextRequest) {
@@ -29,6 +36,7 @@ export function proxy(request: NextRequest) {
 
   // Stripe's servers send no Origin header; the route checks Stripe's signature instead.
   if (nextUrl.pathname === STRIPE_WEBHOOK_PATH) return NextResponse.next();
+  if (nextUrl.pathname.startsWith(UNSUBSCRIBE_PREFIX)) return NextResponse.next();
   if (nextUrl.pathname.startsWith(API_PREFIX) && /^Bearer\s/i.test(request.headers.get("authorization") ?? "")) {
     return NextResponse.next();
   }

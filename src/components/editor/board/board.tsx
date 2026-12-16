@@ -113,6 +113,8 @@ import type {
   TracedPicture,
 } from "./types";
 import { writingLines, type WritingLine } from "@/lib/canvas/replay";
+import { PenInput, penSeenHere, readPenMode, savePenMode, type PenMode } from "./pen-input";
+import { PenModeButton } from "./pen-mode-button";
 import { chatImage, mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
 import { cardMoveResult, cardTargetAt, kanbanById, newBoardAt } from "./kanban-drag";
 import { MediaImporter, isMediaFile, tracedStrokes } from "./media";
@@ -291,6 +293,20 @@ export function Board({
     readOnly: false,
   });
   const interRef = useRef<Interaction>({ kind: "none" });
+  /** Pen, finger or palm (pen-input.ts); its mode is this device's choice. */
+  const penRef = useRef(new PenInput());
+  const [penUi, setPenUi] = useState<{ mode: PenMode; seen: boolean; touch: boolean }>({ mode: "auto", seen: false, touch: false });
+  useEffect(() => {
+    const pen = penRef.current;
+    pen.mode = readPenMode();
+    pen.penSeen = penSeenHere();
+    const show = () => setPenUi({ mode: pen.mode, seen: pen.penSeen, touch: window.matchMedia("(any-pointer: coarse)").matches });
+    pen.onPenSeen = show;
+    show();
+    return () => {
+      pen.onPenSeen = null;
+    };
+  }, []);
   const overridesRef = useRef<Map<string, CanvasElement> | null>(null);
   const hiddenRef = useRef(new Set<string>());
   const pointersRef = useRef(new Map<number, Point>());
@@ -1339,6 +1355,22 @@ export function Board({
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!ready) return;
+    // Pen and fingers (src/components/editor/board/pen-input.ts): a palm is
+    // ignored, and with pen-only on a finger moves the board.
+    const pen = penRef.current.down(e.nativeEvent, tool !== "select" && tool !== "hand");
+    if (pen.verdict === "ignore") return;
+    if (pen.drop.length) {
+      // A pen came down on a resting palm: drop whatever the palm started.
+      for (const id of pen.drop) pointersRef.current.delete(id);
+      if (interRef.current.kind !== "none") {
+        hiddenRef.current.clear();
+        overridesRef.current = null;
+        painter.release();
+        if (interRef.current.kind === "draw") onDraft?.(null);
+        interRef.current = { kind: "none" };
+        schedulePaint();
+      }
+    }
     if (editing) {
       commitText();
       if (tool !== "text") return;
@@ -1398,7 +1430,7 @@ export function Board({
     const p = screenToWorld(sx, sy);
     // View-only: anything but selecting and lassoing pans.
     const viewOnlyPan = readOnly && tool !== "select" && tool !== "lasso";
-    const pan = e.button === 1 || tool === "hand" || spaceRef.current || viewOnlyPan;
+    const pan = e.button === 1 || tool === "hand" || spaceRef.current || viewOnlyPan || pen.verdict === "pan";
     if (pan) {
       interRef.current = { kind: "pan", sx, sy, cam0: camRef.current };
       setCursor("grabbing");
@@ -1512,6 +1544,7 @@ export function Board({
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (penRef.current.isIgnored(e.pointerId)) return;
     const { sx, sy } = eventPoint(e);
     if (turnRef.current) {
       graphEditorRef.current?.turn(sx - turnRef.current.x, sy - turnRef.current.y);
@@ -1640,6 +1673,9 @@ export function Board({
   };
 
   const finishPointer = (e: React.PointerEvent<HTMLCanvasElement>, cancelled: boolean) => {
+    const ignored = penRef.current.isIgnored(e.pointerId);
+    penRef.current.up(e.nativeEvent);
+    if (ignored) return;
     pointersRef.current.delete(e.pointerId);
     if (turnRef.current) {
       turnRef.current = null;
@@ -1852,6 +1888,12 @@ export function Board({
       case "fit-selection":
         zoomToRect(selectionBox(selected), 4);
         break;
+      case "type-equation": {
+        const c = camRef.current;
+        e.preventDefault(); // the "=" isn't typed into the box as it opens
+        openEquation(hoverRef.current ?? { x: c.x + viewport.w / 2 / c.z - 60, y: c.y + viewport.h / 2 / c.z - 20 }, null);
+        break;
+      }
       case "tool":
         setTool(command.tool);
         break;
@@ -2020,7 +2062,7 @@ export function Board({
         role="img"
         aria-label={`Drawing with ${elements.length} items. Zoom ${Math.round(cam.z * 100)}%.`}
         data-testid="board"
-        className="absolute inset-0 h-full w-full touch-none select-none"
+        className="absolute inset-0 h-full w-full touch-none select-none [-webkit-touch-callout:none]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={(e) => finishPointer(e, false)}
@@ -2186,6 +2228,18 @@ export function Board({
         <p className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-foreground px-4 py-1.5 text-sm text-background">
           Draw a loop around the math you want to check
         </p>
+      ) : null}
+
+      {penUi.touch || penUi.seen ? (
+        <PenModeButton
+          mode={penUi.mode}
+          penOnly={penUi.mode === "on" || (penUi.mode === "auto" && penUi.seen)}
+          onChange={(mode) => {
+            penRef.current.mode = mode;
+            savePenMode(mode);
+            setPenUi((u) => ({ ...u, mode }));
+          }}
+        />
       ) : null}
 
       <ZoomControls

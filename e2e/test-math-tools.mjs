@@ -268,7 +268,8 @@ const board = await page.$eval("[data-testid=board]", (el) => {
 for (const [i, eq] of ["2x + 3 = 11", "x^2 - 9 = 0"].entries()) {
   await page.keyboard.press("m");
   await page.mouse.click(board.x + 120, board.y + 120 + i * 90);
-  await page.waitForSelector("[aria-label='Equation in LaTeX']");
+  await page.waitForSelector("[data-testid=equation-input]");
+  await page.click("[data-testid=equation-kind-tex]");
   await page.type("[aria-label='Equation in LaTeX']", eq);
   await page.waitForSelector("[data-testid=equation-preview] canvas", { timeout: 15_000 });
   await page.keyboard.press("Enter");

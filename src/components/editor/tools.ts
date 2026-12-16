@@ -67,7 +67,7 @@ export const TOOLS: ToolDef[] = [
     words: "triangle diamond star hexagon polygon cloud heart arrow speech bubble cylinder cube parallelogram trapezoid flowchart",
   },
   { id: "text", label: "Text", key: "t", Icon: Type, hint: "Type on the board", words: "write words note" },
-  { id: "equation", label: "Equation", key: "m", Icon: Sigma, hint: "Typeset maths or chemistry", words: "math latex formula chemistry" },
+  { id: "equation", label: "Equation", key: "m", Icon: Sigma, hint: "Type maths or chemistry (or press =)", words: "math latex formula chemistry type equals" },
   { id: "graph", label: "Graph", key: "g", Icon: ChartSpline, hint: "Plot functions of x", words: "plot chart function" },
   { id: "numberline", label: "Number line", key: "b", Icon: MoveHorizontal, hint: "Plot points and shade intervals like −2 < x ≤ 3", words: "inequality interval integer number line" },
   { id: "coordgrid", label: "Coordinate grid", key: "j", Icon: Grid3x3, hint: "Plot points, join them into shapes, find area", words: "plane cartesian points plot polygon coordinates graph paper" },

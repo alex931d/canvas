@@ -5,11 +5,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button, Kbd } from "@/components/kit";
 import type { MathElement } from "@/lib/canvas/schema";
 import { drawMathLayout, errorMessage, texSource, typesetMath } from "@/lib/math/layout";
+import { plainToTex } from "@/lib/math/plain";
 import type { MathLayout } from "@/lib/math/layout-types";
 import { cn } from "@/lib/utils";
 
 /**
- * Popover for typing an equation (LaTeX) or a chemical equation (mhchem),
+ * Popover for typing an equation (plainly, x^2/3, or in LaTeX) or a chemical equation (mhchem),
  * with a live preview drawn the same way the canvas draws it.
  */
 
@@ -37,6 +38,25 @@ const MATH_SNIPPETS: Snippet[] = [
   { label: "→", insert: "\\to ", title: "Arrow" },
 ];
 
+/** For typing maths plainly (src/lib/math/plain.ts): what to type, not LaTeX. */
+const PLAIN_SNIPPETS: Snippet[] = [
+  { label: "a⁄b", insert: "()/()", caret: 1, title: "Fraction: (top)/(bottom)" },
+  { label: "√", insert: "sqrt()", caret: 5, title: "Square root: sqrt(x)" },
+  { label: "xⁿ", insert: "^", title: "Power: x^2" },
+  { label: "xₙ", insert: "_", title: "Subscript: x_1" },
+  { label: "∫", insert: "int_()^() ", caret: 5, title: "Integral: int_0^1" },
+  { label: "Σ", insert: "sum_(i=1)^n ", caret: 12, title: "Sum: sum_(i=1)^n" },
+  { label: "lim", insert: "lim_(x->) ", caret: 8, title: "Limit: lim_(x->0)" },
+  { label: "π", insert: "pi ", title: "Pi: pi" },
+  { label: "θ", insert: "theta ", title: "Theta: theta" },
+  { label: "±", insert: " +- ", title: "Plus or minus: +-" },
+  { label: "≤", insert: " <= ", title: "Less than or equal: <=" },
+  { label: "≥", insert: " >= ", title: "Greater than or equal: >=" },
+  { label: "≠", insert: " != ", title: "Not equal: !=" },
+  { label: "∞", insert: "oo", title: "Infinity: oo" },
+  { label: "→", insert: " -> ", title: "Arrow: ->" },
+];
+
 const CHEM_SNIPPETS: Snippet[] = [
   { label: "→", insert: " -> ", title: "Reaction arrow" },
   { label: "⇌", insert: " <=> ", title: "Equilibrium" },
@@ -52,6 +72,7 @@ const CHEM_SNIPPETS: Snippet[] = [
 ];
 
 const PLACEHOLDER = {
+  plain: "x = (-b +- sqrt(b^2 - 4ac))/(2a)",
   tex: "x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}",
   chem: "2H2 + O2 -> 2H2O",
 };
@@ -61,6 +82,16 @@ type Preview =
   | { status: "loading" }
   | { status: "ready"; layout: MathLayout }
   | { status: "error"; message: string };
+
+const KIND_KEY = "canvas-equation-kind";
+const lastKind = (): MathElement["syntax"] => {
+  try {
+    const k = localStorage.getItem(KIND_KEY);
+    return k === "tex" || k === "chem" ? k : "plain";
+  } catch {
+    return "plain";
+  }
+};
 
 export function EquationEditor({
   initial,
@@ -75,7 +106,8 @@ export function EquationEditor({
   onSubmit: (value: EquationValue) => void;
   onCancel: () => void;
 }) {
-  const [syntax, setSyntax] = useState<MathElement["syntax"]>(initial?.syntax ?? "tex");
+  // A new equation starts the way the last one was written (typed plainly, at first).
+  const [syntax, setSyntax] = useState<MathElement["syntax"]>(() => initial?.syntax ?? lastKind());
   const [source, setSource] = useState(initial?.source ?? "");
   const [preview, setPreview] = useState<Preview>({ status: "empty" });
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -146,10 +178,14 @@ export function EquationEditor({
   };
 
   const submit = () => {
-    if (preview.status === "ready" && source.trim()) onSubmit({ syntax, source: source.trim(), layout: preview.layout });
+    if (preview.status !== "ready" || !source.trim()) return;
+    try {
+      localStorage.setItem(KIND_KEY, syntax);
+    } catch {}
+    onSubmit({ syntax, source: source.trim(), layout: preview.layout });
   };
 
-  const snippets = syntax === "tex" ? MATH_SNIPPETS : CHEM_SNIPPETS;
+  const snippets = syntax === "plain" ? PLAIN_SNIPPETS : syntax === "tex" ? MATH_SNIPPETS : CHEM_SNIPPETS;
 
   return (
     <div
@@ -169,7 +205,8 @@ export function EquationEditor({
         <div role="radiogroup" aria-label="Kind" className="inline-flex rounded-lg bg-muted p-[3px] text-sm">
           {(
             [
-              ["tex", "Math"],
+              ["plain", "Type it"],
+              ["tex", "LaTeX"],
               ["chem", "Chemistry"],
             ] as const
           ).map(([value, label]) => (
@@ -179,9 +216,12 @@ export function EquationEditor({
               role="radio"
               aria-checked={syntax === value}
               onClick={() => {
+                // Typed maths carries over into LaTeX rather than being lost.
+                if (syntax === "plain" && value === "tex" && source.trim()) setSource(plainToTex(source));
                 setSyntax(value);
                 inputRef.current?.focus();
               }}
+              data-testid={`equation-kind-${value}`}
               className={cn(
                 "rounded-md px-3 py-1 font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 syntax === value ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
@@ -192,13 +232,14 @@ export function EquationEditor({
           ))}
         </div>
         <span className="text-xs text-muted-foreground">
-          {syntax === "tex" ? "LaTeX" : "mhchem: H2O, Fe^3+, ->"}
+          {syntax === "plain" ? "x^2, 1/2, sqrt(x), pi, <=" : syntax === "tex" ? "LaTeX" : "mhchem: H2O, Fe^3+, ->"}
         </span>
       </div>
 
       <textarea
         ref={inputRef}
-        aria-label={syntax === "tex" ? "Equation in LaTeX" : "Chemical equation"}
+        aria-label={syntax === "plain" ? "Equation, typed" : syntax === "tex" ? "Equation in LaTeX" : "Chemical equation"}
+        data-testid="equation-input"
         value={source}
         rows={2}
         spellCheck={false}

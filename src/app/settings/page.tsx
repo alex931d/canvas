@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/kit";
 import { Reveal } from "@/components/motion/reveal";
 import { ApiTokensForMembers, ApiTokensSection } from "@/components/settings/api-tokens-section";
 import { AppearanceSection } from "@/components/settings/appearance-section";
+import { EmailsSection } from "@/components/settings/emails-section";
 import { BrowserEffectsSection, EffectsSection } from "@/components/settings/effects-section";
 import { ProfileSection } from "@/components/settings/profile-section";
 import { SigningInSection } from "@/components/settings/signing-in-section";
@@ -19,6 +20,7 @@ import { requireUser } from "@/lib/auth/session";
 import { getMembership } from "@/lib/billing/membership";
 import { pendingSetup, twoFactorAvailable, twoFactorStatus } from "@/lib/auth/two-factor";
 import { getPreferences } from "@/lib/profile/server";
+import { weeklyEmailOn } from "@/lib/digest/weekly";
 import { siteOrigin } from "@/lib/site-url";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -69,13 +71,14 @@ export default function SettingsPage({ searchParams }: PageProps<"/settings">) {
 
 async function SettingsContent({ searchParams }: { searchParams: PageProps<"/settings">["searchParams"] }) {
   const user = await requireUser();
-  const [membership, preferences, twoFactor, google, password, { google: googleResult }] = await Promise.all([
+  const [membership, preferences, twoFactor, google, password, { google: googleResult }, weekly] = await Promise.all([
     getMembership(user.id),
     getPreferences(user.id),
     twoFactorStatus(user.id),
     googleEnabled() ? googleLinkFor(user.id) : null,
     hasPassword(user.id),
     searchParams,
+    weeklyEmailOn(user.id),
   ]);
   const setup = !twoFactor.enabled && twoFactor.settingUp ? await pendingSetup(user) : null;
   const [tokens, origin] = membership.isMember ? await Promise.all([listApiTokens(user.id), siteOrigin()]) : [[], ""];
@@ -116,6 +119,17 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
           }}
         />
       </Reveal>
+      <Reveal
+        as="section"
+        id="emails"
+        aria-labelledby="emails-title"
+        className="@container scroll-mt-6 rounded-xl bg-card p-5 md:p-8"
+      >
+        <h2 id="emails-title" className="mb-6 text-xl font-bold">
+          Emails
+        </h2>
+        <EmailsSection weekly={weekly} />
+      </Reveal>
       <Reveal as="section" aria-labelledby="appearance-title" className="@container rounded-xl bg-card p-5 md:p-8">
         <h2 id="appearance-title" className="mb-2 text-xl font-bold">
           Appearance
@@ -153,6 +167,7 @@ function SettingsSkeleton() {
     <div className="@container grid gap-6" aria-label="Loading">
       <Skeleton className="h-[544px] w-full rounded-xl bg-card @[500px]:h-[474px] @[736px]:h-[346px]" />
       <Skeleton className="h-[716px] w-full rounded-xl bg-card @[500px]:h-[664px] @[736px]:h-[449px]" />
+      <Skeleton className="h-[200px] w-full rounded-xl bg-card @[500px]:h-[176px]" />
       <Skeleton className="h-[1165px] w-full rounded-xl bg-card @[500px]:h-[1190px] @[832px]:h-[731px]" />
       <Skeleton className="h-[300px] w-full rounded-xl bg-card" />
     </div>

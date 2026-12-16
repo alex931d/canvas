@@ -27,6 +27,7 @@ import { codeHeight } from "@/lib/canvas/code-render";
 import { mindmapSize } from "@/lib/mindmap/draw";
 import { run as runOrbit } from "@/lib/mindmap/orbit";
 import { errorMessage, texSource, typesetMath } from "@/lib/math/layout";
+import { plainToTex } from "@/lib/math/plain";
 
 /**
  * The REST API's way of putting things on a canvas (POST
@@ -243,7 +244,7 @@ function orbitOrThrow(index: number, code: string, list: "items" | "changes" = "
   if (!r.ok) throw new ItemError(index, `The mind map's code has a mistake on line ${r.error.line}: ${r.error.message}`, list);
 }
 
-async function typeset(index: number, source: string, syntax: "tex" | "chem", size: number, list: "items" | "changes" = "items") {
+async function typeset(index: number, source: string, syntax: "tex" | "chem" | "plain", size: number, list: "items" | "changes" = "items") {
   try {
     const layout = await typesetMath(texSource({ source, syntax }));
     return { w: r1(Math.max(0.1, layout.width * size)), h: r1(Math.max(0.1, layout.height * size)) };
@@ -567,7 +568,9 @@ export function describeElement(el: CanvasElement) {
     case "math":
       return el.syntax === "chem"
         ? { ...base, type: "chem", formula: el.source, size: el.size, color: el.color }
-        : { ...base, latex: el.source, size: el.size, color: el.color };
+        : el.syntax === "plain"
+          ? { ...base, latex: plainToTex(el.source), typed: el.source, size: el.size, color: el.color }
+          : { ...base, latex: el.source, size: el.size, color: el.color };
     case "graph":
       return {
         ...base,

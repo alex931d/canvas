@@ -122,7 +122,8 @@ export const imageElementSchema = z.object({
 export const mathElementSchema = z.object({
   id,
   type: z.literal("math"),
-  syntax: z.enum(["tex", "chem"]),
+  /** LaTeX, a chemical equation (mhchem), or maths typed plainly (x^2/3, sqrt(x): src/lib/math/plain.ts). */
+  syntax: z.enum(["tex", "chem", "plain"]),
   source: z.string().trim().min(1).max(2000),
   color,
   x: coord,

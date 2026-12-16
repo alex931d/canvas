@@ -87,7 +87,8 @@ await page.keyboard.press("Enter");
 await page.keyboard.press("m");
 let b = await board();
 await page.mouse.click(b.x + 160, b.y + 220);
-await page.waitForSelector("[aria-label='Equation in LaTeX']");
+await page.waitForSelector("[data-testid=equation-input]");
+await page.click("[data-testid=equation-kind-tex]"); // a new box starts in "Type it" (test-type-math.mjs)
 await page.type("[aria-label='Equation in LaTeX']", "\\frac{1}{");
 const texError = await waitFor(async () => /never closed/.test(await page.$eval("[data-testid=equation-preview]", (e) => e.innerText)), 15_000);
 check("a LaTeX mistake is explained", texError, await page.$eval("[data-testid=equation-preview]", (e) => e.innerText).catch(() => ""));

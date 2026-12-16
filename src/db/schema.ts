@@ -1162,3 +1162,22 @@ export type CourseCertificate = typeof courseCertificates.$inferSelect;
 export type PublishedBoard = typeof publishedBoards.$inferSelect;
 export type DrawingSession = typeof drawingSessions.$inferSelect;
 export type LmsConnection = typeof lmsConnections.$inferSelect;
+
+/**
+ * The weekly "here's what you studied" email (src/lib/digest/weekly.ts): one
+ * row per person once it has been sent or switched off. `token` is the
+ * unguessable code in its one-click unsubscribe link.
+ */
+export const weeklyEmails = pgTable("weekly_emails", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  off: boolean("off").notNull().default(false),
+  /** The week (its Sunday send time) last summed up, sent or skipped for being empty. */
+  lastWeek: timestamp("last_week", { withTimezone: true }),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+}).enableRLS();

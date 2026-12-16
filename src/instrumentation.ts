@@ -5,11 +5,20 @@
  *   - the hourly storage sweep: ended memberships' server data is deleted
  *     after 30 days (src/lib/billing/lapsed.ts). STORAGE_SWEEP_SECONDS
  *     changes how often (the tests use a few seconds); 0 turns it off here.
+ *   - the weekly "here's what you studied" email, checked hourly and sent on
+ *     Sunday evenings (src/lib/digest/weekly.ts). WEEKLY_EMAIL_SECONDS changes
+ *     how often it checks; 0 turns it off here.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { EmailWorker } = await import("./lib/email/queue");
   EmailWorker.shared.start();
+
+  every(Number(process.env.WEEKLY_EMAIL_SECONDS ?? 3600), "weekly", async () => {
+    const { sendWeeklyEmails } = await import("./lib/digest/weekly");
+    const result = await sendWeeklyEmails();
+    if (result?.sent || result?.skipped) console.info("[weekly] emails:", JSON.stringify(result));
+  });
 
   const seconds = Number(process.env.STORAGE_SWEEP_SECONDS ?? 3600);
   if (!(seconds > 0)) return;
@@ -32,4 +41,23 @@ export async function register() {
   // A first pass shortly after starting, then on the interval; neither keeps the process alive.
   setTimeout(() => void sweep(), Math.min(seconds, 60) * 1000).unref?.();
   setInterval(() => void sweep(), seconds * 1000).unref?.();
+}
+
+/** Run `job` every `seconds` (a first pass soon after starting), never two at once; logged, not thrown. */
+function every(seconds: number, name: string, job: () => Promise<void>) {
+  if (!(seconds > 0)) return;
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await job();
+    } catch (err) {
+      console.error(`[${name}] failed:`, err);
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(() => void run(), Math.min(seconds, 60) * 1000).unref?.();
+  setInterval(() => void run(), seconds * 1000).unref?.();
 }
