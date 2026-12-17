@@ -57,7 +57,7 @@ export function BoardActions({
       // The free plan: a copy kept in this browser (pictures stay on the public page).
       const res = await fetch(`/api/public/boards/${id}/copy`);
       const json = (await res.json()) as { title: string; data: DrawingData };
-      const media = new Set(["image", "gif", "video"]);
+      const media = new Set(["image", "gif", "video", "voice"]);
       const data = {
         ...json.data,
         elements: json.data.elements.filter((e) => !media.has(e.type)),
@@ -68,7 +68,7 @@ export function BoardActions({
       });
       if (data.elements.length < json.data.elements.length)
         toast.info(
-          "Pictures and videos stay on the public page: the membership copies them too.",
+          "Pictures, videos and voice notes stay on the public page: the membership copies them too.",
         );
       router.push(`/local/${drawing.id}`);
     } catch (e) {

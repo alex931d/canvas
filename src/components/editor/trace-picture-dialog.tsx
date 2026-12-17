@@ -1,17 +1,19 @@
 "use client";
 
-import { Maximize } from "lucide-react";
+import { Maximize, PenLine, Type } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Button, Dialog, DialogContent, DialogFooter, Label, Slider, Switch, toast } from "@/components/kit";
+import { Button, Dialog, DialogContent, DialogFooter, Label, Slider, Switch, ToggleGroup, ToggleGroupItem, toast } from "@/components/kit";
 import { MAX_TRACED_STROKES, findInk, grayscale, looksDark, traceStrokes, type Box, type TraceResult } from "@/lib/canvas/trace";
 import { cn } from "@/lib/utils";
 import type { TracedPicture } from "./board";
 
 /**
- * "Trace a picture": a photo or screenshot of an equation (math, chemistry,
- * anything written) opens here. Drag a box around the part you want; the
- * preview shows the strokes it becomes, in your pen colour; Add to canvas
- * puts them on the board (src/lib/canvas/trace.ts does the tracing).
+ * "Photo to board": a photo of paper notes, a textbook problem or a
+ * screenshot opens here. Drag a box around the part you want, then either
+ * - As ink: the preview shows the pen strokes it becomes, in your pen
+ *   colour (src/lib/canvas/trace.ts does the tracing), or
+ * - Typed: the AI types it up as text and editable maths
+ *   (/api/read-page; members, as it spends the AI allowance).
  */
 
 /** Traced at about this many pixels across: plenty for writing, quick on a phone. */
@@ -40,12 +42,16 @@ const HANDLES: { id: Handle; className: string; cursor: string }[] = [
   { id: "e", className: "top-1/2 -right-1.5 -translate-y-1/2", cursor: "ew-resize" },
 ];
 
+export type PhotoMode = "ink" | "typed";
+
 export function TracePictureDialog({
   file,
   color,
   onClose,
   onAdd,
   onPickAnother,
+  onTypeUp,
+  startAs = "ink",
 }: {
   file: File | null;
   /** The pen colour: what the strokes will be. */
@@ -54,13 +60,16 @@ export function TracePictureDialog({
   /** Put the strokes on the board; returns how many went on. */
   onAdd: (picture: TracedPicture) => number;
   onPickAnother: () => void;
+  /** Type the boxed part up (a JPEG data URL); true once it's on the board. Left out, only ink is offered. */
+  onTypeUp?: (image: string) => Promise<boolean>;
+  startAs?: PhotoMode;
 }) {
   return (
     <Dialog open={!!file} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         size="xl"
-        title="Trace a picture"
-        description="Drag a box around the part you want. It becomes pen strokes you can move, resize, recolor and erase."
+        title="Photo to board"
+        description="Drag a box around the part you want. Put it on as ink you can move, resize, recolour and erase, or have it typed up as text and maths."
       >
         {file ? (
           <Tracer
@@ -70,6 +79,8 @@ export function TracePictureDialog({
             onClose={onClose}
             onAdd={onAdd}
             onPickAnother={onPickAnother}
+            onTypeUp={onTypeUp}
+            startAs={onTypeUp ? startAs : "ink"}
           />
         ) : null}
       </DialogContent>
@@ -83,13 +94,19 @@ function Tracer({
   onClose,
   onAdd,
   onPickAnother,
+  onTypeUp,
+  startAs,
 }: {
   file: File;
   color: string;
   onClose: () => void;
   onAdd: (picture: TracedPicture) => number;
   onPickAnother: () => void;
+  onTypeUp?: (image: string) => Promise<boolean>;
+  startAs: PhotoMode;
 }) {
+  const [mode, setMode] = useState<PhotoMode>(startAs);
+  const [typing, setTyping] = useState(false);
   const [image, setImage] = useState<ImageBitmap | null>(null);
   const [box, setBox] = useState<Box | null>(null);
   const [detail, setDetail] = useState(0.5);
@@ -175,7 +192,7 @@ function Tracer({
     ctx.clearRect(b.x, b.y, b.w, b.h);
     ctx.fillStyle = "rgba(255, 255, 255, 0.78)";
     ctx.fillRect(b.x, b.y, b.w, b.h);
-    if (!traced) return;
+    if (!traced || mode === "typed") return;
     const k = (traced.box.w / traced.work.w) * scale;
     const ox = traced.box.x * scale;
     const oy = traced.box.y * scale;
@@ -190,7 +207,7 @@ function Tracer({
       for (let i = 2; i < s.points.length; i += 2) ctx.lineTo(ox + s.points[i] * k, oy + s.points[i + 1] * k);
       ctx.stroke();
     }
-  }, [traced, box, image, view, scale, color]);
+  }, [traced, box, image, view, scale, color, mode]);
 
   // ------------------------------------------------------------ the box
 
@@ -276,6 +293,13 @@ function Tracer({
         ? `That's ${count} strokes: too much to add at once. Make the box smaller, or move Detail toward Fewer specks.`
         : `${count} ${count === 1 ? "stroke" : "strokes"}, in your pen colour.`;
 
+  const typeUp = async () => {
+    if (!image || !box || !onTypeUp || typing) return;
+    setTyping(true);
+    const ok = await onTypeUp(cropToJpeg(image, box)).catch(() => false);
+    setTyping(false);
+    if (ok) onClose();
+  };
   const add = () => {
     if (!traced || !count || tooMany) return;
     const added = onAdd({
@@ -293,6 +317,16 @@ function Tracer({
 
   return (
     <div className="grid min-w-0 gap-5">
+      {onTypeUp ? (
+        <ToggleGroup value={mode} onValueChange={(v) => v && setMode(v as PhotoMode)} aria-label="Put it on the board" size="md" className="justify-self-start">
+          <ToggleGroupItem value="ink" data-testid="photo-ink">
+            <PenLine /> As ink
+          </ToggleGroupItem>
+          <ToggleGroupItem value="typed" data-testid="photo-typed">
+            <Type /> Typed up
+          </ToggleGroupItem>
+        </ToggleGroup>
+      ) : null}
       <div className="grid min-w-0 justify-items-center rounded-xl bg-beige-100 p-2">
         <div
           ref={frameRef}
@@ -334,32 +368,44 @@ function Tracer({
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-8">
-        <div className="grid gap-2">
-          <Label htmlFor="trace-detail">Detail</Label>
-          <Slider
-            id="trace-detail"
-            min={0}
-            max={1}
-            step={0.05}
-            value={detail}
-            onValueChange={setDetail}
-            aria-label="Detail"
-          />
-          <div className="flex justify-between text-xs text-grey-500" aria-hidden>
-            <span>Fewer specks</span>
-            <span>Fainter lines</span>
+      {mode === "typed" ? (
+        <p className="text-sm text-grey-500" data-testid="photo-typed-note">
+          The AI types up what&apos;s in the box: headings and words as text, equations as maths you can edit. Drawings are left out; put those on as ink.
+        </p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:gap-8">
+          <div className="grid gap-2">
+            <Label htmlFor="trace-detail">Detail</Label>
+            <Slider
+              id="trace-detail"
+              min={0}
+              max={1}
+              step={0.05}
+              value={detail}
+              onValueChange={setDetail}
+              aria-label="Detail"
+            />
+            <div className="flex justify-between text-xs text-grey-500" aria-hidden>
+              <span>Fewer specks</span>
+              <span>Fainter lines</span>
+            </div>
           </div>
+          <label className="flex items-center gap-3 text-sm">
+            <Switch checked={!!dark} onCheckedChange={setDark} aria-label="Light writing on a dark background" />
+            Light writing on a dark background
+          </label>
         </div>
-        <label className="flex items-center gap-3 text-sm">
-          <Switch checked={!!dark} onCheckedChange={setDark} aria-label="Light writing on a dark background" />
-          Light writing on a dark background
-        </label>
-      </div>
+      )}
 
-      <p role="status" aria-live="polite" className={cn("text-sm", tooMany || count === 0 ? "text-red" : "text-grey-500")}>
-        {working && traced ? "Tracing…" : status}
-      </p>
+      {mode === "ink" ? (
+        <p role="status" aria-live="polite" className={cn("text-sm", tooMany || count === 0 ? "text-red" : "text-grey-500")}>
+          {working && traced ? "Tracing…" : status}
+        </p>
+      ) : typing ? (
+        <p role="status" aria-live="polite" className="text-sm text-grey-500">
+          Reading the page…
+        </p>
+      ) : null}
 
       <DialogFooter className="sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -374,9 +420,15 @@ function Tracer({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={add} disabled={!traced || working || count === 0 || tooMany}>
-            Add to canvas
-          </Button>
+          {mode === "typed" ? (
+            <Button onClick={() => void typeUp()} disabled={!image || !box || typing} data-testid="photo-type-up">
+              <Type /> {typing ? "Typing it up…" : "Type it up"}
+            </Button>
+          ) : (
+            <Button onClick={add} disabled={!traced || working || count === 0 || tooMany}>
+              Add to canvas
+            </Button>
+          )}
         </div>
       </DialogFooter>
     </div>
@@ -428,4 +480,20 @@ function toPixels(image: ImageBitmap, box: Box, size: number) {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(image, box.x, box.y, box.w, box.h, 0, 0, w, h);
   return { pixels: ctx.getImageData(0, 0, w, h), scale };
+}
+
+/** That part of the picture as a JPEG data URL for the AI: at most 2000 px on its long side. */
+function cropToJpeg(image: ImageBitmap, box: Box): string {
+  const scale = Math.min(1, 2000 / Math.max(box.w, box.h));
+  const w = Math.max(1, Math.round(box.w * scale));
+  const h = Math.max(1, Math.round(box.h * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, box.x, box.y, box.w, box.h, 0, 0, w, h);
+  return canvas.toDataURL("image/jpeg", 0.88);
 }

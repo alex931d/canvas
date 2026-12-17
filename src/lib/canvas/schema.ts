@@ -241,6 +241,23 @@ export const videoElementSchema = imageElementSchema.extend({
   type: z.literal("video"),
 });
 
+/** The longest voice note, in seconds. */
+export const MAX_VOICE_SECONDS = 10 * 60;
+
+/**
+ * A voice note pinned to the board: a recording (its asset), drawn as a
+ * small player. `recordedAt` is when recording started (ms since 1970):
+ * strokes drawn while it was recording carry times in the same window, so
+ * the replay plays them in step with the voice (src/lib/canvas/replay.ts).
+ */
+export const voiceElementSchema = imageElementSchema.extend({
+  type: z.literal("voice"),
+  /** Seconds. */
+  duration: z.number().min(0).max(MAX_VOICE_SECONDS + 5),
+  recordedAt: z.number().int().positive().optional(),
+  color,
+});
+
 export const kanbanCardSchema = z.object({
   id,
   text: z.string().trim().min(1).max(500),
@@ -420,6 +437,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   imageElementSchema,
   gifElementSchema,
   videoElementSchema,
+  voiceElementSchema,
   mathElementSchema,
   graphElementSchema,
   kanbanElementSchema,
@@ -467,8 +485,10 @@ export type GraphInterval = z.infer<typeof graphIntervalSchema>;
 export type GraphParam = z.infer<typeof graphParamSchema>;
 export type GifElement = z.infer<typeof gifElementSchema>;
 export type VideoElement = z.infer<typeof videoElementSchema>;
-export type MediaElement = GifElement | VideoElement;
-export type AssetElement = ImageElement | GifElement | VideoElement;
+export type VoiceElement = z.infer<typeof voiceElementSchema>;
+/** Things that play: GIFs, videos and voice notes. */
+export type MediaElement = GifElement | VideoElement | VoiceElement;
+export type AssetElement = ImageElement | GifElement | VideoElement | VoiceElement;
 export type KanbanCard = z.infer<typeof kanbanCardSchema>;
 export type KanbanColumn = z.infer<typeof kanbanColumnSchema>;
 export type KanbanElement = z.infer<typeof kanbanElementSchema>;
@@ -517,21 +537,28 @@ export const titleSchema = z.string().trim().min(1).max(120);
 
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 export const VIDEO_MIME_TYPES = ["video/mp4", "video/webm", "video/quicktime"] as const;
-export const ASSET_MIME_TYPES = [...IMAGE_MIME_TYPES, ...VIDEO_MIME_TYPES] as const;
+/** Voice notes: what MediaRecorder makes (WebM/Opus in Chrome and Firefox, MP4/AAC in Safari), and Ogg. */
+export const AUDIO_MIME_TYPES = ["audio/webm", "audio/ogg", "audio/mp4"] as const;
+export const ASSET_MIME_TYPES = [...IMAGE_MIME_TYPES, ...VIDEO_MIME_TYPES, ...AUDIO_MIME_TYPES] as const;
 /** Largest image or GIF file. */
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 /** Largest video file. */
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+/** Largest voice note (ten minutes of speech is about 5 MB). */
+export const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
 /** Uploaded files across all the drawings one person owns. */
 export const MAX_ACCOUNT_ASSET_BYTES = 2 * 1024 * 1024 * 1024;
 
 export const isVideoType = (mime: string) => (VIDEO_MIME_TYPES as readonly string[]).includes(mime);
+/** A recording's MIME type without its codecs ("audio/webm;codecs=opus" is audio/webm). */
+export const baseMime = (mime: string) => mime.split(";")[0].trim().toLowerCase();
+export const isAudioType = (mime: string) => (AUDIO_MIME_TYPES as readonly string[]).includes(baseMime(mime));
 
 export function isAssetElement(el: CanvasElement): el is AssetElement {
-  return el.type === "image" || el.type === "gif" || el.type === "video";
+  return el.type === "image" || el.type === "gif" || el.type === "video" || el.type === "voice";
 }
 
-/** Asset ids referenced by these elements (images, GIFs and videos). */
+/** Asset ids referenced by these elements (images, GIFs, videos and voice notes). */
 export function assetIdsOf(els: readonly CanvasElement[]): Set<string> {
   const ids = new Set<string>();
   for (const el of els) if (isAssetElement(el)) ids.add(el.assetId);

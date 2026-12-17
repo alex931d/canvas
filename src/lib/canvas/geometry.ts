@@ -152,6 +152,7 @@ export function elementBox(el: CanvasElement): Rect {
     case "image":
     case "gif":
     case "video":
+    case "voice":
     case "math":
     case "graph":
     case "frame":
@@ -169,8 +170,8 @@ export function elementBox(el: CanvasElement): Rect {
 }
 
 /** Elements drawn as a box: no stroke width around them. */
-const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code", "lab"]);
-type Boxed = Extract<CanvasElement, { type: "text" | "image" | "gif" | "video" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" | "lab" }>;
+const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "voice", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code", "lab"]);
+type Boxed = Extract<CanvasElement, { type: "text" | "image" | "gif" | "video" | "voice" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" | "lab" }>;
 const isBoxed = (el: CanvasElement): el is Boxed => BOXED.has(el.type);
 
 /** Visual bounds including stroke width; used for culling and selection. */
@@ -236,6 +237,7 @@ export function hitTest(el: CanvasElement, p: Point, tol: number): boolean {
     case "image":
     case "gif":
     case "video":
+    case "voice":
     case "math":
     case "graph":
     case "kanban":
@@ -358,6 +360,11 @@ export function scaleElement<T extends CanvasElement>(el: T, from: Rect, to: Rec
     case "video":
     case "frame":
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(1, r1(el.w * sx)), h: Math.max(1, r1(el.h * sy)) };
+    case "voice": {
+      // Keeps its shape: it grows and shrinks as a whole.
+      const k = Math.max(0.2, Math.min(20, Math.max(Math.abs(sx), Math.abs(sy))));
+      return { ...el, x: mx(el.x), y: my(el.y), w: r1(el.w * k), h: r1(el.h * k) };
+    }
     case "kanban": {
       // Corner drags scale the whole board; with Shift (sx ≠ sy) only the
       // width changes and the cards re-wrap.

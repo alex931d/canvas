@@ -9,6 +9,7 @@ import { contentBounds, elementBounds, measureText, normalizeRect, padRect, rect
 import { drawFlashcard } from "./flashcard-render";
 import { drawTheorem, theoremNumbers } from "./theorem-render";
 import { drawCode } from "./code-render";
+import { drawVoice } from "./voice";
 import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawLab, labLayout, labRun, posterTime } from "@/lib/lab/draw";
 import { drawGraph } from "./graph-render";
@@ -753,6 +754,7 @@ const BUILT_IN: { [K in CanvasElement["type"]]: ElementRenderer<ElementOf[K]>["d
   graph: (ctx, el) => drawGraph(ctx, el),
   gif: (ctx, el, env) => drawMedia(ctx, el, env.getMedia?.(el) ?? null),
   video: (ctx, el, env) => drawMedia(ctx, el, env.getMedia?.(el) ?? null),
+  voice: (ctx, el, env) => drawVoice(ctx, el, env.getMedia?.(el) ?? null),
   kanban: (ctx, el, env) => drawKanban(ctx, el, env.draggingCardId ?? null, env.kanbanFx ?? null),
   flashcard: (ctx, el, env) => drawFlashcard(ctx, el, env.flashcardFlip?.(el.id) ?? null),
   mindmap: (ctx, el) => drawMindmap(ctx, el),

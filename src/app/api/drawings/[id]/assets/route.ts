@@ -9,13 +9,15 @@ import {
   ASSET_MIME_TYPES,
   MAX_ACCOUNT_ASSET_BYTES,
   MAX_ASSET_BYTES,
+  MAX_AUDIO_BYTES,
   MAX_VIDEO_BYTES,
+  isAudioType,
   isVideoType,
 } from "@/lib/canvas/schema";
 import { canEdit, getRole } from "@/lib/collab/access";
 
 /**
- * Upload one image, GIF or video for a drawing (multipart form: id, file,
+ * Upload one image, GIF, video or voice note for a drawing (multipart form: id, file,
  * width, height). The id comes from the browser, which already shows and
  * stores the file locally; re-uploading the same id is a no-op, so retries
  * are safe.
@@ -74,15 +76,16 @@ export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[i
   }
   if (!(ASSET_MIME_TYPES as readonly string[]).includes(file.type)) {
     return Response.json(
-      { error: `That kind of file (${file.type || "unknown"}) can't go on the board. Use an image, GIF, MP4 or WebM.` },
+      { error: `That kind of file (${file.type || "unknown"}) can't go on the board. Use an image, GIF, MP4 or WebM, or record a voice note.` },
       { status: 415 },
     );
   }
   const video = isVideoType(file.type);
-  const limit = video ? MAX_VIDEO_BYTES : MAX_ASSET_BYTES;
+  const audio = isAudioType(file.type);
+  const limit = video ? MAX_VIDEO_BYTES : audio ? MAX_AUDIO_BYTES : MAX_ASSET_BYTES;
   if (file.size > limit) {
     return Response.json(
-      { error: `${video ? "Videos" : "Images"} can be up to ${mb(limit)}; that one is ${mb(file.size)}.` },
+      { error: `${video ? "Videos" : audio ? "Voice notes" : "Images"} can be up to ${mb(limit)}; that one is ${mb(file.size)}.` },
       { status: 413 },
     );
   }

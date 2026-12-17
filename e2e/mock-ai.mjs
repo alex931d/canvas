@@ -315,6 +315,18 @@ createServer((req, res) => {
         ];
         answer = { lines: typed.slice(0, n).map((t, i) => ({ line: i + 1, ...t })) };
       }
+      else if (/type up a photo of a page/.test(system)) {
+        // Photo to board: a heading, a question, two lines of working (the second in LaTeX only) and a diagram.
+        answer = {
+          blocks: [
+            { kind: "heading", text: "Quadratics" },
+            { kind: "text", text: "(a) Solve the equation below, showing each step of your working so that the method can be followed." },
+            { kind: "math", typed: "x^2 - 5x + 6 = 0", latex: "x^2-5x+6=0" },
+            { kind: "math", typed: null, latex: "(x-2)(x-3)=0" },
+            { kind: "diagram", text: "a parabola crossing the x-axis at 2 and 3" },
+          ],
+        };
+      }
       else if (/worksheets/.test(system)) answer = worksheet(system, user);
       else {
         // Lines numbered in the margin: say which line each step is on, and that the slip is on line 2.
