@@ -106,7 +106,7 @@ export async function logIn(page, { email, password = PASSWORD }, next) {
 export const localDbName = (userId) => `canvas-local:${userId}`;
 
 /**
- * Pick a tool (or Image or video, Trace a picture) from the editor's dock by
+ * Pick a tool (or Image or video, Photo to board) from the editor's dock by
  * name: its own button, or from the group it's tucked into, opening that
  * group's list the way a person would (its arrow, or pressing it again).
  */

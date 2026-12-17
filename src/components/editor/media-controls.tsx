@@ -22,7 +22,7 @@ export function MediaControls({ el, cache }: { el: MediaElement; cache: AssetCac
     );
   }
   const player = cache.video(el.assetId);
-  return player ? <VideoControls player={player} /> : null;
+  return player ? <VideoControls player={player} noun={el.type === "voice" ? "voice note" : "video"} /> : null;
 }
 
 const NO_STATE: VideoState = { playing: false, currentTime: 0, duration: 0, muted: false, ready: false, error: false };
@@ -35,21 +35,21 @@ function clock(seconds: number) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
-function VideoControls({ player }: { player: VideoPlayer }) {
+function VideoControls({ player, noun }: { player: VideoPlayer; noun: "video" | "voice note" }) {
   const s = useSyncExternalStore(player.subscribe, player.getState, () => NO_STATE);
-  if (s.error) return <span className="px-2 text-sm text-muted-foreground">Can&apos;t play this video</span>;
+  if (s.error) return <span className="px-2 text-sm text-muted-foreground">Can&apos;t play this {noun}</span>;
   return (
     <div className="flex items-center gap-1">
       <Button
         size="icon-sm"
         variant="ghost"
-        aria-label={s.playing ? "Pause video" : "Play video"}
+        aria-label={s.playing ? `Pause ${noun}` : `Play ${noun}`}
         onClick={() => player.toggle()}
       >
         {s.playing ? <Pause /> : <Play />}
       </Button>
       <Slider
-        aria-label="Position in video"
+        aria-label={`Position in ${noun}`}
         className="w-28"
         min={0}
         max={Math.max(s.duration, 0.01)}

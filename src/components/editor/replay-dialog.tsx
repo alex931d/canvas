@@ -6,6 +6,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Mic,
   TriangleAlert,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,7 +20,9 @@ import {
 import { contentBounds, padRect } from "@/lib/canvas/geometry";
 import { renderRegion, type RenderEnv } from "@/lib/canvas/render";
 import {
+  audioAt,
   buildTimeline,
+  type Timeline,
   lineStart,
   sceneAt,
   stepAt,
@@ -44,6 +47,7 @@ export function ReplayDialog({
   env,
   mistake,
   title,
+  audioUrl,
 }: {
   open: boolean;
   onClose: () => void;
@@ -53,6 +57,8 @@ export function ReplayDialog({
   env: RenderEnv;
   mistake?: WritingLine | null;
   title: string;
+  /** Where a voice note's recording can be played from. */
+  audioUrl?: (assetId: string) => Promise<string | null>;
 }) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -67,6 +73,7 @@ export function ReplayDialog({
             background={background}
             env={env}
             mistake={mistake ?? null}
+            audioUrl={audioUrl}
           />
         ) : null}
       </DialogContent>
@@ -79,11 +86,13 @@ function Player({
   background,
   env,
   mistake,
+  audioUrl,
 }: {
   elements: readonly CanvasElement[];
   background: string;
   env: RenderEnv;
   mistake: WritingLine | null;
+  audioUrl?: (assetId: string) => Promise<string | null>;
 }) {
   const timeline = useMemo(() => buildTimeline(elements), [elements]);
   const region = useMemo(() => {
@@ -103,6 +112,7 @@ function Player({
   const total = timeline.total;
   const steps = timeline.steps;
   const step = stepAt(timeline, t);
+  const speaking = useReplayAudio(timeline, t, playing, speed, audioUrl);
 
   // Play: move the clock on every frame.
   useEffect(() => {
@@ -206,6 +216,14 @@ function Player({
             here
           </p>
         ) : null}
+        {speaking ? (
+          <p
+            className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-card px-3 py-1 text-sm font-semibold shadow-float"
+            data-testid="replay-voice"
+          >
+            <Mic className="size-4 text-green" aria-hidden /> Voice note
+          </p>
+        ) : null}
       </div>
 
       <div className="relative">
@@ -305,4 +323,64 @@ function Player({
       </div>
     </div>
   );
+}
+
+/**
+ * Plays the replay's voice notes in step with it: each starts when the replay
+ * reaches it, follows pauses, jumps and the speed, and stops outside its
+ * stretch. Returns whether one is sounding now.
+ */
+function useReplayAudio(
+  timeline: Timeline,
+  t: number,
+  playing: boolean,
+  speed: number,
+  audioUrl?: (assetId: string) => Promise<string | null>,
+): boolean {
+  const players = useRef(new Map<string, HTMLAudioElement>());
+
+  useEffect(() => {
+    if (!audioUrl) return;
+    const made = players.current;
+    let live = true;
+    for (const a of timeline.audio) {
+      if (made.has(a.id)) continue;
+      const el = new Audio();
+      el.preload = "auto";
+      made.set(a.id, el);
+      void audioUrl(a.assetId).then((url) => {
+        if (live && url) el.src = url;
+      });
+    }
+    return () => {
+      live = false;
+      for (const el of made.values()) {
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+      }
+      made.clear();
+    };
+  }, [timeline, audioUrl]);
+
+  const now = audioAt(timeline, t);
+  useEffect(() => syncAudio(players.current, now, playing, speed));
+  return now.length > 0;
+}
+
+/** Each voice note playing at its place in the replay, or paused outside its stretch. */
+function syncAudio(players: Map<string, HTMLAudioElement>, now: { id: string; offset: number }[], playing: boolean, speed: number) {
+  for (const [id, el] of players) {
+    const on = now.find((a) => a.id === id);
+    if (!on || !playing) {
+      if (!el.paused) el.pause();
+      continue;
+    }
+    const target = on.offset / 1000;
+    el.playbackRate = speed;
+    if (el.paused) {
+      el.currentTime = target;
+      void el.play().catch(() => {});
+    } else if (Math.abs(el.currentTime - target) > 0.35 * Math.max(1, speed)) el.currentTime = target;
+  }
 }

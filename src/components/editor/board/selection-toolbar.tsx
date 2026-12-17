@@ -277,7 +277,7 @@ export function SelectionToolbar({
         </Button>
       ) : null}
 
-      {images && (el?.type === "gif" || el?.type === "video") ? <MediaControls el={el} cache={images} /> : null}
+      {images && (el?.type === "gif" || el?.type === "video" || el?.type === "voice") ? <MediaControls el={el} cache={images} /> : null}
 
       {selected.length > 0 && !readOnly ? (
         <>

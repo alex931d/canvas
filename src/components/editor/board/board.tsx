@@ -33,7 +33,7 @@ import {
   type Point,
   type Rect,
 } from "@/lib/canvas/geometry";
-import type { AssetCache } from "@/lib/canvas/images";
+import { AssetError, type AssetCache } from "@/lib/canvas/images";
 import { clearMindmapCache, mindmapSize } from "@/lib/mindmap/draw";
 import {
   addColumn,
@@ -92,6 +92,8 @@ import { corners } from "./overlays";
 import { AvatarImages } from "./avatars";
 import { BoardPainter, DOTS, type PaintFrame } from "./painter";
 import { tidy } from "@/lib/canvas/tidy";
+import { onVoicePlay, VOICE_H, VOICE_W } from "@/lib/canvas/voice";
+import { layoutPage, type PagePart, type ReadBlock } from "@/lib/canvas/page";
 import { isStencil, STENCILS, type StencilKind } from "@/lib/canvas/stencils";
 import { STENCIL_MIME } from "../stencil-panel";
 import { attachEnds, attachTarget, connectorFixes, detachMoved } from "@/lib/canvas/connectors";
@@ -183,6 +185,8 @@ export function Board({
   onNewCode,
   onNewLab,
   onStencils,
+  onVoice,
+  placeLabel = "Click where the comment goes",
   commentMode = false,
   onCommentAt,
   overlay,
@@ -251,6 +255,10 @@ export function Board({
   onNewLab?: () => void;
   /** Open the science stencils. */
   onStencils?: () => void;
+  /** Start a voice note (the editor asks where it goes). */
+  onVoice?: () => void;
+  /** What the placing layer (commentMode) says to screen readers. */
+  placeLabel?: string;
   /** Pinning comments: a click anywhere on the board calls onCommentAt there instead of using the tool. */
   commentMode?: boolean;
   onCommentAt?: (at: Point) => void;
@@ -659,7 +667,7 @@ export function Board({
   }, [peers, painter, schedulePaint]);
 
   // GIFs animate and playing videos show new frames: a light loop while any are on the board.
-  const hasMedia = elements.some((e) => e.type === "gif" || e.type === "video");
+  const hasMedia = elements.some((e) => e.type === "gif" || e.type === "video" || e.type === "voice");
   useEffect(() => {
     if (!hasMedia || !images) return;
     let raf = 0;
@@ -673,7 +681,7 @@ export function Board({
       const visible = new Set<string>();
       const onBoard = new Set<string>();
       for (const el of elementsRef.current) {
-        if (el.type !== "gif" && el.type !== "video") continue;
+        if (el.type !== "gif" && el.type !== "video" && el.type !== "voice") continue;
         onBoard.add(el.assetId);
         if (rectsIntersect(elementBounds(el), view)) visible.add(el.assetId);
       }
@@ -1033,7 +1041,7 @@ export function Board({
       return;
     }
     const el = elementsRef.current.find((e) => e.id === click.id);
-    if (el && (el.type === "gif" || el.type === "video")) propsRef.current.images?.toggle(el);
+    if (el && (el.type === "gif" || el.type === "video" || el.type === "voice")) propsRef.current.images?.toggle(el);
   };
 
   // ---------------------------------------------------------- math check
@@ -1201,6 +1209,82 @@ export function Board({
     },
     [dispatch, setTool],
   );
+
+  /**
+   * A voice note: the recording kept (and uploaded) like any file, and a
+   * player put on the board with its left end at `at`, sized for the
+   * current zoom. Selection stays as it is, so drawing can go on.
+   */
+  const insertVoice = async (recording: Blob, info: { at: Point; duration: number; recordedAt: number }): Promise<string | null> => {
+    const cache = propsRef.current.images;
+    if (readOnly || !cache) return null;
+    try {
+      const a = await cache.addAudio(recording);
+      const z = camRef.current.z;
+      const w = round1(VOICE_W / z);
+      const h = round1(VOICE_H / z);
+      const el: CanvasElement = {
+        id: newId(),
+        type: "voice",
+        assetId: a.id,
+        duration: Math.round(info.duration * 10) / 10,
+        recordedAt: Math.round(info.recordedAt),
+        color: propsRef.current.style.color === "#ffffff" ? "#201f24" : propsRef.current.style.color,
+        // The spot clicked is the note's play button.
+        x: round1(info.at.x - h / 2),
+        y: round1(info.at.y - h / 2),
+        w,
+        h,
+      };
+      ownAddsRef.current.add(el.id);
+      dispatch({ type: "add", elements: [el] });
+      return el.id;
+    } catch (err) {
+      toast.error(err instanceof AssetError ? err.message : "Couldn't keep that recording.", { id: "voice" });
+      return null;
+    }
+  };
+
+  /**
+   * A typed-up page (Photo to board): its headings and text as text, its
+   * equations typeset (plainly when that works, else the LaTeX), in one
+   * column in the view, as one change. Diagrams aren't typed; they're
+   * counted so the editor can say so.
+   */
+  const insertTypedPage = async (blocks: readonly ReadBlock[]): Promise<{ added: number; diagrams: number }> => {
+    if (readOnly) return { added: 0, diagrams: 0 };
+    const parts: PagePart[] = [];
+    let diagrams = 0;
+    for (const b of blocks) {
+      if (b.kind === "diagram") diagrams++;
+      else if (b.kind === "math") {
+        let syntax: "plain" | "tex" = "plain";
+        let source = b.typed?.trim() ?? "";
+        let layout = source ? await typesetMath(texSource({ syntax, source })).catch(() => null) : null;
+        if (!layout && b.latex) {
+          syntax = "tex";
+          source = b.latex.trim();
+          layout = await typesetMath(source).catch(() => null);
+        }
+        // Maths that won't typeset still goes on, as text, so nothing read is lost.
+        if (layout && source) parts.push({ kind: "math", syntax, source, width: layout.width, height: layout.height });
+        else if (b.typed || b.latex) parts.push({ kind: "text", text: (b.typed || b.latex)! });
+      } else if (b.text?.trim()) parts.push({ kind: b.kind, text: b.text });
+    }
+    if (!parts.length) return { added: 0, diagrams };
+    const c = camRef.current;
+    const view = c.view(canvasSize());
+    const unit = 1 / c.z;
+    const width = Math.min(640 * unit, view.w * 0.8);
+    const color = propsRef.current.style.color === "#ffffff" ? "#201f24" : propsRef.current.style.color;
+    const { elements: made } = layoutPage(parts, { x: view.x + (view.w - width) / 2, y: view.y + view.h * 0.12, width, unit, color, newId });
+    for (const m of made) ownAddsRef.current.add(m.id);
+    dispatch({ type: "add", elements: made });
+    setSelected(made.map((m) => m.id));
+    setLassoRegion(null);
+    setTool("select");
+    return { added: made.length, diagrams };
+  };
 
   /** Traced strokes, placed like a picture, as one change that one undo removes. */
   const insertTraced = (picture: TracedPicture): number => {
@@ -1457,6 +1541,8 @@ export function Board({
     insertCode,
     insertLab,
     insertStencil,
+    insertVoice,
+    insertTypedPage,
     captureFrame,
     goToFrame,
     viewPoint,
@@ -1518,6 +1604,7 @@ export function Board({
   const hoverCursor = (hit: CanvasElement | null, p: Point) => {
     if (!hit) return "default";
     if (hit.type === "gif" || hit.type === "video" || readOnly) return "pointer";
+    if (hit.type === "voice") return onVoicePlay(hit, p, 4 / camRef.current.z) ? "pointer" : "move";
     if (hit.type === "kanban") {
       const part = kanbanPartAt(hit, p);
       return part.kind === "card" ? "grab" : part.kind === "add" ? "pointer" : "move";
@@ -1764,7 +1851,7 @@ export function Board({
             ? null
             : part?.kind === "add" && !readOnly
               ? { kind: "add-card", boardId: hit.id, columnId: part.columnId }
-              : hit.type === "gif" || hit.type === "video"
+              : hit.type === "gif" || hit.type === "video" || (hit.type === "voice" && onVoicePlay(hit, p, 6 / camRef.current.z))
                 ? { kind: "media", id: hit.id }
                 : null;
           // View-only selections can be checked, copied or played, not moved.
@@ -2253,6 +2340,7 @@ export function Board({
         else if (command.action === "code") onNewCode?.();
         else if (command.action === "lab") onNewLab?.();
         else if (command.action === "stencils") onStencils?.();
+        else if (command.action === "voice") onVoice?.();
         else onTracePicture?.();
         break;
     }
@@ -2439,7 +2527,7 @@ export function Board({
         <div
           className="absolute inset-0 z-10 cursor-crosshair touch-none"
           data-testid="comment-layer"
-          aria-label="Click where the comment goes"
+          aria-label={placeLabel}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             const { sx, sy } = eventPoint(e);

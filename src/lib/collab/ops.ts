@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { elementSchema, type CanvasElement } from "@/lib/canvas/schema";
+import { elementSchema, isAssetElement, type CanvasElement } from "@/lib/canvas/schema";
 
 /**
  * Changes to a drawing, as sent between browsers and the server.
@@ -121,11 +121,11 @@ function insertAnchored(list: CanvasElement[], adds: Extract<DocOp, { t: "add" }
   return out;
 }
 
-/** Ids of images, GIFs and videos referenced by ops (they must be uploaded before the ops are sent). */
+/** Ids of files (images, GIFs, videos, voice notes) referenced by ops (they must be uploaded before the ops are sent). */
 export function assetIdsIn(ops: readonly DocOp[]): Set<string> {
   const ids = new Set<string>();
   for (const op of ops) {
-    if (op.t !== "del" && (op.el.type === "image" || op.el.type === "gif" || op.el.type === "video")) ids.add(op.el.assetId);
+    if (op.t !== "del" && isAssetElement(op.el)) ids.add(op.el.assetId);
   }
   return ids;
 }

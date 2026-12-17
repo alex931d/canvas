@@ -22,7 +22,7 @@ export function isEditableTarget(t: EventTarget | null) {
 }
 
 /** The stroke eraser leaves these alone (delete them with the selection instead). */
-export const UNERASABLE = new Set<CanvasElement["type"]>(["image", "gif", "video", "graph", "kanban", "eraser", "frame"]);
+export const UNERASABLE = new Set<CanvasElement["type"]>(["image", "gif", "video", "voice", "graph", "kanban", "eraser", "frame"]);
 
 /** Corner drags keep these in proportion (Shift to stretch, or for a board: to change only its width). */
-export const KEEP_ASPECT = new Set<CanvasElement["type"]>(["image", "gif", "video", "text", "kanban", "frame"]);
+export const KEEP_ASPECT = new Set<CanvasElement["type"]>(["image", "gif", "video", "voice", "text", "kanban", "frame"]);

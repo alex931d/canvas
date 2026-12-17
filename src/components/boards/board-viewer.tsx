@@ -94,12 +94,15 @@ export function BoardViewer({
       };
       const env: RenderEnv = {
         getImage: (id) => load(id, "img"),
-        getMedia: (el: MediaElement): MediaView => ({
-          source: load(el.assetId, el.type === "video" ? "video" : "img"),
-          playing: false,
-          progress: el.type === "video" ? 0 : null,
-          error: false,
-        }),
+        getMedia: (el: MediaElement): MediaView =>
+          el.type === "voice"
+            ? { source: null, playing: false, progress: null, error: false }
+            : {
+                source: load(el.assetId, el.type === "video" ? "video" : "img"),
+                playing: false,
+                progress: el.type === "video" ? 0 : null,
+                error: false,
+              },
       };
       const pic = renderRegion({
         elements,

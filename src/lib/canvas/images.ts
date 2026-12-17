@@ -1,7 +1,7 @@
 import { decompressFrame, parseGIF, type ParsedGif } from "gifuct-js";
 import type { LocalAsset } from "@/lib/local-store/idb";
 import type { MediaView } from "./render";
-import { MAX_ASSET_BYTES, MAX_VIDEO_BYTES, VIDEO_MIME_TYPES, type MediaElement } from "./schema";
+import { MAX_ASSET_BYTES, MAX_AUDIO_BYTES, MAX_VIDEO_BYTES, VIDEO_MIME_TYPES, baseMime, isAudioType, type MediaElement } from "./schema";
 
 /**
  * Images, GIFs and videos on the canvas, client side.
@@ -248,8 +248,20 @@ export class VideoPlayer {
     this.video = v;
     const update = () => this.update();
     v.addEventListener("loadedmetadata", () => {
+      // Recordings from MediaRecorder (Chrome's WebM) don't say how long they
+      // are: seeking past the end makes the browser work it out, then back
+      // to the start.
+      if (v.duration === Infinity) {
+        const back = () => {
+          if (!Number.isFinite(v.duration)) return;
+          v.removeEventListener("durationchange", back);
+          v.currentTime = 0;
+        };
+        v.addEventListener("durationchange", back);
+        v.currentTime = 1e101;
+      }
       // Ask for a frame near the start so there's a picture before playing.
-      if (v.currentTime === 0 && Number.isFinite(v.duration)) v.currentTime = Math.min(0.05, v.duration / 2);
+      else if (v.currentTime === 0 && Number.isFinite(v.duration)) v.currentTime = Math.min(0.05, v.duration / 2);
       update();
     });
     for (const ev of ["loadeddata", "seeked", "pause", "ended", "timeupdate", "volumechange", "durationchange"]) {
@@ -511,17 +523,19 @@ export class AssetCache {
     const p = this.video(el.assetId);
     if (!p) return { source: null, playing: false, progress: null, error: false };
     const s = p.getState();
+    // A voice note knows its own length, from when it was recorded.
+    const length = s.duration > 0 ? s.duration : el.type === "voice" ? el.duration : 0;
     return {
       source: s.ready ? p.video : null,
       playing: s.playing,
-      progress: s.duration > 0 ? s.currentTime / s.duration : null,
+      progress: length > 0 ? Math.min(1, s.currentTime / length) : null,
       error: s.error,
     };
   };
 
-  /** Play or pause a GIF or video. */
+  /** Play or pause a GIF, video or voice note. */
   toggle(el: MediaElement) {
-    if (el.type === "video") this.video(el.assetId)?.toggle();
+    if (el.type === "video" || el.type === "voice") this.video(el.assetId)?.toggle();
     else {
       const g = this.gif(el.assetId);
       if (g?.playing) g.pause();
@@ -602,6 +616,29 @@ export class AssetCache {
     this.videos.set(id, { status: "ready", player: new VideoPlayer(this.objectUrl(id, blob), this.onChange) });
     await this.keep(id, { blob, width: meta.width, height: meta.height }, type);
     return { id, width: meta.width, height: meta.height, duration: meta.duration };
+  }
+
+  /**
+   * Add a voice recording (MediaRecorder's blob). Kept under its plain MIME
+   * type (audio/webm, not audio/webm;codecs=opus), which is what the server
+   * accepts; the browser still reads the codec from the file itself.
+   */
+  async addAudio(file: Blob): Promise<AddedAsset> {
+    const type = baseMime(file.type || "audio/webm");
+    if (!isAudioType(type)) throw new AssetError("This browser recorded in a format that can't be kept. Try another browser.");
+    if (file.size > MAX_AUDIO_BYTES) throw new AssetError(`That recording is ${mb(file.size)}; voice notes can be up to ${mb(MAX_AUDIO_BYTES)}.`);
+    const blob = file.type === type ? file : new Blob([file], { type });
+    const id = newId();
+    this.videos.set(id, { status: "ready", player: new VideoPlayer(this.objectUrl(id, blob), this.onChange) });
+    // Recordings have no picture: 1 × 1 is what the server is told.
+    await this.keep(id, { blob, width: 1, height: 1 }, type);
+    return { id, width: 1, height: 1 };
+  }
+
+  /** An address a media element can play this file from: the copy in this browser, else the server. */
+  async playableUrl(id: string): Promise<string | null> {
+    const blob = await this.localBlob(id).catch(() => null);
+    return blob ? this.objectUrl(id, blob) : this.remoteUrl(id);
   }
 
   // ------------------------------------------------------------ uploading

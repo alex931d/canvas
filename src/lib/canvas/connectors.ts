@@ -26,6 +26,7 @@ const BINDABLE = new Set<CanvasElement["type"]>([
   "kanban",
   "gif",
   "video",
+  "voice",
   "lab",
 ]);
 export const canAttach = (el: CanvasElement) => BINDABLE.has(el.type);

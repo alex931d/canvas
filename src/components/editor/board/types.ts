@@ -1,5 +1,6 @@
 import type { WritingLine } from "@/lib/canvas/replay";
 import type { StencilKind } from "@/lib/canvas/stencils";
+import type { ReadBlock } from "@/lib/canvas/page";
 import type { GuideKind, Protractor, Ruler } from "./guides";
 import type { Point, Rect } from "@/lib/canvas/geometry";
 import type { CanvasElement, CodeLang, LabSim, MathElement, TextElement, LineElement } from "@/lib/canvas/schema";
@@ -77,6 +78,10 @@ export type BoardHandle = {
   /** A new physics lab in view, selected; its id. */
   /** A new lab: custom (Lua) unless a built-in experiment is named. */
   insertLab: (sim?: LabSim) => string | null;
+  /** A typed-up page (Photo to board) in a column in the view; diagrams are counted, not typed. */
+  insertTypedPage: (blocks: readonly ReadBlock[]) => Promise<{ added: number; diagrams: number }>;
+  /** A voice note's recording, with its player at `at` (the play button's middle). */
+  insertVoice: (recording: Blob, info: { at: Point; duration: number; recordedAt: number }) => Promise<string | null>;
   /** A science stencil, in the middle of the view (or at a point). */
   insertStencil: (kind: StencilKind, at?: Point) => string | null;
   /** A new frame around what's selected (or the view), in the frame tool's shape. Returns its id. */

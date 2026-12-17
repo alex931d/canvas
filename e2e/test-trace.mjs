@@ -1,4 +1,4 @@
-// "Trace a picture", end to end: a photo of a math equation and a blackboard
+// Photo to board as ink (tracing), end to end: a photo of a math equation and a blackboard
 // chemistry equation go through the dialog (the box starts around the
 // writing, can be dragged, resized and moved with the keyboard; the preview
 // and count follow it; Whole picture; Detail), then onto the canvas as pen
@@ -130,7 +130,7 @@ const button = (label) => `xpath/.//*[@role='dialog']//button[normalize-space()=
 await page.keyboard.press("p");
 await page.click("[role=group][aria-label=Colour] button[aria-label=Blue]");
 
-check("the dock has Trace a picture", (await page.$("[data-testid=tool-dock] [data-items*='Trace a picture']")) !== null);
+check("the dock has Photo to board", (await page.$("[data-testid=tool-dock] [data-items*='Photo to board']")) !== null);
 const chooser = await chooseFile(page, () => page.keyboard.press("u"));
 check("U opens the picture chooser, for pictures only", !chooser.isMultiple() && (await page.$eval("[data-testid=trace-input]", (i) => i.accept)) === "image/*");
 await chooser.accept([mathFile]);
@@ -232,7 +232,7 @@ await page.keyboard.up("Control");
 await waitFor(async () => (await items()) === after);
 
 // ---------------------------------------------------------------- blackboard chemistry
-const chooser2 = await chooseFile(page, () => pickTool(page, "Trace a picture"));
+const chooser2 = await chooseFile(page, () => pickTool(page, "Photo to board"));
 await chooser2.accept([chemFile]);
 await page.waitForSelector("[data-testid=trace-box]");
 await settled();
@@ -277,7 +277,7 @@ await signUp(phone, { name: "Trace Phone" });
 await newBoard(phone);
 await phone.waitForFunction(() => /^\/drawings\//.test(location.pathname), { timeout: 15_000 });
 await phone.waitForSelector("[data-testid=tool-dock]", { timeout: 10_000 });
-const chooser5 = await chooseFile(phone, () => pickTool(phone, "Trace a picture"));
+const chooser5 = await chooseFile(phone, () => pickTool(phone, "Photo to board"));
 await chooser5.accept([mathFile]);
 await phone.waitForSelector("[data-testid=trace-box]");
 await waitFor(async () => /^\d+ strokes?/.test(await phone.$eval("[role=dialog] [role=status]", (n) => n.textContent)));

@@ -23,6 +23,7 @@ import {
   Type,
   type LucideIcon,
   FlaskConical,
+  Mic,
 } from "lucide-react";
 import type { Brush, FontKind, Sketch } from "@/lib/canvas/schema";
 import type { ShapeKind } from "@/lib/canvas/shapes";
@@ -79,7 +80,7 @@ export const TOOLS: ToolDef[] = [
 export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand"];
 
 /** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
-export type ActionId = "media" | "trace" | "mindmap" | "code" | "lab" | "stencils";
+export type ActionId = "media" | "trace" | "voice" | "mindmap" | "code" | "lab" | "stencils";
 export type ActionDef = { id: ActionId; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
 
 export const IMAGE_ACTION: ActionDef = {
@@ -91,14 +92,27 @@ export const IMAGE_ACTION: ActionDef = {
   words: "picture photo gif video upload",
 };
 
-/** A photo or screenshot of an equation, traced into pen strokes (trace-picture-dialog.tsx). */
+/**
+ * A photo of paper notes, a textbook problem or a screenshot, put on the
+ * board as pen strokes or typed up as text and maths (trace-picture-dialog.tsx).
+ */
 export const TRACE_ACTION: ActionDef = {
   id: "trace",
-  label: "Trace a picture",
+  label: "Photo to board",
   key: "u",
   Icon: ScanLine,
-  hint: "A photo of an equation, as pen strokes",
-  words: "photo scan equation handwriting",
+  hint: "Notes or a problem from a photo: as ink, or typed up",
+  words: "photo camera snap scan trace picture equation handwriting notes textbook page ocr type",
+};
+
+/** A voice note pinned to the board, played in step with the writing in the replay (voice-recorder.tsx). */
+export const VOICE_ACTION: ActionDef = {
+  id: "voice",
+  label: "Voice note",
+  key: "d",
+  Icon: Mic,
+  hint: "Record an explanation at a spot; keep writing while you talk",
+  words: "voice audio record microphone sound speak explain narrate lesson",
 };
 
 /** A mind map, written in Orbit with the map beside the code (src/components/mindmap). */
@@ -153,7 +167,7 @@ export class ToolRegistry {
   static readonly shared = new ToolRegistry();
 
   readonly tools: readonly ToolDef[] = TOOLS;
-  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
+  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, VOICE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
@@ -162,13 +176,13 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "trace"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "trace", "voice"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));
   private readonly byKey = new Map<string, ToolDef | ActionDef>([
     ...TOOLS.map((t) => [t.key, t] as const),
-    ...[IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION].map((a) => [a.key, a] as const),
+    ...this.actions.map((a) => [a.key, a] as const),
   ]);
 
   private constructor() {}

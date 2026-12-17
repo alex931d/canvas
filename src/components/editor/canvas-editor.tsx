@@ -117,6 +117,7 @@ const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor"
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
 import { StencilPanel } from "./stencil-panel";
+import { useVoiceRecorder, VoiceRecorderBar, type Recording } from "./voice-recorder";
 import { HistoryPanel } from "./history-panel";
 import { CommentsLayer, useComments } from "./comments-layer";
 import { MathPanel, type MathTab } from "./math-tools/math-panel";
@@ -135,7 +136,8 @@ import { StyleBar } from "./style-bar";
 import { ToolDock } from "./tool-dock";
 import { ToolSearch, type SearchItem } from "./tool-search";
 import { DEFAULT_STYLE, MEDIA_ACCEPT, ToolRegistry, type ActionId, type Style, type Tool } from "./tools";
-import { TracePictureDialog } from "./trace-picture-dialog";
+import { TracePictureDialog, type PhotoMode } from "./trace-picture-dialog";
+import type { ReadBlock } from "@/lib/canvas/page";
 
 function fileSafe(name: string) {
   return (
@@ -328,6 +330,14 @@ export function CanvasEditor({
   const [historyOpen, setHistoryOpen] = useState(false);
   // Pinned comments: placing a new one, the thread open, and whether resolved ones show.
   const [commentMode, setCommentMode] = useState(false);
+  // Voice notes: choosing where one goes (then recording, in `voice`).
+  const [voicePlacing, setVoicePlacing] = useState(false);
+  const voice = useVoiceRecorder(
+    useCallback(async (r: Recording) => {
+      const added = await boardRef.current?.insertVoice(r.blob, r);
+      if (added) toast.success("Voice note added. Tap its play button to listen.", { id: "voice" });
+    }, []),
+  );
   const [commentDraft, setCommentDraft] = useState<Point | null>(null);
   const [openComment, setOpenComment] = useState<string | null>(null);
   const [showResolved, setShowResolved] = useState(false);
@@ -526,6 +536,22 @@ export function CanvasEditor({
   const imageInputRef = useRef<HTMLInputElement>(null);
   const traceInputRef = useRef<HTMLInputElement>(null);
   const [traceFile, setTraceFile] = useState<File | null>(null);
+  // Photo to board opens as ink or typed, whichever was used last on this device.
+  const [photoMode, setPhotoMode] = useState<PhotoMode>(() => {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem("photo-mode") === "typed" ? "typed" : "ink";
+    } catch {
+      return "ink";
+    }
+  });
+  const rememberPhotoMode = (m: PhotoMode) => {
+    setPhotoMode(m);
+    try {
+      localStorage.setItem("photo-mode", m);
+    } catch {
+      /* private mode: just this time */
+    }
+  };
   const closeTrace = useCallback(() => setTraceFile(null), [setTraceFile]);
   const backupInputRef = useRef<HTMLInputElement>(null);
 
@@ -552,6 +578,7 @@ export function CanvasEditor({
     }),
     [images, paper],
   );
+  const audioUrl = useCallback((assetId: string) => images?.playableUrl(assetId) ?? Promise.resolve(null), [images]);
   const slides = useMemo(() => slidesOf(elements), [elements]);
 
   useEffect(() => {
@@ -826,6 +853,10 @@ export function CanvasEditor({
     }
     const target = e.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+    if (e.key === "Escape" && voicePlacing) {
+      setVoicePlacing(false);
+      return;
+    }
     // Find a tool by name: / or ⌘K.
     if ((e.key === "/" && !mod) || (mod && key === "k")) {
       e.preventDefault();
@@ -990,6 +1021,14 @@ export function CanvasEditor({
     setPresenting({ startId });
   }
 
+  /** A voice note: first where it goes (a tap on the board), then recording. */
+  function startVoice() {
+    if (readOnly || !ready || voice.recording) return;
+    setCommentMode(false);
+    setCommentDraft(null);
+    setVoicePlacing(true);
+  }
+
   /** Image or video, or Trace a picture (both start with picking a file), or a new mind map. */
   function runAction(action: ActionId) {
     if (readOnly || !ready) return;
@@ -1002,6 +1041,8 @@ export function CanvasEditor({
       if (newId) setCodeId(newId);
     } else if (action === "stencils") {
       setStencilsOpen(true);
+    } else if (action === "voice") {
+      startVoice();
     } else if (action === "lab") {
       const newId = boardRef.current?.insertLab();
       if (newId) setLabId(newId);
@@ -1205,14 +1246,16 @@ export function CanvasEditor({
       const remap = new Map<string, string>();
       const kinds = new Map(parsed.data.elements.flatMap((el) => (isAssetElement(el) ? [[el.assetId, el.type]] : [])));
       for (const [oldId, dataUrl] of Object.entries((json?.images ?? {}) as Record<string, string>)) {
-        if (!images || typeof dataUrl !== "string" || !/^data:(image|video)\//.test(dataUrl)) continue;
+        if (!images || typeof dataUrl !== "string" || !/^data:(image|video|audio)\//.test(dataUrl)) continue;
         try {
           const blob = await (await fetch(dataUrl)).blob();
           const gif = kinds.get(oldId) === "gif" ? await inspectGif(blob) : null;
           const added =
             kinds.get(oldId) === "video"
               ? await images.addVideo(blob, blob.type)
-              : gif
+              : kinds.get(oldId) === "voice"
+                ? await images.addAudio(blob)
+                : gif
                 ? await images.addGif(blob, gif)
                 : await images.add(blob);
           remap.set(oldId, added.id);
@@ -1268,6 +1311,32 @@ export function CanvasEditor({
     if (!res.ok) throw new Error(json?.error ?? `Typing it up failed (${res.status}).`);
     noteAiCallsLeft(res);
     return (json?.lines ?? []) as { line: number; typed?: string | null; latex?: string | null }[];
+  }
+
+  /** Photo to board, typed up: the AI reads the photo, the board lays it out. True once it's on. */
+  async function typeUpPhoto(image: string): Promise<boolean> {
+    toast.loading("Reading the page…", { id: "read-page" });
+    try {
+      let res: Response;
+      try {
+        res = await fetch("/api/read-page", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image }) });
+      } catch {
+        throw new Error("Couldn't reach the server. Typing up a photo needs a connection.");
+      }
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? `Typing it up failed (${res.status}).`);
+      noteAiCallsLeft(res);
+      const result = await boardRef.current?.insertTypedPage((json?.blocks ?? []) as ReadBlock[]);
+      if (!result?.added) throw new Error("Couldn't find any writing to type up there. Try a clearer photo, or a smaller box.");
+      toast.success(
+        `Typed up ${result.added} ${result.added === 1 ? "part" : "parts"}.${result.diagrams ? ` ${result.diagrams === 1 ? "A drawing was" : `${result.diagrams} drawings were`} left out: add ${result.diagrams === 1 ? "it" : "them"} as ink.` : ""}`,
+        { id: "read-page" },
+      );
+      return true;
+    } catch (err) {
+      toast.error((err as Error).message, { id: "read-page" });
+      return false;
+    }
   }
 
   const updateStyle = (patch: Partial<Style>) => setStyle((s) => ({ ...s, ...patch }));
@@ -1693,8 +1762,14 @@ export function CanvasEditor({
             background={background}
             paper={paper}
             onPaperChange={(k) => void changePresentation({ ...presentation, paper: k })}
-            commentMode={commentMode}
+            commentMode={commentMode || voicePlacing}
+            placeLabel={voicePlacing ? "Click where the voice note goes" : "Click where the comment goes"}
             onCommentAt={(at) => {
+              if (voicePlacing) {
+                setVoicePlacing(false);
+                void voice.start(at);
+                return;
+              }
               setCommentDraft(at);
               setOpenComment(null);
             }}
@@ -1727,6 +1802,7 @@ export function CanvasEditor({
             images={images}
             imageVersion={imageVersion}
             onStencils={() => setStencilsOpen(true)}
+            onVoice={startVoice}
             onCheckMath={checkMath}
             onReadMath={readMath}
             mathCheckLocked={locked("math-check")}
@@ -1796,6 +1872,20 @@ export function CanvasEditor({
         onEditTheorem={setTheoremEditId}
         onUpdate={(el) => doc.dispatch({ type: "update", elements: [el] })}
       />
+
+      {voicePlacing ? (
+        <div
+          className="fixed top-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm text-background shadow-lg"
+          data-testid="voice-placing"
+          onKeyDown={(e) => e.key === "Escape" && setVoicePlacing(false)}
+        >
+          <span>Click where your voice note goes</span>
+          <Button size="sm" variant="light" onClick={() => setVoicePlacing(false)}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
+      {voice.recording ? <VoiceRecorderBar startedAt={voice.recording.startedAt} onStop={voice.stop} onCancel={voice.cancel} /> : null}
 
       {commentMode ? (
         <div
@@ -2011,8 +2101,20 @@ export function CanvasEditor({
         file={traceFile}
         color={style.color}
         onClose={closeTrace}
-        onAdd={(picture) => boardRef.current?.insertTraced(picture) ?? 0}
+        onAdd={(picture) => {
+          rememberPhotoMode("ink");
+          return boardRef.current?.insertTraced(picture) ?? 0;
+        }}
         onPickAnother={() => traceInputRef.current?.click()}
+        onTypeUp={
+          browser || locked("math-check")
+            ? undefined
+            : (image) => {
+                rememberPhotoMode("typed");
+                return typeUpPhoto(image);
+              }
+        }
+        startAs={photoMode}
       />
 
       {canPublish ? (
@@ -2048,6 +2150,7 @@ export function CanvasEditor({
         env={env}
         mistake={replay?.mistake ?? null}
         title={replay?.mistake ? "Replay to the mistake" : replay?.ids ? "Replay" : `Replay: ${title}`}
+        audioUrl={audioUrl}
       />
       <ExportDialog
         open={!!exporting}
