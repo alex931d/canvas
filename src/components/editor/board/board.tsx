@@ -55,7 +55,9 @@ import {
   type FrameElement,
   type GraphElement,
   type KanbanElement,
+  type LineElement,
   type MathElement,
+  type StrokeElement,
   type TextElement,
 } from "@/lib/canvas/schema";
 import type { MathCheck } from "@/lib/ai/math-check-schema";
@@ -87,7 +89,15 @@ import { CARDS_MIME, flashcardParts, readDraggedCards, type CardText } from "./f
 import { frameBox, hitForSelect, nextSlide, withFrameContents } from "./frames";
 import { corners } from "./overlays";
 import { AvatarImages } from "./avatars";
-import { BoardPainter, type PaintFrame } from "./painter";
+import { BoardPainter, DOTS, type PaintFrame } from "./painter";
+import { tidy } from "@/lib/canvas/tidy";
+import { isStencil, STENCILS, type StencilKind } from "@/lib/canvas/stencils";
+import { STENCIL_MIME } from "../stencil-panel";
+import { attachEnds, attachTarget, connectorFixes, detachMoved } from "@/lib/canvas/connectors";
+import { toast } from "@/components/kit";
+import { edgeAt, hitGuide, placeProtractor, placeRuler, turnTo, type Guides, type Protractor, type Ruler } from "./guides";
+import { GuideButtons } from "./guide-buttons";
+import type { BoardPaper } from "@/lib/canvas/paper";
 import {
   equationEditorSpot,
   flashcardEditorSpot,
@@ -118,17 +128,33 @@ import { PenModeButton } from "./pen-mode-button";
 import { chatImage, mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
 import { cardMoveResult, cardTargetAt, kanbanById, newBoardAt } from "./kanban-drag";
 import { MediaImporter, isMediaFile, tracedStrokes } from "./media";
-import { clamp, isEditableTarget, KEEP_ASPECT, newId, round1, UNERASABLE } from "./util";
+import { clamp, isEditableTarget, KEEP_ASPECT, newId, randomSeed, round1, UNERASABLE } from "./util";
 
 // ------------------------------------------------------------------ board
 
 /** How long a flashcard takes to turn over. */
 const FLIP_MS = 420;
 
+/** How close (CSS px) a line's end must be to a shape to attach to it. */
+const ATTACH_SLOP = 10;
+
+/** How far a stroke's ends are apart (a line along the ruler: its length). */
+function strokeSpan(points: readonly number[]): number {
+  const n = points.length;
+  return n < 4 ? 0 : Math.hypot(points[n - 2] - points[0], points[n - 1] - points[1]);
+}
+
+/** Hold to straighten: how long the pen must stay still, within how many CSS pixels, on a stroke at least this big on screen. */
+const HOLD_MS = 550;
+const HOLD_SLOP = 5;
+const HOLD_MIN_SIZE = 48;
+
 export function Board({
   drawingId,
   elements,
   background,
+  paper,
+  onPaperChange,
   dispatch,
   tool,
   setTool,
@@ -137,6 +163,7 @@ export function Board({
   images,
   imageVersion,
   onCheckMath,
+  onReadMath,
   onReplay,
   mathCheckLocked = false,
   onLocked,
@@ -154,6 +181,10 @@ export function Board({
   onNewMindmap,
   onNewCode,
   onNewLab,
+  onStencils,
+  commentMode = false,
+  onCommentAt,
+  overlay,
   onOpenFrame,
   onPresentFrame,
   onSummariseFrame,
@@ -172,6 +203,9 @@ export function Board({
   drawingId: string;
   elements: CanvasElement[];
   background: string;
+  /** The board's paper (frames can have their own). */
+  paper?: BoardPaper;
+  onPaperChange?: (paper: BoardPaper) => void;
   dispatch: Dispatch<HistoryAction>;
   tool: Tool;
   setTool: (t: Tool) => void;
@@ -180,6 +214,8 @@ export function Board({
   images: AssetCache | null;
   imageVersion: number;
   onCheckMath: (imageDataUrl: string, lines: number) => Promise<MathCheck>;
+  /** Type up handwriting: each numbered line read as maths (src/lib/ai/read-math.ts). */
+  onReadMath?: (imageDataUrl: string, lines: number) => Promise<{ line: number; typed?: string | null; latex?: string | null }[]>;
   /** Replay how something was written (the whole board when `ids` is null). */
   onReplay?: (request: ReplayRequest) => void;
   /** Checking math is part of the membership and this person isn't a member: offer it instead. */
@@ -212,6 +248,13 @@ export function Board({
   onNewCode?: () => void;
   /** W: a new physics lab. */
   onNewLab?: () => void;
+  /** Open the science stencils. */
+  onStencils?: () => void;
+  /** Pinning comments: a click anywhere on the board calls onCommentAt there instead of using the tool. */
+  commentMode?: boolean;
+  onCommentAt?: (at: Point) => void;
+  /** Things drawn over the board that follow it (comment pins): given world-to-screen and the zoom. */
+  overlay?: (toScreen: (p: Point) => Point, zoom: number, viewport: { w: number; h: number }) => React.ReactNode;
   /** A frame's title was double-clicked: show it in the slides panel. */
   onOpenFrame?: (id: string) => void;
   /** Present the slides, starting from this frame. */
@@ -242,6 +285,7 @@ export function Board({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const paperRef = useRef<HTMLCanvasElement>(null);
 
   const [cam, setCam] = useState<Camera>(Camera.initial);
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
@@ -281,6 +325,7 @@ export function Board({
   const elementsRef = useRef(elements);
   const propsRef = useRef({
     background,
+    paper,
     images,
     tool,
     style,
@@ -311,6 +356,14 @@ export function Board({
   const hiddenRef = useRef(new Set<string>());
   const pointersRef = useRef(new Map<number, Point>());
   const hoverRef = useRef<Point | null>(null);
+  // The ruler and protractor (src/components/editor/board/guides.ts): this device's, not the drawing's.
+  const [guides, setGuidesState] = useState<Guides>({ ruler: null, protractor: null });
+  const guidesRef = useRef(guides);
+  const setGuides = (g: Guides) => {
+    guidesRef.current = g;
+    setGuidesState(g);
+    schedulePaint();
+  };
   /** The frame whose title or edge is under the pointer (select tool). */
   const frameHoverRef = useRef<string | null>(null);
   const spaceRef = useRef(false);
@@ -348,6 +401,7 @@ export function Board({
     elementsRef.current = elements;
     propsRef.current = {
       background,
+      paper,
       images,
       tool,
       style,
@@ -413,9 +467,17 @@ export function Board({
 
   /** Elements as currently shown (with in-progress moves/resizes applied). */
   const liveElements = () => {
-    const o = overridesRef.current;
+    let o = overridesRef.current;
     const g = propsRef.current.graphPreview;
     if (!o && !g) return elementsRef.current;
+    // Lines attached to what's being moved follow it (src/lib/canvas/connectors.ts).
+    if (o && o.size) {
+      const fixes = connectorFixes(elementsRef.current, o);
+      if (fixes.length) {
+        o = new Map(o);
+        for (const f of fixes) o.set(f.id, f);
+      }
+    }
     return elementsRef.current.map((e) => o?.get(e.id) ?? (g && e.id === g.id ? g : e));
   };
 
@@ -443,6 +505,14 @@ export function Board({
     const hover = hoverRef.current;
     return {
       canvas,
+      paperCanvas: paperRef.current,
+      paper: p.paper ?? "dots",
+      guides: guidesRef.current,
+      guidePointer: hoverRef.current,
+      measure:
+        inter.kind === "draw" && inter.session.edgeOf === "ruler" && inter.session.draft.type === "stroke"
+          ? strokeSpan(inter.session.draft.points)
+          : null,
       wrap,
       cam: camRef.current,
       background: p.background,
@@ -494,7 +564,7 @@ export function Board({
 
   useEffect(() => {
     schedulePaint();
-  }, [elements, cam, selected, lassoRegion, editing, imageVersion, background, tool, style, ready, graphPreview, peers, schedulePaint]);
+  }, [elements, cam, selected, lassoRegion, editing, imageVersion, background, paper, tool, style, ready, graphPreview, peers, schedulePaint]);
 
   // ------------------------------------------------------------ effects
 
@@ -992,6 +1062,77 @@ export function Board({
     [onCheckMath],
   );
 
+  /**
+   * Turn the selected handwriting into typed maths: each line of writing is
+   * read by the AI and becomes an equation where it was written, in the
+   * same colour and about the same size. One undo brings the handwriting back.
+   */
+  const [readingMath, setReadingMath] = useState(false);
+  const convertToMaths = async () => {
+    if (!onReadMath || readingMath) return;
+    if (mathCheckLocked) return void onLocked?.("math-check");
+    const ids = new Set(selected);
+    const strokes = elementsRef.current.filter((e): e is StrokeElement => ids.has(e.id) && e.type === "stroke");
+    const lines = writingLines(strokes);
+    if (lines.length === 0) return;
+    const region = padRect(unionRects(strokes.map(elementBounds))!, 16);
+    const image = mathCheckImage(strokes, propsRef.current.background, region, null, pictureEnv(), lines);
+    setReadingMath(true);
+    toast.loading(lines.length > 1 ? `Typing up ${lines.length} lines…` : "Typing it up…", { id: "read-math" });
+    try {
+      const read = await onReadMath(image, lines.length);
+      const made: CanvasElement[] = [];
+      const gone = new Set<string>();
+      for (const r of read) {
+        const line = lines[r.line - 1];
+        if (!line) continue;
+        // Typed plainly when that typesets, else the LaTeX.
+        let syntax: MathElement["syntax"] = "plain";
+        let source = r.typed?.trim() ?? "";
+        let layout = source ? await typesetMath(texSource({ syntax, source })).catch(() => null) : null;
+        if (!layout && r.latex) {
+          syntax = "tex";
+          source = r.latex.trim();
+          layout = await typesetMath(source).catch(() => null);
+        }
+        if (!layout || !source) continue;
+        const ink = strokes.find((s) => line.ids.includes(s.id));
+        const size = Math.round(Math.min(200, Math.max(10, (line.box.h * 0.78) / Math.max(0.6, layout.height))));
+        const w = Math.max(0.1, layout.width * size);
+        const h = Math.max(0.1, layout.height * size);
+        made.push({
+          id: newId(),
+          type: "math",
+          syntax,
+          source,
+          color: ink?.color ?? propsRef.current.style.color,
+          x: round1(line.box.x),
+          y: round1(line.box.y + (line.box.h - h) / 2),
+          size,
+          w,
+          h,
+        });
+        for (const id of line.ids) gone.add(id);
+      }
+      toast.dismiss("read-math");
+      if (made.length === 0) {
+        toast.error("Couldn't read any maths there. Try writing a little larger, or select less at once.");
+        return;
+      }
+      dispatch({ type: "replace", elements: [...elementsRef.current.filter((e) => !gone.has(e.id)), ...made] });
+      setSelected(made.map((m) => m.id));
+      const left = lines.length - made.length;
+      toast.success(
+        left > 0 ? `Typed up ${made.length} of ${lines.length} lines. The rest stays handwritten.` : made.length > 1 ? `Typed up ${made.length} lines` : "Typed up",
+      );
+    } catch (err) {
+      toast.dismiss("read-math");
+      toast.error(err instanceof Error ? err.message : "Couldn't type that up.");
+    } finally {
+      setReadingMath(false);
+    }
+  };
+
   /** Check whatever is selected (lasso region or selected items). */
   const checkSelection = () => {
     if (mathCheckLocked) return void onLocked?.("math-check");
@@ -1227,6 +1368,67 @@ export function Board({
     return insertFigure([{ type: "lab", x: 0, y: 0, w, h, ...(sim ? newLab(sim) : newCustomLab()) } as FigurePart])[0] ?? null;
   };
 
+  /**
+   * A science stencil (src/lib/canvas/stencils.ts) at `at` (its middle), or
+   * in the middle of the view: a shape in the shape colour, line width and
+   * sketchiness, at its own proportions.
+   */
+  const insertStencil = (kind: StencilKind, at?: Point): string | null => {
+    if (readOnly) return null;
+    const z = camRef.current.z;
+    const def = STENCILS[kind];
+    const scale = 1.2 / z;
+    const w = round1(def.w * scale);
+    const h = round1(def.h * scale);
+    const c = at ?? camRef.current.toWorld(viewport.w / 2, viewport.h / 2);
+    const s = propsRef.current.style;
+    const el: CanvasElement = {
+      id: newId(),
+      type: "rect",
+      shape: kind,
+      color: s.color,
+      size: Math.max(1.5, s.shapeSize),
+      fill: null,
+      x: round1(c.x - w / 2),
+      y: round1(c.y - h / 2),
+      w,
+      h,
+      ...(s.sketchy ? { sketch: { seed: randomSeed(), roughness: Math.min(1.2, s.roughness), fillStyle: s.fillStyle } } : {}),
+    };
+    ownAddsRef.current.add(el.id);
+    dispatch({ type: "add", elements: [el] });
+    setSelected([el.id]);
+    setTool("select");
+    return el.id;
+  };
+
+  /**
+   * Tidy up the selection (src/lib/canvas/tidy.ts): line it up and space it
+   * evenly, as one undo step. A frame takes what's in it along; lines stuck
+   * to shapes follow them (the doc fixes connectors).
+   */
+  const tidySelection = () => {
+    if (readOnly) return;
+    const set = new Set(selected);
+    const chosen = elementsRef.current.filter((el) => set.has(el.id));
+    const plan = tidy(chosen, elementBounds);
+    if (!plan || plan.moves.size === 0) {
+      toast("Already tidy.", { id: "tidy" });
+      return;
+    }
+    const moves = new Map(plan.moves);
+    for (const el of chosen) {
+      const m = plan.moves.get(el.id);
+      if (!m || el.type !== "frame") continue;
+      for (const inner of withFrameContents(elementsRef.current, new Set([el.id]))) if (!moves.has(inner.id)) moves.set(inner.id, m);
+    }
+    const moved = elementsRef.current.flatMap((el) => {
+      const m = moves.get(el.id);
+      return m ? [translateElement(el, m.dx, m.dy)] : [];
+    });
+    dispatch({ type: "update", elements: moved });
+  };
+
   /** A picture of a frame and the words in it, for summaries and tests. */
   const captureFrame = (id: string): ChatCapture | null => {
     const frame = elementsRef.current.find((el) => el.id === id);
@@ -1247,6 +1449,7 @@ export function Board({
     insertMindmap,
     insertCode,
     insertLab,
+    insertStencil,
     captureFrame,
     goToFrame,
     viewPoint,
@@ -1289,6 +1492,18 @@ export function Board({
     return null;
   };
 
+  /** One end of the one selected line, under the pointer (screen px). */
+  const lineEndAt = (sx: number, sy: number): { line: LineElement; end: "start" | "end" } | null => {
+    if (selected.length !== 1) return null;
+    const line = elementsRef.current.find((e) => e.id === selected[0]);
+    if (line?.type !== "line") return null;
+    const a = worldToScreen({ x: line.x1, y: line.y1 });
+    const b = worldToScreen({ x: line.x2, y: line.y2 });
+    if (Math.hypot(a.x - sx, a.y - sy) <= 10) return { line, end: "start" };
+    if (Math.hypot(b.x - sx, b.y - sy) <= 10) return { line, end: "end" };
+    return null;
+  };
+
   const setCursor = (c: string) => {
     if (canvasRef.current && canvasRef.current.style.cursor !== c) canvasRef.current.style.cursor = c;
   };
@@ -1315,6 +1530,38 @@ export function Board({
       default:
         return "crosshair";
     }
+  };
+
+  // Hold to straighten: a pen stroke that stops for a moment (pen still down)
+  // is redrawn as the shape it looks like (src/lib/canvas/straighten.ts).
+  const holdRef = useRef<{ sx: number; sy: number; timer: number } | null>(null);
+  const clearHold = () => {
+    if (holdRef.current) window.clearTimeout(holdRef.current.timer);
+    holdRef.current = null;
+  };
+  const watchHold = (session: DraftSession, sx: number, sy: number) => {
+    const h = holdRef.current;
+    if (h && Math.hypot(sx - h.sx, sy - h.sy) < HOLD_SLOP) return; // still holding
+    clearHold();
+    if (!session.canStraighten) return;
+    holdRef.current = {
+      sx,
+      sy,
+      timer: window.setTimeout(() => {
+        holdRef.current = null;
+        const inter = interRef.current;
+        if (inter.kind !== "draw" || inter.session !== session) return;
+        const d = session.draft;
+        if (d.type !== "stroke") return;
+        // Small marks (letters, digits) are left alone.
+        const b = elementBounds(d);
+        if (Math.max(b.w, b.h) * camRef.current.z < HOLD_MIN_SIZE) return;
+        if (!session.straightenNow()) return;
+        navigator.vibrate?.(8);
+        onDraft?.(session.draft);
+        schedulePaint();
+      }, HOLD_MS),
+    };
   };
 
   /** A stroke or shape starting at `p` with the current tool, held over a picture of the scene. */
@@ -1409,6 +1656,13 @@ export function Board({
     e.currentTarget.setPointerCapture(e.pointerId);
     pointersRef.current.set(e.pointerId, { x: sx, y: sy });
 
+    // Two fingers on the ruler or protractor: it moves and turns with them.
+    if (pointersRef.current.size === 2 && interRef.current.kind === "guide") {
+      const [a, b] = [...pointersRef.current.values()];
+      const g = interRef.current;
+      interRef.current = { kind: "guide2", which: g.which, a0: a, b0: b, g0: guidesRef.current[g.which] ?? g.g0 };
+      return;
+    }
     // Two fingers: pinch-zoom / pan, abandoning whatever the first finger began.
     if (pointersRef.current.size === 2) {
       const [a, b] = [...pointersRef.current.values()];
@@ -1428,6 +1682,24 @@ export function Board({
     if (pointersRef.current.size > 2) return;
 
     const p = screenToWorld(sx, sy);
+    // The ruler and protractor: a pen starting on an edge runs along it; otherwise they're picked up.
+    const g = guidesRef.current;
+    if ((g.ruler || g.protractor) && e.button !== 1 && !spaceRef.current) {
+      const px = 1 / camRef.current.z;
+      const fingerPans = pen.verdict === "pan";
+      const edge = tool === "pen" && !readOnly && !fingerPans ? edgeAt(g, p, px) : null;
+      if (edge && startDrawing(p, e)) {
+        const inter = interRef.current;
+        if (inter.kind === "draw") inter.session.alongEdge(edge.project, edge.of);
+        return;
+      }
+      const hit = hitGuide(g, p, px);
+      if (hit) {
+        interRef.current = { kind: "guide", which: hit.kind, part: hit.part, start: p, g0: g[hit.kind]! };
+        setCursor("grabbing");
+        return;
+      }
+    }
     // View-only: anything but selecting and lassoing pans.
     const viewOnlyPan = readOnly && tool !== "select" && tool !== "lasso";
     const pan = e.button === 1 || tool === "hand" || spaceRef.current || viewOnlyPan || pen.verdict === "pan";
@@ -1441,6 +1713,11 @@ export function Board({
 
     switch (tool) {
       case "select": {
+        const end = readOnly ? null : lineEndAt(sx, sy);
+        if (end) {
+          interRef.current = { kind: "lineEnd", line: end.line, end: end.end, target: null };
+          break;
+        }
         const handle = readOnly ? null : handleAt(sx, sy);
         if (handle) {
           const ids = new Set(selected);
@@ -1554,6 +1831,8 @@ export function Board({
     if (pointersRef.current.has(e.pointerId)) pointersRef.current.set(e.pointerId, { x: sx, y: sy });
     const p = screenToWorld(sx, sy);
     hoverRef.current = p;
+    // the protractor's angle readout follows the pointer
+    if (guidesRef.current.protractor) schedulePaint();
     onPointerWorld?.(p);
     const inter = interRef.current;
 
@@ -1573,6 +1852,36 @@ export function Board({
           setCursor(toolCursor());
         }
         if (tool === "eraser") schedulePaint();
+        return;
+      }
+      case "guide": {
+        const g0 = inter.g0;
+        let next: Ruler | Protractor;
+        if (inter.part === "body") {
+          next = { ...g0, x: g0.x + p.x - inter.start.x, y: g0.y + p.y - inter.start.y };
+        } else {
+          const a0 = Math.atan2(inter.start.y - g0.y, inter.start.x - g0.x);
+          const a1 = Math.atan2(p.y - g0.y, p.x - g0.x);
+          next = { ...g0, angle: turnTo(g0.angle + a1 - a0) };
+        }
+        setGuides({ ...guidesRef.current, [inter.which]: next });
+        return;
+      }
+      case "guide2": {
+        if (pointersRef.current.size < 2) return;
+        const [a, b] = [...pointersRef.current.values()];
+        const cam = camRef.current;
+        const m0 = cam.toWorld((inter.a0.x + inter.b0.x) / 2, (inter.a0.y + inter.b0.y) / 2);
+        const m1 = cam.toWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
+        const turn = Math.atan2(b.y - a.y, b.x - a.x) - Math.atan2(inter.b0.y - inter.a0.y, inter.b0.x - inter.a0.x);
+        const g0 = inter.g0;
+        // turn about the fingers' midpoint, and follow it
+        const ox = g0.x - m0.x, oy = g0.y - m0.y;
+        const cos = Math.cos(turn), sin = Math.sin(turn);
+        setGuides({
+          ...guidesRef.current,
+          [inter.which]: { ...g0, x: m1.x + ox * cos - oy * sin, y: m1.y + ox * sin + oy * cos, angle: turnTo(g0.angle + turn) },
+        });
         return;
       }
       case "pinch": {
@@ -1597,6 +1906,7 @@ export function Board({
             return { ...screenToWorld(q.sx, q.sy), pressure: ev.pressure };
           });
           const done = session.addSamples(samples, 0.75 / camRef.current.z);
+          watchHold(session, sx, sy);
           if (done) {
             // A very long stroke: what's drawn so far is added, and the stroke carries on as a new one.
             ownAddsRef.current.add(done.id);
@@ -1638,6 +1948,18 @@ export function Board({
         // Preview: the card's slot opens up where it would land.
         const moved = cardMoveResult(elementsRef.current, inter.boardId, inter.cardId, inter.target);
         overridesRef.current = moved ? new Map(moved.map((el) => [el.id, el])) : null;
+        break;
+      }
+      case "lineEnd": {
+        // The end follows the pointer; a shape under it is outlined (it'll attach there).
+        const l = inter.line;
+        const moved = inter.end === "start" ? { ...l, x1: round1(p.x), y1: round1(p.y) } : { ...l, x2: round1(p.x), y2: round1(p.y) };
+        const { start: _s, end: _e, ...free } = moved;
+        void _s;
+        void _e;
+        const keep = inter.end === "start" ? (l.end ? { end: l.end } : {}) : l.start ? { start: l.start } : {};
+        overridesRef.current = new Map([[l.id, { ...free, ...keep }]]);
+        inter.target = attachTarget(elementsRef.current, p, ATTACH_SLOP / camRef.current.z, l.id)?.id ?? null;
         break;
       }
       case "resize": {
@@ -1686,15 +2008,27 @@ export function Board({
       if (pointersRef.current.size === 0) interRef.current = { kind: "none" };
       return;
     }
+    if (inter.kind === "guide" || inter.kind === "guide2") {
+      // Lifting one of two fingers: the other keeps moving it.
+      const left = [...pointersRef.current.entries()][0];
+      interRef.current =
+        inter.kind === "guide2" && left
+          ? { kind: "guide", which: inter.which, part: "body", start: screenToWorld(left[1].x, left[1].y), g0: guidesRef.current[inter.which]! }
+          : { kind: "none" };
+      setCursor(toolCursor());
+      return;
+    }
     interRef.current = { kind: "none" };
+    clearHold();
     painter.release();
     if (inter.kind === "draw") onDraft?.(null);
 
     if (!cancelled) {
       switch (inter.kind) {
         case "draw": {
-          const el = inter.session.finish(camRef.current.z, (at) => frameAround(at, null));
+          let el = inter.session.finish(camRef.current.z, (at) => frameAround(at, null));
           if (!el) break;
+          if (el.type === "line") el = attachEnds(el, elementsRef.current, ATTACH_SLOP / camRef.current.z);
           if (el.type === "graph") {
             dispatch({ type: "add", elements: [el] });
             openGraph(el);
@@ -1712,10 +2046,19 @@ export function Board({
         case "erase":
           if (hiddenRef.current.size) dispatch({ type: "remove", ids: [...hiddenRef.current] });
           break;
+        case "lineEnd": {
+          const now = overridesRef.current?.get(inter.line.id);
+          if (now?.type === "line") dispatch({ type: "update", elements: [attachEnds(now, elementsRef.current, ATTACH_SLOP / camRef.current.z, inter.end)] });
+          break;
+        }
         case "move":
         case "resize":
           if (overridesRef.current?.size && (inter.kind === "resize" || inter.moved)) {
-            dispatch({ type: "update", elements: [...overridesRef.current.values()] });
+            const moved = new Set(overridesRef.current.keys());
+            dispatch({
+              type: "update",
+              elements: [...overridesRef.current.values()].map((el) => (el.type === "line" && inter.kind === "move" ? detachMoved(el, moved) : el)),
+            });
           }
           if (inter.kind === "move" && !inter.moved && inter.click) runClick(inter.click);
           break;
@@ -1902,6 +2245,7 @@ export function Board({
         else if (command.action === "mindmap") onNewMindmap?.();
         else if (command.action === "code") onNewCode?.();
         else if (command.action === "lab") onNewLab?.();
+        else if (command.action === "stencils") onStencils?.();
         else onTracePicture?.();
         break;
     }
@@ -2029,11 +2373,9 @@ export function Board({
       // Absolutely filling the card avoids percentage heights, which don't
       // resolve inside nested column flex layouts on phones.
       className="absolute inset-0 overflow-hidden"
-      style={{
-        backgroundImage: "radial-gradient(circle, #d8d1ca 1.1px, transparent 1.3px)",
-      }}
+      style={{ backgroundImage: (paper ?? "dots") === "dots" ? DOTS : "none" }}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(CARDS_MIME) && !readOnly) {
+        if ((e.dataTransfer.types.includes(CARDS_MIME) || e.dataTransfer.types.includes(STENCIL_MIME)) && !readOnly) {
           e.preventDefault();
           e.dataTransfer.dropEffect = "copy";
         } else if (e.dataTransfer.types.includes("Files")) {
@@ -2043,6 +2385,13 @@ export function Board({
       }}
       onDrop={(e) => {
         if (readOnly) return;
+        const stencil = e.dataTransfer.getData(STENCIL_MIME);
+        if (stencil && isStencil(stencil)) {
+          e.preventDefault();
+          const { sx, sy } = eventPoint(e);
+          insertStencil(stencil, screenToWorld(sx, sy));
+          return;
+        }
         const cards = readDraggedCards(e.dataTransfer);
         if (cards) {
           e.preventDefault();
@@ -2057,6 +2406,7 @@ export function Board({
         void insertFiles(files, screenToWorld(sx, sy));
       }}
     >
+      <canvas ref={paperRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
       <canvas
         ref={canvasRef}
         role="img"
@@ -2076,6 +2426,19 @@ export function Board({
         onDoubleClick={onDoubleClick}
         onContextMenu={(e) => e.preventDefault()}
       />
+      {commentMode ? (
+        <div
+          className="absolute inset-0 z-10 cursor-crosshair touch-none"
+          data-testid="comment-layer"
+          aria-label="Click where the comment goes"
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            const { sx, sy } = eventPoint(e);
+            onCommentAt?.(screenToWorld(sx, sy));
+          }}
+        />
+      ) : null}
+      {overlay ? overlay((p) => cam.toScreen(p), cam.z, viewport) : null}
 
       <input
         ref={fileInputRef}
@@ -2121,6 +2484,11 @@ export function Board({
           checkLocked={mathCheckLocked}
           onFlashcard={onMakeFlashcard ? () => void makeFlashcard() : undefined}
           onExport={onExportSelection}
+          onToMaths={
+            onReadMath && !readOnly && elements.some((e) => e.type === "stroke" && selected.includes(e.id)) ? () => void convertToMaths() : undefined
+          }
+          toMathsBusy={readingMath}
+          onTidy={!readOnly && selected.length > 1 ? tidySelection : undefined}
           onReplay={
             onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))
               ? () => onReplay({ ids: [...selected] })
@@ -2130,6 +2498,11 @@ export function Board({
           askLocked={askAiLocked}
           onPresent={onPresentFrame}
           onRenameFrame={onOpenFrame}
+          onFramePaper={(f, k) => {
+            const { paper: _old, ...rest } = f;
+            void _old;
+            dispatch({ type: "update", elements: [k ? { ...rest, paper: k } : rest] });
+          }}
           onSummarise={onSummariseFrame}
           onTest={onTestFrame}
           onMindmap={onMindmapFrame}
@@ -2251,6 +2624,22 @@ export function Board({
           zoomToRect(padRect(contentBounds(elements) ?? { x: 0, y: 0, w: 400, h: 300 }, 40), 2)
         }
         onFitSelection={selected.length ? () => zoomToRect(selectionBox(selected), 4) : undefined}
+        paper={paper ?? "dots"}
+        onPaper={readOnly ? undefined : onPaperChange}
+        extra={
+          <GuideButtons
+            guides={guides}
+            onToggle={(kind) => {
+              const g = guidesRef.current;
+              const c = camRef.current;
+              const center = c.toWorld(viewport.w / 2, viewport.h / 2);
+              setGuides({
+                ...g,
+                [kind]: g[kind] ? null : kind === "ruler" ? placeRuler(center, viewport.w, c.z) : placeProtractor(center, c.z),
+              });
+            }}
+          />
+        }
       />
     </div>
   );

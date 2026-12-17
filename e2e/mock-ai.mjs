@@ -305,6 +305,16 @@ createServer((req, res) => {
       const system = String(json.messages?.[0]?.content ?? "");
       const user = typeof json.messages?.[1]?.content === "string" ? json.messages[1].content : "";
       if (/two-column proofs/.test(system)) answer = proofVerdict(user);
+      else if (/handwritten maths so it can be typed up/.test(system)) {
+        // Typing up handwriting: the worked example, one line per numbered line (line 2 in LaTeX only, to test the fallback).
+        const n = Number(/numbered 1 to (\d+)/.exec(system)?.[1] ?? 1);
+        const typed = [
+          { typed: "2x + 3 = 11", latex: "2x+3=11" },
+          { typed: null, latex: "2x = 14" },
+          { typed: "x = 7", latex: "x=7" },
+        ];
+        answer = { lines: typed.slice(0, n).map((t, i) => ({ line: i + 1, ...t })) };
+      }
       else if (/worksheets/.test(system)) answer = worksheet(system, user);
       else {
         // Lines numbered in the margin: say which line each step is on, and that the slip is on line 2.

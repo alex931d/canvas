@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, notInArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { drawingChanges, drawingMembers, drawings, workspaceMembers } from "@/db/schema";
+import { drawingChanges, drawingMembers, drawingSnapshots, drawings, workspaceMembers } from "@/db/schema";
 import { drawingDataSchema, normalizeDrawing } from "@/lib/canvas/schema";
 import { drawingRoleFrom } from "@/lib/workspaces/roles";
 import { applyOps, type Batch } from "./ops";
@@ -22,6 +22,15 @@ import { notify } from "./notify";
 
 /** Keep about this many recent changes per drawing for catching up. */
 const KEEP_CHANGES = 2000;
+
+/**
+ * Version history: a change after this long without a copy first keeps a
+ * copy of the board as it was (src/db/schema.ts, drawingSnapshots).
+ * SNAPSHOT_SECONDS overrides it, for tests.
+ */
+const SNAPSHOT_EVERY_MS = (Number(process.env.SNAPSHOT_SECONDS) || 300) * 1000;
+/** The newest this many copies per drawing are kept. */
+export const SNAPSHOTS_KEPT = 100;
 
 export class CommitError extends Error {
   constructor(
@@ -117,6 +126,7 @@ export async function commitBatches({
     const data = drawingDataSchema.safeParse({ version: 2, background: current.background, elements });
     if (!data.success) throw new CommitError(413, "This drawing is full (20,000 items). Remove some to add more.");
 
+    await snapshotBefore(tx, drawingId, drawing.version, current, userId);
     await tx.update(drawings).set({ data: data.data, version }).where(eq(drawings.id, drawingId));
     await tx.insert(drawingChanges).values(rows);
     if (Math.floor(version / 100) !== Math.floor((version - rows.length) / 100)) {
@@ -131,4 +141,36 @@ export async function commitBatches({
   // After the commit, so the streams told about it can read it.
   if (result.added) await notify({ t: "change", d: drawingId });
   return result;
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * Keeps a copy of the board as it was before this change, when the last copy
+ * is older than SNAPSHOT_EVERY_MS (or there's none), and drops the oldest
+ * beyond SNAPSHOTS_KEPT. An empty board isn't worth keeping.
+ */
+async function snapshotBefore(
+  tx: Tx,
+  drawingId: string,
+  version: number,
+  scene: ReturnType<typeof normalizeDrawing>,
+  userId: string,
+): Promise<void> {
+  if (scene.elements.length === 0) return;
+  const [last] = await tx
+    .select({ createdAt: drawingSnapshots.createdAt, version: drawingSnapshots.version })
+    .from(drawingSnapshots)
+    .where(eq(drawingSnapshots.drawingId, drawingId))
+    .orderBy(desc(drawingSnapshots.createdAt))
+    .limit(1);
+  if (last && (last.version === version || Date.now() - last.createdAt.getTime() < SNAPSHOT_EVERY_MS)) return;
+  await tx.insert(drawingSnapshots).values({ drawingId, version, data: scene, count: scene.elements.length, userId });
+  const keep = tx
+    .select({ id: drawingSnapshots.id })
+    .from(drawingSnapshots)
+    .where(eq(drawingSnapshots.drawingId, drawingId))
+    .orderBy(desc(drawingSnapshots.createdAt))
+    .limit(SNAPSHOTS_KEPT);
+  await tx.delete(drawingSnapshots).where(and(eq(drawingSnapshots.drawingId, drawingId), notInArray(drawingSnapshots.id, keep)));
 }

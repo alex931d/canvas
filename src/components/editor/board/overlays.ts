@@ -64,7 +64,31 @@ export function drawOverlays(ctx: CanvasRenderingContext2D, o: OverlayInput) {
     ctx.stroke();
     ctx.setLineDash([]);
   }
-  if (o.selectionBox && inter.kind !== "lasso" && inter.kind !== "marquee") {
+  const oneLine = o.selected.length === 1 ? o.elements.find((e) => e.id === o.selected[0] && e.type === "line") : undefined;
+  if (oneLine?.type === "line" && inter.kind !== "lasso" && inter.kind !== "marquee") {
+    // A line: a round handle on each end, filled when that end is attached to something.
+    const target = inter.kind === "lineEnd" && inter.target ? o.elements.find((e) => e.id === inter.target) : null;
+    if (target) {
+      const tb = padRect(elementBounds(target), 6 * px);
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 2 * px;
+      ctx.setLineDash([5 * px, 4 * px]);
+      ctx.strokeRect(tb.x, tb.y, tb.w, tb.h);
+      ctx.setLineDash([]);
+    }
+    for (const [x, y, on] of [
+      [oneLine.x1, oneLine.y1, !!oneLine.start],
+      [oneLine.x2, oneLine.y2, !!oneLine.end],
+    ] as const) {
+      ctx.beginPath();
+      ctx.arc(x, y, 6 * px, 0, Math.PI * 2);
+      ctx.fillStyle = on ? ACCENT : "#ffffff";
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 1.5 * px;
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (o.selectionBox && inter.kind !== "lasso" && inter.kind !== "marquee") {
     drawSelection(ctx, o.selectionBox, o.selected, o.elements, !o.lassoRegion, px);
   }
   if (inter.kind === "card" && inter.active) drawDraggedCard(ctx, inter, o.committed);

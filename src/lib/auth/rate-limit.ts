@@ -100,6 +100,8 @@ function makeLimiters() {
     invitesByUser: bucket("invitesByUser", 20, 30),
     /** Chat messages on drawings: bursts of 20, then one every 1.5 s, per user. */
     messagesByUser: bucket("messagesByUser", 20, 1.5),
+    /** Comments pinned on drawings (and their replies, resolves, edits): 30, then one a second, per user. */
+    commentsByUser: bucket("commentsByUser", 30, 1),
     /** Workspace changes (made, renamed, people, links): 60, then one a second, per user. */
     workspacesByUser: bucket("workspacesByUser", 60, 1),
     /** Settings page choices saved: 60, then one a second, per user. */

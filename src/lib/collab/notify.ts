@@ -47,7 +47,9 @@ export type HubMessage =
   | { t: "message"; d: string; m: ChatMessage }
   /** The study-together timer changed (null: it stopped). */
   | { t: "session"; d: string; s: SessionWire | null }
-  | { t: "unmessage"; d: string; id: string };
+  | { t: "unmessage"; d: string; id: string }
+  /** A pinned comment was added, changed, resolved or deleted: the comments are read again. */
+  | { t: "comments"; d: string };
 
 /** The timer as the people on the drawing get it: its anchor, and who started it by name. */
 export type SessionWire = SessionState & { startedByName: string | null };

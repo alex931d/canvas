@@ -7,6 +7,7 @@ import {
   boolean,
   check,
   customType,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -773,6 +774,66 @@ export const drawingChanges = pgTable(
     uniqueIndex("drawing_changes_batch_id_idx").on(t.drawingId, t.batchId),
   ],
 ).enableRLS();
+
+/**
+ * Version history: copies of a drawing's whole scene, taken by commitBatches
+ * (src/lib/collab/commit.ts) just before someone changes it after a quiet
+ * spell, so each copy is the board as it was when a stretch of work began.
+ * The newest SNAPSHOTS_KEPT per drawing are kept.
+ */
+export const drawingSnapshots = pgTable(
+  "drawing_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    /** The drawing's version the copy is of. */
+    version: bigint("version", { mode: "number" }).notNull(),
+    /** The scene, as in drawings.data. */
+    data: jsonb("data").$type<unknown>().notNull(),
+    /** How many things were on it, for the list. */
+    count: integer("count").notNull().default(0),
+    /** Whose change started the next stretch of work (null when their account is gone). */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("drawing_snapshots_drawing_id_idx").on(t.drawingId, t.createdAt.desc())],
+).enableRLS();
+
+export type DrawingSnapshot = typeof drawingSnapshots.$inferSelect;
+
+/**
+ * Comments pinned to a place on a drawing. A thread is a pin (no parent,
+ * with x/y in world units) and its replies (parentId set, no position).
+ * Resolving a thread hides its pin until someone reopens it.
+ */
+export const drawingComments = pgTable(
+  "drawing_comments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    parentId: uuid("parent_id").references((): AnyPgColumn => drawingComments.id, { onDelete: "cascade" }),
+    /** Who wrote it (null when their account is gone). */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    x: doublePrecision("x"),
+    y: doublePrecision("y"),
+    /** When the thread was resolved, and by whom; null while it's open. */
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    resolvedBy: uuid("resolved_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp("edited_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("drawing_comments_drawing_id_idx").on(t.drawingId, t.createdAt),
+    index("drawing_comments_parent_id_idx").on(t.parentId),
+  ],
+).enableRLS();
+
+export type DrawingComment = typeof drawingComments.$inferSelect;
 
 /**
  * Images placed on a canvas (pasted screenshots, dropped files).

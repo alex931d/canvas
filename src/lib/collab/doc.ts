@@ -1,4 +1,5 @@
 import type { CanvasElement } from "@/lib/canvas/schema";
+import { connectorFixes } from "@/lib/canvas/connectors";
 import { applyOps, type Batch, type DocOp } from "./ops";
 
 /**
@@ -183,6 +184,7 @@ export class CollabDoc {
   /** Turn an editor action into ops plus what undo needs to reverse it. */
   private describe(action: Exclude<HistoryAction, { type: "undo" | "redo" }>): { ops: DocOp[]; entry: Entry } {
     const shown = this.shown;
+    action = withConnectors(shown, action);
     const ops: DocOp[] = [];
     const entry: Entry = [];
     const remove = (ids: ReadonlySet<string>) => {
@@ -374,4 +376,49 @@ export class CollabDoc {
     this.snapshot = this.makeSnapshot();
     for (const l of this.listeners) l();
   }
+}
+
+/**
+ * Lines attached to what a change moves, resizes or deletes are laid out
+ * again in the same change (src/lib/canvas/connectors.ts).
+ */
+function withConnectors(
+  shown: readonly CanvasElement[],
+  action: Exclude<HistoryAction, { type: "undo" | "redo" }>,
+): Exclude<HistoryAction, { type: "undo" | "redo" }> {
+  const changed = new Map<string, CanvasElement | null>();
+  switch (action.type) {
+    case "update":
+      for (const el of action.elements) changed.set(el.id, el);
+      break;
+    case "remove":
+      for (const id of action.ids) changed.set(id, null);
+      break;
+    case "replace": {
+      const next = new Map(action.elements.map((e) => [e.id, e]));
+      for (const el of shown) if (!next.has(el.id)) changed.set(el.id, null);
+      for (const el of action.elements) changed.set(el.id, el);
+      break;
+    }
+    default:
+      return action;
+  }
+  const fixes = connectorFixes(shown, changed);
+  if (fixes.length === 0) return action;
+  const fixed = new Map(fixes.map((f) => [f.id, f]));
+  switch (action.type) {
+    case "update": {
+      const elements = action.elements.map((e) => fixed.get(e.id) ?? e);
+      for (const f of fixes) if (!changed.has(f.id)) elements.push(f);
+      return { type: "update", elements };
+    }
+    case "remove": {
+      // the lines stay, let go of what was deleted
+      const lines = fixes.filter((f) => !changed.has(f.id));
+      return lines.length ? { type: "replace", elements: shown.filter((e) => !changed.has(e.id)).map((e) => fixed.get(e.id) ?? e) } : action;
+    }
+    case "replace":
+      return { type: "replace", elements: action.elements.map((e) => fixed.get(e.id) ?? e) };
+  }
+  return action;
 }

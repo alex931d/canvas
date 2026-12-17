@@ -140,6 +140,9 @@ class Hub {
       case "session":
         for (const s of subs) s.send("session", { session: msg.s });
         break;
+      case "comments":
+        for (const s of subs) s.send("comments", {});
+        break;
     }
   }
 

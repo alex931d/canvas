@@ -1,13 +1,27 @@
 import type { Rect } from "@/lib/canvas/geometry";
 import type { ElementEffects } from "@/lib/canvas/effects";
 import { drawElement, drawElementFx, drawScene, type RenderEnv } from "@/lib/canvas/render";
-import type { CanvasElement } from "@/lib/canvas/schema";
+import type { CanvasElement, FrameElement } from "@/lib/canvas/schema";
+import { drawPapers, type BoardPaper } from "@/lib/canvas/paper";
+import type { Point } from "@/lib/canvas/geometry";
+import { drawGuides, type Guides } from "./guides";
+
+/** The dot grid, as a CSS background (sized and moved with the camera). */
+export const DOTS = "radial-gradient(circle, #d8d1ca 1.1px, transparent 1.3px)";
 import type { Camera } from "./camera";
 import { drawOverlays, PeerCursors, type OverlayInput } from "./overlays";
 
 /** Everything one painted frame needs, read fresh from the board each time. */
 export type PaintFrame = {
   canvas: HTMLCanvasElement;
+  /** Under `canvas`: the paper (lines, squares, graph paper, frames' own), out of the pixel eraser's reach. */
+  paperCanvas: HTMLCanvasElement | null;
+  /** The board's paper. */
+  paper: BoardPaper;
+  /** The ruler and protractor on the board, the pointer (for the protractor's angle), and a line being measured. */
+  guides: Guides;
+  guidePointer: Point | null;
+  measure: number | null;
   /** The board's wrapper, whose CSS background is the dot grid. */
   wrap: HTMLElement;
   cam: Camera;
@@ -65,12 +79,28 @@ export class BoardPainter {
     const w = canvas.width / dpr;
     const h = canvas.height / dpr;
 
-    // Dot grid that moves and scales with the camera.
+    // Dot grid that moves and scales with the camera (on a dotted board).
     let gap = 24 * c.z;
     while (gap < 12) gap *= 4;
     f.wrap.style.backgroundColor = f.background;
+    f.wrap.style.backgroundImage = f.paper === "dots" ? DOTS : "none";
     f.wrap.style.backgroundSize = `${gap}px ${gap}px`;
     f.wrap.style.backgroundPosition = `${-c.x * c.z}px ${-c.y * c.z}px`;
+    // Other paper, and frames' own, on the layer underneath (unchanged while a stroke is drawn).
+    if (f.paperCanvas && !f.draft) {
+      const pc = f.paperCanvas;
+      if (pc.width !== canvas.width || pc.height !== canvas.height) {
+        pc.width = canvas.width;
+        pc.height = canvas.height;
+      }
+      const pctx = pc.getContext("2d")!;
+      pctx.setTransform(1, 0, 0, 1, 0, 0);
+      pctx.clearRect(0, 0, pc.width, pc.height);
+      pctx.setTransform(dpr * c.z, 0, 0, dpr * c.z, -c.x * c.z * dpr, -c.y * c.z * dpr);
+      const view: Rect = { x: c.x, y: c.y, w: w / c.z, h: h / c.z };
+      const frames = (f.elements as CanvasElement[]).filter((e): e is FrameElement => e.type === "frame" && !!e.paper && !f.skip.has(e.id));
+      drawPapers(pctx, f.paper, frames, view, 1 / c.z, f.background);
+    }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -94,6 +124,7 @@ export class BoardPainter {
 
     const cursors = this.cursors.step(f.overlay.peers, c.z);
     drawOverlays(ctx, { ...f.overlay, px: 1 / c.z, cursors });
+    if (f.guides.ruler || f.guides.protractor) drawGuides(ctx, f.guides, 1 / c.z, f.guidePointer, f.measure);
   };
 
   /**

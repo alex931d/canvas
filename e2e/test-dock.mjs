@@ -54,7 +54,7 @@ check(
   !(await page.evaluate(() => [...document.querySelectorAll("aside")].some((a) => a.checkVisibility()))),
 );
 const slots = await page.$$eval(`${DOCK} [data-items]`, (s) => s.map((n) => n.dataset.items));
-check("six slots hold every tool", slots.length === 6 && slots.join(",").split(",").length === 22, slots.join(" | "));
+check("six slots hold every tool", slots.length === 6 && slots.join(",").split(",").length === 23, slots.join(" | "));
 check("the pen is on to start with", (await active(page)) === "Pen");
 const box = await page.$eval(DOCK, (d) => {
   const r = d.getBoundingClientRect();
@@ -86,8 +86,8 @@ check("keys keep the dock in step", (await active(page)) === "Arrow");
 await page.click(`${DOCK} button[aria-label='Insert']`);
 await page.waitForSelector("[data-ui=menu]");
 check(
-  "Insert holds equations, graphs, number lines, grids, to-do boards, mind maps, code, physics labs, frames, pictures and tracing",
-  (await menuItems(page)).join(",") === "Equation,Graph,Number line,Coordinate grid,To-do board,Mind map,Code block,Physics lab,Frame,Image or video,Trace a picture",
+  "Insert holds equations, graphs, number lines, grids, to-do boards, mind maps, code, physics labs, science stencils, frames, pictures and tracing",
+  (await menuItems(page)).join(",") === "Equation,Graph,Number line,Coordinate grid,To-do board,Mind map,Code block,Physics lab,Science stencils,Frame,Image or video,Trace a picture",
   (await menuItems(page)).join(","),
 );
 const [graph] = await page.$$("xpath/.//*[@data-ui='menu']//*[@role='menuitem'][contains(., 'Graph')]");

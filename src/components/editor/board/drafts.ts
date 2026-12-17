@@ -1,5 +1,6 @@
 import { rectFromPoints, type Point, type Rect } from "@/lib/canvas/geometry";
 import type { CanvasElement, FrameElement, GraphElement } from "@/lib/canvas/schema";
+import { polygonPoints, straighten, toPoints, type Straightened } from "@/lib/canvas/straighten";
 import { FRAME_ASPECTS, GRAPH_COLORS, type Style, type Tool } from "../tools";
 import { clamp, MAX_STROKE_COORDS, newId, randomSeed, round1, round2 } from "./util";
 
@@ -13,11 +14,94 @@ export type Sample = { x: number; y: number; pressure?: number };
  * every frame), so anything kept must be a `snapshot()`.
  */
 export class DraftSession {
+  /** What a held stroke was straightened into (src/lib/canvas/straighten.ts), once it has been. */
+  straightened: Straightened["kind"] | null = null;
+  /** Set when a shape was snapped that shouldn't follow the pointer any more. */
+  private frozen = false;
+  /** Drawing along the ruler's or protractor's edge: each point is pulled onto it. */
+  private edge: ((q: Point) => Point) | null = null;
+  /** Which guide the stroke runs along. */
+  edgeOf: "ruler" | "protractor" | null = null;
+
+  /** Run this stroke along a guide's edge from now on (its points so far are moved onto it). */
+  alongEdge(project: (q: Point) => Point, of: "ruler" | "protractor") {
+    const d = this.draft;
+    if (d.type !== "stroke") return;
+    this.edge = project;
+    this.edgeOf = of;
+    for (let i = 0; i + 1 < d.points.length; i += 2) {
+      const q = project({ x: d.points[i], y: d.points[i + 1] });
+      d.points[i] = round1(q.x);
+      d.points[i + 1] = round1(q.y);
+    }
+  }
+
   private constructor(
     public draft: CanvasElement,
     /** Where the press started. */
-    readonly origin: Point,
+    public origin: Point,
   ) {}
+
+  /** A pen stroke that hasn't been straightened yet: holding still may straighten it. */
+  get canStraighten() {
+    return this.draft.type === "stroke" && !this.straightened && !this.edge;
+  }
+
+  /**
+   * Hold to straighten: read the stroke so far as a line, arrow, box, oval
+   * or polygon and redraw it clean, in the pen's colour and size. A line or
+   * arrow's end then follows the pen until it lifts; other shapes stay put.
+   * False (nothing changed) when the stroke doesn't look like a shape.
+   */
+  straightenNow(): boolean {
+    const d = this.draft;
+    if (d.type !== "stroke" || this.straightened) return false;
+    const shape = straighten(toPoints(d.points));
+    if (!shape) return false;
+    // A highlighter only straightens into a straight highlight.
+    if (d.brush === "highlighter") {
+      if (shape.kind !== "line") return false;
+      this.draft = { ...d, points: [round1(shape.a.x), round1(shape.a.y), round1(shape.b.x), round1(shape.b.y)], pressures: undefined };
+      this.straightened = "line";
+      this.frozen = true;
+      return true;
+    }
+    const base = { id: d.id, color: d.color, size: d.size };
+    const box = (r: Rect) => ({ x: round1(r.x), y: round1(r.y), w: round1(r.w), h: round1(r.h) });
+    switch (shape.kind) {
+      case "line":
+      case "arrow":
+        this.draft = {
+          ...base,
+          type: "line",
+          x1: round1(shape.a.x),
+          y1: round1(shape.a.y),
+          x2: round1(shape.b.x),
+          y2: round1(shape.b.y),
+          ...(shape.kind === "arrow" ? { arrow: true } : {}),
+        };
+        // the end keeps following the pen
+        this.origin = shape.a;
+        break;
+      case "rect":
+        this.draft = { ...base, type: "rect", fill: null, ...box(shape.rect) };
+        this.frozen = true;
+        break;
+      case "ellipse":
+        this.draft = { ...base, type: "ellipse", fill: null, ...box(shape.rect) };
+        this.frozen = true;
+        break;
+      case "polygon": {
+        const { pressures: _p, ...rest } = d;
+        void _p;
+        this.draft = { ...rest, points: polygonPoints(shape.points) };
+        this.frozen = true;
+        break;
+      }
+    }
+    this.straightened = shape.kind;
+    return true;
+  }
 
   /**
    * A draft for the tool at `p`, or null for tools that don't draw (and the
@@ -120,6 +204,11 @@ export class DraftSession {
     return this.draft.type === "stroke" || this.draft.type === "eraser";
   }
 
+  /** A straightened shape that stays where it is. */
+  get still() {
+    return this.frozen;
+  }
+
   /**
    * Add pointer samples to a freehand draft, skipping ones closer than
    * `minStep` to the last. A very long stroke is cut: the finished part
@@ -128,7 +217,9 @@ export class DraftSession {
   addSamples(samples: readonly Sample[], minStep: number): CanvasElement | null {
     const d = this.draft;
     if (d.type !== "stroke" && d.type !== "eraser") return null;
-    for (const q of samples) {
+    if (this.frozen) return null;
+    for (const raw of samples) {
+      const q = this.edge ? { ...raw, ...this.edge(raw) } : raw;
       const n = d.points.length;
       const dx = q.x - d.points[n - 2];
       const dy = q.y - d.points[n - 1];
@@ -154,6 +245,7 @@ export class DraftSession {
    * (Shift: any shape, or square when the shape is "Any").
    */
   reshape(p: Point, shift: boolean, frameAspect: Style["frameAspect"]) {
+    if (this.frozen) return;
     const d = this.draft;
     const o = this.origin;
     let dx = p.x - o.x;
