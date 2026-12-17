@@ -22,6 +22,7 @@ import {
   MoveHorizontal,
   Type,
   type LucideIcon,
+  FlaskConical,
 } from "lucide-react";
 import type { Brush, FontKind, Sketch } from "@/lib/canvas/schema";
 import type { ShapeKind } from "@/lib/canvas/shapes";
@@ -78,7 +79,7 @@ export const TOOLS: ToolDef[] = [
 export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand"];
 
 /** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
-export type ActionId = "media" | "trace" | "mindmap" | "code" | "lab";
+export type ActionId = "media" | "trace" | "mindmap" | "code" | "lab" | "stencils";
 export type ActionDef = { id: ActionId; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
 
 export const IMAGE_ACTION: ActionDef = {
@@ -130,6 +131,16 @@ export const LAB_ACTION: ActionDef = {
   words: "physics simulation experiment projectile pendulum spring collision momentum orbit gravity planet 3d mechanics",
 };
 
+/** Science stencils: circuit symbols, glassware, forces and cells (src/components/editor/stencil-panel.tsx). */
+export const STENCIL_ACTION: ActionDef = {
+  id: "stencils",
+  label: "Science stencils",
+  key: "x",
+  Icon: FlaskConical,
+  hint: "Circuit symbols, lab glassware, forces, cells",
+  words: "circuit resistor battery bulb lamp switch ammeter voltmeter beaker flask test tube burette bunsen force spring pulley magnet cell biology diagram symbol",
+};
+
 /** A slot in the tool dock: one tool, or a group of related ones behind one button. */
 export type ToolGroup = { id: string; label: string; items: (Tool | ActionId)[] };
 
@@ -142,7 +153,7 @@ export class ToolRegistry {
   static readonly shared = new ToolRegistry();
 
   readonly tools: readonly ToolDef[] = TOOLS;
-  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION];
+  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
@@ -151,13 +162,13 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "frame", "media", "trace"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "trace"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));
   private readonly byKey = new Map<string, ToolDef | ActionDef>([
     ...TOOLS.map((t) => [t.key, t] as const),
-    ...[IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION].map((a) => [a.key, a] as const),
+    ...[IMAGE_ACTION, TRACE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION].map((a) => [a.key, a] as const),
   ]);
 
   private constructor() {}
@@ -171,7 +182,7 @@ export class ToolRegistry {
   }
 
   isAction(id: Tool | ActionId): id is ActionId {
-    return id === "media" || id === "trace" || id === "mindmap" || id === "code" || id === "lab";
+    return this.actions.some((a) => a.id === id);
   }
 
   /** The tool or action a single key picks, if any. */

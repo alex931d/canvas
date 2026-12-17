@@ -1,7 +1,9 @@
 "use client";
 
-import { BookOpenText, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, Lock, MessageCircleQuestion, Network, Pencil, Play, Repeat2, Sparkles, Trash2 } from "lucide-react";
-import { Button } from "@/components/kit";
+import { BookOpenText, Check, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2 } from "lucide-react";
+import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/kit";
+import { FRAME_PAPERS, PAPER_LABELS, type FramePaper } from "@/lib/canvas/paper";
+import { PaperSwatch } from "../zoom-controls";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { CanvasElement, FlashcardElement, KanbanElement } from "@/lib/canvas/schema";
 import { MediaControls } from "../media-controls";
@@ -24,10 +26,14 @@ export function SelectionToolbar({
   onFlashcard,
   onExport,
   onReplay,
+  onToMaths,
+  onTidy,
+  toMathsBusy = false,
   onAskAi,
   askLocked = false,
   onPresent,
   onRenameFrame,
+  onFramePaper,
   onSummarise,
   onTest,
   onMindmap,
@@ -54,11 +60,18 @@ export function SelectionToolbar({
   onExport?: () => void;
   /** Replay how what's selected was written (offered when it has handwriting). */
   onReplay?: () => void;
+  /** Type up the selected handwriting as equations. */
+  onToMaths?: () => void;
+  /** Line the selection up and space it evenly. */
+  onTidy?: () => void;
+  toMathsBusy?: boolean;
   /** Ask the AI chat about what's selected. */
   onAskAi?: () => void;
   askLocked?: boolean;
   onPresent?: (frameId: string) => void;
   onRenameFrame?: (frameId: string) => void;
+  /** Give a frame its own paper (null: the board's). */
+  onFramePaper?: (frame: Extract<CanvasElement, { type: "frame" }>, paper: FramePaper | null) => void;
   /** Summarise the frame's topic, in the study panel. */
   onSummarise?: (frameId: string) => void;
   /** Be tested by the AI on the frame's topic. */
@@ -124,6 +137,16 @@ export function SelectionToolbar({
           {askLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
         </Button>
       ) : null}
+      {onTidy ? (
+        <Button size="sm" variant="ghost" onClick={onTidy} title="Line these up and space them evenly" data-testid="tidy">
+          <LayoutGrid /> Tidy
+        </Button>
+      ) : null}
+      {onToMaths ? (
+        <Button size="sm" variant="ghost" onClick={onToMaths} disabled={toMathsBusy} title="Type up this handwriting as neat, editable maths" data-testid="to-maths">
+          <Sigma /> {toMathsBusy ? "Typing…" : "To maths"}
+        </Button>
+      ) : null}
       {onReplay ? (
         <Button size="sm" variant="ghost" onClick={onReplay} title="Watch it being written again" data-testid="replay-selection">
           <History /> Replay
@@ -185,6 +208,28 @@ export function SelectionToolbar({
             <Button size="sm" variant="ghost" onClick={() => onPresent(el.id)} title="Present from this slide">
               <Play /> Present
             </Button>
+          ) : null}
+          {onFramePaper && !readOnly ? (
+            <Menu>
+              <MenuTrigger asChild>
+                <Button size="sm" variant="ghost" title="This frame's paper" data-testid="frame-paper">
+                  <NotebookText /> Paper
+                </Button>
+              </MenuTrigger>
+              <MenuContent align="center" className="w-52">
+                {FRAME_PAPERS.map((k) => (
+                  <MenuItem key={k} onSelect={() => onFramePaper(el, k)} data-testid={`frame-paper-${k}`}>
+                    <PaperSwatch kind={k} /> {PAPER_LABELS[k]}
+                    {el.paper === k ? <Check className="ml-auto" aria-label="Chosen" /> : null}
+                  </MenuItem>
+                ))}
+                <MenuSeparator />
+                <MenuItem onSelect={() => onFramePaper(el, null)} data-testid="frame-paper-board">
+                  <PaperSwatch kind="none" /> The board&apos;s paper
+                  {!el.paper ? <Check className="ml-auto" aria-label="Chosen" /> : null}
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           ) : null}
           {onRenameFrame && !readOnly ? (
             <Button size="icon-sm" variant="ghost" aria-label="Rename slide" title="Rename slide" onClick={() => onRenameFrame(el.id)}>

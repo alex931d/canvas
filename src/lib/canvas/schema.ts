@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { BOARD_PAPERS, FRAME_PAPERS } from "./paper";
 import { SHAPE_KINDS } from "./shapes";
+import { STENCIL_KINDS } from "./stencils";
 
 /**
  * Shape of a drawing as stored in the `drawings.data` JSONB column.
@@ -69,6 +71,9 @@ export const lineElementSchema = z.object({
   y2: coord,
   arrow: z.boolean().optional(),
   sketch: sketchSchema.optional(),
+  /** What each end is attached to, if anything (src/lib/canvas/connectors.ts): it follows that element. */
+  start: z.object({ id }).optional(),
+  end: z.object({ id }).optional(),
 });
 
 export const rectElementSchema = z.object({
@@ -82,8 +87,8 @@ export const rectElementSchema = z.object({
   w: coord,
   h: coord,
   sketch: sketchSchema.optional(),
-  /** Another shape in the same box (a rectangle without one). */
-  shape: z.enum(SHAPE_KINDS).optional(),
+  /** Another shape in the same box (a rectangle without one), or a science stencil (src/lib/canvas/stencils.ts). */
+  shape: z.enum([...SHAPE_KINDS, ...STENCIL_KINDS]).optional(),
 });
 
 export const ellipseElementSchema = rectElementSchema.omit({ shape: true }).extend({
@@ -280,6 +285,8 @@ export const frameElementSchema = z.object({
   title: z.string().trim().min(1).max(80),
   /** Slide order, lowest first. Reordering gives one frame a number between two others. */
   order: z.number().finite(),
+  /** Its own paper, over the board's (src/lib/canvas/paper.ts); none: the board's shows through. */
+  paper: z.enum(FRAME_PAPERS).optional(),
 });
 
 /**
@@ -391,6 +398,8 @@ export const presentationSchema = z.object({
   stage: z.enum(["dark", "paper"]),
   /** Show "3 / 12" in the corner. */
   numbers: z.boolean(),
+  /** The board's paper (src/lib/canvas/paper.ts): kept here with the drawing's other settings. Dots when unset. */
+  paper: z.enum(BOARD_PAPERS).optional(),
 });
 export type Presentation = z.infer<typeof presentationSchema>;
 export const DEFAULT_PRESENTATION: Presentation = { style: "fade", stage: "dark", numbers: true };

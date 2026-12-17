@@ -1,5 +1,6 @@
 import "server-only";
 import { SHAPE_KINDS } from "@/lib/canvas/shapes";
+import { STENCIL_KINDS } from "@/lib/canvas/stencils";
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -82,7 +83,7 @@ export const itemSchema = z.discriminatedUnion("type", [
     width: z.number().min(0.5).max(60).optional(),
     sketchy: z.boolean().optional(),
     /** Another shape in the box: triangle, diamond, star, hexagon, cloud, speech, arrow-right… */
-    shape: z.enum(SHAPE_KINDS).optional(),
+    shape: z.enum([...SHAPE_KINDS, ...STENCIL_KINDS]).optional(),
     ...at,
   }),
   z.object({

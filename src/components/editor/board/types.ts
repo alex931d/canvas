@@ -1,6 +1,8 @@
 import type { WritingLine } from "@/lib/canvas/replay";
+import type { StencilKind } from "@/lib/canvas/stencils";
+import type { GuideKind, Protractor, Ruler } from "./guides";
 import type { Point, Rect } from "@/lib/canvas/geometry";
-import type { CanvasElement, CodeLang, LabSim, MathElement, TextElement } from "@/lib/canvas/schema";
+import type { CanvasElement, CodeLang, LabSim, MathElement, TextElement, LineElement } from "@/lib/canvas/schema";
 import type { FigurePart } from "@/lib/math/figures";
 import type { Camera } from "./camera";
 import type { DraftSession } from "./drafts";
@@ -75,6 +77,8 @@ export type BoardHandle = {
   /** A new physics lab in view, selected; its id. */
   /** A new lab: custom (Lua) unless a built-in experiment is named. */
   insertLab: (sim?: LabSim) => string | null;
+  /** A science stencil, in the middle of the view (or at a point). */
+  insertStencil: (kind: StencilKind, at?: Point) => string | null;
   /** A new frame around what's selected (or the view), in the frame tool's shape. Returns its id. */
   frameSelection: () => string | null;
 };
@@ -92,6 +96,10 @@ export type Interaction =
   | { kind: "none" }
   | { kind: "pan"; sx: number; sy: number; cam0: Camera }
   | { kind: "pinch"; dist0: number; mid0: Point; cam0: Camera }
+  /** Moving or turning the ruler or protractor (src/components/editor/board/guides.ts). */
+  | { kind: "guide"; which: GuideKind; part: "body" | "turn"; start: Point; g0: Ruler | Protractor }
+  /** Two fingers on a guide: it moves and turns with them. */
+  | { kind: "guide2"; which: GuideKind; a0: Point; b0: Point; g0: Ruler | Protractor }
   | { kind: "draw"; session: DraftSession }
   | { kind: "erase" }
   | { kind: "move"; start: Point; originals: CanvasElement[]; moved: boolean; click: ClickAction | null }
@@ -107,6 +115,8 @@ export type Interaction =
       target: CardTarget | null;
     }
   | { kind: "resize"; handle: Handle; box0: Rect; originals: CanvasElement[]; keepAspect: boolean }
+  /** Dragging one end of a line: dropped on a shape, it attaches (src/lib/canvas/connectors.ts). */
+  | { kind: "lineEnd"; line: LineElement; end: "start" | "end"; target: string | null }
   | { kind: "marquee"; start: Point; current: Point; base: string[] }
   | { kind: "lasso"; points: Point[]; checkAfter: boolean };
 

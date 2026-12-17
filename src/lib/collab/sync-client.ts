@@ -64,6 +64,8 @@ export type SyncEvents = {
   unmessage?: (id: string) => void;
   /** The study-together timer changed (null: it stopped). */
   session?: (s: SessionWire | null) => void;
+  /** Someone changed the pinned comments. */
+  comments?: () => void;
 };
 
 type Options = {
@@ -444,6 +446,9 @@ export class DrawingSync {
         break;
       case "session":
         events.session?.((data.session ?? null) as SessionWire | null);
+        break;
+      case "comments":
+        events.comments?.();
         break;
       case "revoked":
         this.end();

@@ -11,6 +11,7 @@ import {
   FlaskConical,
   Lock,
   MessagesSquare,
+  MessageSquareText,
   NotebookPen,
   Play,
   Presentation as PresentationIcon,
@@ -62,7 +63,7 @@ import { canUse, type MemberFeature, type Plan } from "@/lib/billing/plan";
 import { emitBuddy } from "@/lib/buddy/events";
 import { finishedCards } from "@/lib/canvas/kanban";
 import { mathCheckSchema, type MathCheck } from "@/lib/ai/math-check-schema";
-import { slidesOf } from "@/lib/canvas/geometry";
+import { slidesOf, type Point } from "@/lib/canvas/geometry";
 import { AssetCache, inspectGif } from "@/lib/canvas/images";
 import { reorderSlides } from "@/lib/canvas/present";
 import { makeThumbnail, type RenderEnv } from "@/lib/canvas/render";
@@ -115,6 +116,9 @@ const LabEditor = dynamic(() => import("@/components/lab/lab-editor").then((m) =
 const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor").then((m) => m.MindmapEditor), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
+import { StencilPanel } from "./stencil-panel";
+import { HistoryPanel } from "./history-panel";
+import { CommentsLayer, useComments } from "./comments-layer";
 import { MathPanel, type MathTab } from "./math-tools/math-panel";
 import type { Place } from "./math-tools/shared";
 import { FlashcardDialog } from "./flashcard-dialog";
@@ -320,6 +324,13 @@ export function CanvasEditor({
   const canPublish = !browser && role === "owner";
   const [panelMessage, setPanelMessage] = useState<string | null>(null);
   const [chemOpen, setChemOpenState] = useState(false);
+  const [stencilsOpen, setStencilsOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  // Pinned comments: placing a new one, the thread open, and whether resolved ones show.
+  const [commentMode, setCommentMode] = useState(false);
+  const [commentDraft, setCommentDraft] = useState<Point | null>(null);
+  const [openComment, setOpenComment] = useState<string | null>(null);
+  const [showResolved, setShowResolved] = useState(false);
   const [mathOpen, setMathOpenState] = useState(false);
   const [mathTab, setMathTab] = useState<MathTab>("triangle");
   const [theoremEditId, setTheoremEditId] = useState<string | null>(null);
@@ -334,6 +345,10 @@ export function CanvasEditor({
   /** The chat with the other people on a shared drawing. */
   const [talkOpen, setTalkOpenState] = useState(false);
   const talk = useDrawingChat(id, user?.id ?? null);
+  const commentsOn = storage !== "browser" && !!user;
+  const comments = useComments(id, commentsOn);
+  const onCommentsChanged = useEffectEvent(() => void comments.reload());
+  const openThreads = comments.threads.filter((t) => !t.resolvedAt).length;
   // The study-together timer, for boards kept on the server.
   const study = useStudySession(id, !browser && !!user);
   const onSession = useEffectEvent((s: SessionWire | null) => study.receive(s));
@@ -527,12 +542,15 @@ export function CanvasEditor({
             ? "waiting"
             : "synced";
 
+  const paper = presentation.paper ?? "dots";
   const env: RenderEnv = useMemo(
     () => ({
       getImage: (assetId) => images?.get(assetId) ?? null,
       getMedia: (el) => images?.media(el) ?? null,
+      // Pictures of the board (exports, slides) print its paper.
+      paper,
     }),
-    [images],
+    [images, paper],
   );
   const slides = useMemo(() => slidesOf(elements), [elements]);
 
@@ -653,6 +671,7 @@ export function CanvasEditor({
             message: onChatMessage,
             unmessage: onChatUnmessage,
             session: onSession,
+            comments: onCommentsChanged,
             revoked: () => setEnded("revoked"),
             deleted: () => setEnded("deleted"),
             rejected: (message) => toast.error(message, { id: "rejected" }),
@@ -881,7 +900,7 @@ export function CanvasEditor({
     if (browser) {
       await browserRef.current?.savePresentation(next).catch(() => {
         setPresentation(before);
-        toast.error("Couldn't save the slide style in this browser.");
+        toast.error("Couldn't save that setting in this browser.");
       });
       return;
     }
@@ -893,7 +912,7 @@ export function CanvasEditor({
       }
     } catch {
       setPresentation(before);
-      toast.error("Couldn't save the slide style: the server is unreachable. Try again when you're back online.");
+      toast.error("Couldn't save that setting: the server is unreachable. Try again when you're back online.");
     }
   }
 
@@ -981,6 +1000,8 @@ export function CanvasEditor({
     } else if (action === "code") {
       const newId = boardRef.current?.insertCode("python", CODE_STARTER);
       if (newId) setCodeId(newId);
+    } else if (action === "stencils") {
+      setStencilsOpen(true);
     } else if (action === "lab") {
       const newId = boardRef.current?.insertLab();
       if (newId) setLabId(newId);
@@ -1127,6 +1148,12 @@ export function CanvasEditor({
     ...(user
       ? [{ id: "handin", label: "Hand in…", hint: "Send it as a PDF to Canvas, Moodle or Google Classroom", words: "submit assignment teacher lms canvas moodle classroom homework", Icon: Send, run: () => setHandingIn([...selectionRef.current]) }]
       : []),
+    ...(commentsOn
+      ? [
+          { id: "history", label: "Version history", hint: "Look back at earlier versions and put things back", words: "restore undo old previous backup snapshot", Icon: History, run: () => setHistoryOpen(true) },
+          { id: "comments", label: "Comments", hint: "Pin comments to places on the board", words: "review feedback note pin discuss", Icon: MessageSquareText, run: () => setCommentMode(true) },
+        ]
+      : []),
     { id: "replay", label: "Replay how it was written", hint: "Watch the board being written again, step by step", words: "history playback strokes worked solution", Icon: History, run: () => setReplay({ ids: null }) },
     ...(canPublish
       ? [{ id: "publish", label: "Publish to the web…", hint: "A public page anyone can find and copy", words: "public share study guide gallery", Icon: Globe, run: openPublish }]
@@ -1225,6 +1252,24 @@ export function CanvasEditor({
     return mathCheckSchema.parse(json);
   }
 
+  /** Type up handwriting (src/app/api/read-math/route.ts): each numbered line read as maths. */
+  async function readMath(imageDataUrl: string, lines: number) {
+    let res: Response;
+    try {
+      res = await fetch("/api/read-math", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: imageDataUrl, lines }),
+      });
+    } catch {
+      throw new Error("Couldn't reach the server. Typing up handwriting needs a connection.");
+    }
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(json?.error ?? `Typing it up failed (${res.status}).`);
+    noteAiCallsLeft(res);
+    return (json?.lines ?? []) as { line: number; typed?: string | null; latex?: string | null }[];
+  }
+
   const updateStyle = (patch: Partial<Style>) => setStyle((s) => ({ ...s, ...patch }));
 
   // ------------------------------------------------------------------ UI
@@ -1318,6 +1363,33 @@ export function CanvasEditor({
             />
           ) : null}
 
+          {commentsOn ? (
+            <Tip content={commentMode ? "Done commenting" : "Pin a comment to the board"}>
+              <Button
+                variant="light"
+                size="icon-md"
+                className="relative size-10 shrink-0"
+                onClick={() => {
+                  setCommentMode(!commentMode);
+                  setCommentDraft(null);
+                }}
+                aria-label={`Comments${openThreads ? `, ${openThreads} open` : ""}`}
+                aria-pressed={commentMode}
+                data-testid="comments-button"
+              >
+                <MessageSquareText />
+                {openThreads ? (
+                  <span
+                    className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-green px-1 text-[11px] font-bold text-white ring-2 ring-background"
+                    data-testid="comments-count"
+                  >
+                    {openThreads > 9 ? "9+" : openThreads}
+                  </span>
+                ) : null}
+              </Button>
+            </Tip>
+          ) : null}
+
           {browser || !chatShown ? null : (
             <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
               <Button
@@ -1407,6 +1479,11 @@ export function CanvasEditor({
               <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
                 <History /> Replay how it was written
               </MenuItem>
+              {commentsOn ? (
+                <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
+                  <History /> Version history
+                </MenuItem>
+              ) : null}
               {canPublish ? (
                 <MenuItem onSelect={openPublish} data-testid="menu-publish">
                   <Globe /> Publish to the web…
@@ -1501,6 +1578,11 @@ export function CanvasEditor({
                 <FlaskConical /> {chemOpen ? "Close chemistry" : "Chemistry"}
                 {locked("chemistry") ? <Lock className="ml-auto size-3.5 opacity-60" aria-label="Members" /> : null}
               </MenuItem>
+              {commentsOn ? (
+                <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
+                  <History /> Version history
+                </MenuItem>
+              ) : null}
               <MenuSeparator />
               <MenuItem onSelect={openExport} data-testid="menu-export">
                 <FileImage /> Export picture or PDF…
@@ -1609,6 +1691,34 @@ export function CanvasEditor({
             drawingId={id}
             elements={elements}
             background={background}
+            paper={paper}
+            onPaperChange={(k) => void changePresentation({ ...presentation, paper: k })}
+            commentMode={commentMode}
+            onCommentAt={(at) => {
+              setCommentDraft(at);
+              setOpenComment(null);
+            }}
+            overlay={
+              commentsOn
+                ? (toScreen, _z, viewport) => (
+                    <CommentsLayer
+                      api={comments}
+                      toScreen={toScreen}
+                      open={openComment}
+                      onOpen={(cid) => {
+                        setOpenComment(cid);
+                        setCommentDraft(null);
+                      }}
+                      draft={commentDraft}
+                      onDraftDone={() => setCommentDraft(null)}
+                      showResolved={showResolved}
+                      me={user?.id ?? null}
+                      canModerate={!readOnly}
+                      viewport={viewport}
+                    />
+                  )
+                : undefined
+            }
             dispatch={dispatch}
             tool={tool}
             setTool={setTool}
@@ -1616,7 +1726,9 @@ export function CanvasEditor({
             ready={ready}
             images={images}
             imageVersion={imageVersion}
+            onStencils={() => setStencilsOpen(true)}
             onCheckMath={checkMath}
+            onReadMath={readMath}
             mathCheckLocked={locked("math-check")}
             onLocked={setUpgrade}
             readOnly={readOnly}
@@ -1683,6 +1795,49 @@ export function CanvasEditor({
         editTheoremId={theoremEditId}
         onEditTheorem={setTheoremEditId}
         onUpdate={(el) => doc.dispatch({ type: "update", elements: [el] })}
+      />
+
+      {commentMode ? (
+        <div
+          className="fixed top-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-foreground py-1.5 pr-1.5 pl-4 text-sm text-background shadow-lg"
+          data-testid="comment-mode"
+        >
+          <span>Click where your comment goes</span>
+          <label className="flex items-center gap-1.5">
+            <input type="checkbox" checked={showResolved} onChange={(e) => setShowResolved(e.target.checked)} className="accent-green" data-testid="comments-show-resolved" />
+            Show resolved
+          </label>
+          <Button
+            size="sm"
+            variant="light"
+            onClick={() => {
+              setCommentMode(false);
+              setCommentDraft(null);
+            }}
+          >
+            Done
+          </Button>
+        </div>
+      ) : null}
+
+      {commentsOn ? (
+        <HistoryPanel
+          open={historyOpen}
+          onOpenChange={setHistoryOpen}
+          drawingId={id}
+          elements={elements}
+          env={env}
+          canEdit={!readOnly}
+          onRestore={(els) => dispatch({ type: "replace", elements: els })}
+          onBringBack={(els) => dispatch({ type: "add", elements: els })}
+        />
+      ) : null}
+
+      <StencilPanel
+        open={stencilsOpen}
+        onOpenChange={setStencilsOpen}
+        canInsert={ready && !readOnly}
+        onInsert={(k) => boardRef.current?.insertStencil(k)}
       />
 
       <ChemPanel

@@ -1,4 +1,6 @@
 import { getStroke } from "perfect-freehand";
+import { isStencil, stencilPath, type StencilKind } from "./stencils";
+import { drawPapers, type BoardPaper } from "./paper";
 import { HAS_INNER_LINES, shapePath, type ShapeKind } from "./shapes";
 import rough from "roughjs";
 import type { Options as RoughOptions } from "roughjs/bin/core";
@@ -70,6 +72,12 @@ export type RenderEnv = {
   labTime?: ((el: LabElement) => number) | null;
   /** A physics lab's 3D picture at time t, `w` × `h` device pixels; null to draw a flat stand-in. */
   labFrame?: ((el: LabElement, t: number, w: number, h: number) => CanvasImageSource | null) | null;
+  /**
+   * The board's paper, for pictures of it (exports, slides, thumbnails):
+   * renderRegion prints it, and frames' own papers, under the ink. Left out
+   * (pictures for the AI), no paper is drawn.
+   */
+  paper?: BoardPaper | null;
 };
 
 /**
@@ -142,10 +150,16 @@ function svgPathFromOutline(points: number[][]): string {
 
 /** A shape's closed outline (to fill and stroke), and any lines drawn inside it. */
 const shapeCache = new Map<string, { outline: string; inner: string | null }>();
-function shapeParts(kind: ShapeKind, r: { x: number; y: number; w: number; h: number }) {
+function shapeParts(kind: ShapeKind | StencilKind, r: { x: number; y: number; w: number; h: number }) {
   const key = `${kind} ${r.x} ${r.y} ${r.w} ${r.h}`;
   const hit = shapeCache.get(key);
   if (hit) return hit;
+  if (isStencil(kind)) {
+    // A stencil is only lines: nothing to fill.
+    const parts = { outline: "", inner: stencilPath(kind, r.x, r.y, Math.max(r.w, 0.5), Math.max(r.h, 0.5)) };
+    shapeCache.set(key, parts);
+    return parts;
+  }
   const d = shapePath(kind, r.x, r.y, Math.max(r.w, 0.5), Math.max(r.h, 0.5));
   const split = HAS_INNER_LINES.has(kind) ? d.indexOf(" M", 1) : -1;
   const parts = split > 0 ? { outline: d.slice(0, split), inner: d.slice(split + 1) } : { outline: d, inner: null };
@@ -192,7 +206,7 @@ function roughPieces(el: ShapeElement | LineElement): RoughPiece[] {
       : opts;
     if (el.type === "rect" && el.shape) {
       const { outline, inner } = shapeParts(el.shape, r);
-      drawables = [generator.path(outline, fillOpts), ...(inner ? [generator.path(inner, opts)] : [])];
+      drawables = [...(outline ? [generator.path(outline, fillOpts)] : []), ...(inner ? [generator.path(inner, opts)] : [])];
     } else
       drawables = [
         el.type === "rect"
@@ -326,13 +340,19 @@ function drawShapeElement(ctx: Ctx, el: ShapeElement) {
   ctx.lineWidth = el.size;
   if (el.type === "rect" && el.shape) {
     const { outline, inner } = shapeParts(el.shape, r);
-    const path = new Path2D(outline);
-    if (el.fill) {
-      ctx.fillStyle = el.fill;
-      ctx.fill(path);
+    if (outline) {
+      const path = new Path2D(outline);
+      if (el.fill) {
+        ctx.fillStyle = el.fill;
+        ctx.fill(path);
+      }
+      ctx.stroke(path);
     }
-    ctx.stroke(path);
-    if (inner) ctx.stroke(new Path2D(inner));
+    if (inner) {
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.stroke(new Path2D(inner));
+    }
     return;
   }
   ctx.beginPath();
@@ -676,6 +696,13 @@ export function renderRegion(opts: {
   const octx = out.getContext("2d")!;
   octx.fillStyle = background;
   octx.fillRect(0, 0, w, h);
+  if (env.paper !== undefined) {
+    // Paper under the ink, so the pixel eraser never rubs it out.
+    octx.setTransform(scale, 0, 0, scale, -region.x * scale, -region.y * scale);
+    const frames = elements.filter((e): e is FrameElement => e.type === "frame" && !!e.paper);
+    drawPapers(octx, env.paper, frames, region, 1 / scale, background);
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+  }
   octx.drawImage(ink, 0, 0);
   return out;
 }
