@@ -89,7 +89,9 @@ export class BoardPainter {
     f.wrap.style.backgroundColor = background;
     f.wrap.style.backgroundImage = f.paper === "dots" ? DOTS : "none";
     f.wrap.style.backgroundSize = `${gap}px ${gap}px`;
-    f.wrap.style.backgroundPosition = `${-c.x * c.z}px ${-c.y * c.z}px`;
+    // Each dot is drawn in the middle of its tile: move back half a tile, so the dots sit on
+    // the world's 24-unit lattice, where squared, lined and graph paper put their lines.
+    f.wrap.style.backgroundPosition = `${-c.x * c.z - gap / 2}px ${-c.y * c.z - gap / 2}px`;
     // Other paper, and frames' own, on the layer underneath (unchanged while a stroke is drawn).
     if (f.paperCanvas && !f.draft) {
       const pc = f.paperCanvas;

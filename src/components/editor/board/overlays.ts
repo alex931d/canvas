@@ -113,8 +113,12 @@ export function drawOverlays(ctx: CanvasRenderingContext2D, o: OverlayInput) {
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.arc(o.eraser.at.x, o.eraser.at.y, o.eraser.size / 2, 0, Math.PI * 2);
+    // A light halo under a dark ring, so it shows on white paper and the chalkboard alike.
+    ctx.lineWidth = 4 * px;
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.stroke();
     ctx.lineWidth = 1.5 * px;
-    ctx.strokeStyle = "rgba(32,31,36,0.65)";
+    ctx.strokeStyle = "rgba(32,31,36,0.8)";
     ctx.stroke();
   }
   if (o.peers.length) drawPeers(ctx, o.peers, o.elements, o.cursors, o.avatar, px);
