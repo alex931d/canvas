@@ -72,15 +72,16 @@ const templates = await page.$$eval(
   (b) => b.map((x) => x.dataset.testid),
 );
 check(
-  "New Drawing asks how to start: six ways",
-  templates.length === 6 &&
+  "New Drawing asks how to start: nine ways",
+  templates.length === 9 &&
     templates.includes("template-cornell") &&
-    templates.includes("template-week-planner"),
+    templates.includes("template-week-planner") &&
+    templates.includes("template-periodic-table"),
   templates.join(),
 );
 check(
   "each template (but blank) has a picture",
-  (await page.$$("[data-testid=template-picker] img")).length === 5,
+  (await page.$$("[data-testid=template-picker] img")).length === 8,
 );
 if (SHOTS) await page.screenshot({ path: `${SHOTS}/templates.png` });
 await Promise.all([

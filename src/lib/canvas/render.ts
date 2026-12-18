@@ -10,6 +10,7 @@ import { drawFlashcard } from "./flashcard-render";
 import { drawTheorem, theoremNumbers } from "./theorem-render";
 import { drawCode } from "./code-render";
 import { drawVoice } from "./voice";
+import { boardBackground, chalkElement } from "./chalk";
 import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawLab, labLayout, labRun, posterTime } from "@/lib/lab/draw";
 import { drawGraph } from "./graph-render";
@@ -50,6 +51,8 @@ export type MediaView = {
 };
 
 export type RenderEnv = {
+  /** Draw ink as chalk (chalkboard paper on screen, where the paper itself is drawn separately). */
+  chalk?: boolean;
   /** Returns a decoded image for an asset, or null while it loads. */
   getImage: (assetId: string) => CanvasImageSource | null;
   /** The current frame and state of a GIF or video. */
@@ -545,9 +548,12 @@ export function drawScene(
   fx?: (el: CanvasElement) => FxState | undefined,
 ) {
   if (!env.theoremNumbers && elements.some((e) => e.type === "theorem")) env = { ...env, theoremNumbers: theoremNumbers(elements) };
+  // On chalkboard paper, ink is drawn as chalk.
+  const chalk = env.chalk ?? env.paper === "chalkboard";
   // Frames last: only an outline and a title, kept clear of pixel erasers and never hidden by what's in them.
   for (const pass of [false, true]) {
-    for (const el of elements) {
+    for (const item of elements) {
+      const el = chalk ? chalkElement(item) : item;
       if ((el.type === "frame") !== pass) continue;
       if (pass && !env.frameLabel) continue;
       if (skip?.has(el.id)) continue;
@@ -672,7 +678,8 @@ export function renderRegion(opts: {
   env: RenderEnv;
   clip?: readonly Point[];
 }): HTMLCanvasElement {
-  const { elements, background, region, scale, env, clip } = opts;
+  const { elements, region, scale, env, clip } = opts;
+  const background = boardBackground(opts.background, env.paper);
   const w = Math.max(1, Math.round(region.w * scale));
   const h = Math.max(1, Math.round(region.h * scale));
 

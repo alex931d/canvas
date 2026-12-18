@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Maximize, Minimize, X } from "lucide-react";
+import { boardBackground } from "@/lib/canvas/chalk";
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { elementBox, slidesOf } from "@/lib/canvas/geometry";
 import {
@@ -133,7 +134,7 @@ export function Presenter({
     const dpr = window.devicePixelRatio || 1;
     const cam = tr.fly!.at(e);
     const canvas = ctx.canvas;
-    ctx.fillStyle = background;
+    ctx.fillStyle = boardBackground(background, env.paper);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Ink on its own layer so pixel erasers only take ink away.

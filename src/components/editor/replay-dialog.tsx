@@ -1,5 +1,6 @@
 "use client";
 
+import { boardBackground } from "@/lib/canvas/chalk";
 import {
   ChevronLeft,
   ChevronRight,
@@ -150,7 +151,7 @@ function Player({
       env,
     });
     const g = c.getContext("2d")!;
-    g.fillStyle = background;
+    g.fillStyle = boardBackground(background, env.paper);
     g.fillRect(0, 0, c.width, c.height);
     const ox = (c.width - pic.width) / 2;
     const oy = (c.height - pic.height) / 2;

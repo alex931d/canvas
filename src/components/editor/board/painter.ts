@@ -4,7 +4,8 @@ import { drawElement, drawElementFx, drawScene, type RenderEnv } from "@/lib/can
 import type { CanvasElement, FrameElement } from "@/lib/canvas/schema";
 import { drawPapers, type BoardPaper } from "@/lib/canvas/paper";
 import type { Point } from "@/lib/canvas/geometry";
-import { drawGuides, type Guides } from "./guides";
+import { drawGridReadout, drawGuides, hasGuides, type GridReadout, type Guides } from "./guides";
+import { boardBackground, chalkElement } from "@/lib/canvas/chalk";
 
 /** The dot grid, as a CSS background (sized and moved with the camera). */
 export const DOTS = "radial-gradient(circle, #d8d1ca 1.1px, transparent 1.3px)";
@@ -22,6 +23,8 @@ export type PaintFrame = {
   guides: Guides;
   guidePointer: Point | null;
   measure: number | null;
+  /** On graph paper: snapped points and their coordinates. */
+  gridReadout: GridReadout | null;
   /** The board's wrapper, whose CSS background is the dot grid. */
   wrap: HTMLElement;
   cam: Camera;
@@ -82,7 +85,8 @@ export class BoardPainter {
     // Dot grid that moves and scales with the camera (on a dotted board).
     let gap = 24 * c.z;
     while (gap < 12) gap *= 4;
-    f.wrap.style.backgroundColor = f.background;
+    const background = boardBackground(f.background, f.paper);
+    f.wrap.style.backgroundColor = background;
     f.wrap.style.backgroundImage = f.paper === "dots" ? DOTS : "none";
     f.wrap.style.backgroundSize = `${gap}px ${gap}px`;
     f.wrap.style.backgroundPosition = `${-c.x * c.z}px ${-c.y * c.z}px`;
@@ -99,7 +103,7 @@ export class BoardPainter {
       pctx.setTransform(dpr * c.z, 0, 0, dpr * c.z, -c.x * c.z * dpr, -c.y * c.z * dpr);
       const view: Rect = { x: c.x, y: c.y, w: w / c.z, h: h / c.z };
       const frames = (f.elements as CanvasElement[]).filter((e): e is FrameElement => e.type === "frame" && !!e.paper && !f.skip.has(e.id));
-      drawPapers(pctx, f.paper, frames, view, 1 / c.z, f.background);
+      drawPapers(pctx, f.paper, frames, view, 1 / c.z, background);
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -119,12 +123,15 @@ export class BoardPainter {
       if (fx) for (const g of fx.ghosts()) drawElementFx(ctx, g.el, f.env, g.state);
     }
     if (this.capturing) return;
-    for (const d of f.peerDrafts) drawElement(ctx, d, f.env);
-    if (f.draft) drawElement(ctx, f.draft, f.env);
+    // Strokes being drawn, as chalk on a chalkboard like the rest.
+    const ink = f.paper === "chalkboard" ? chalkElement : (el: CanvasElement) => el;
+    for (const d of f.peerDrafts) drawElement(ctx, ink(d), f.env);
+    if (f.draft) drawElement(ctx, ink(f.draft), f.env);
 
     const cursors = this.cursors.step(f.overlay.peers, c.z);
     drawOverlays(ctx, { ...f.overlay, px: 1 / c.z, cursors });
-    if (f.guides.ruler || f.guides.protractor) drawGuides(ctx, f.guides, 1 / c.z, f.guidePointer, f.measure);
+    if (hasGuides(f.guides)) drawGuides(ctx, f.guides, 1 / c.z, f.guidePointer, f.measure);
+    if (f.gridReadout) drawGridReadout(ctx, f.gridReadout, 1 / c.z, f.paper === "chalkboard");
   };
 
   /**

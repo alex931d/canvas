@@ -19,6 +19,7 @@ export const BOARD_PAPERS = [
   "lined",
   "grid",
   "graph",
+  "chalkboard",
 ] as const;
 export const FRAME_PAPERS = [
   "lined",
@@ -37,6 +38,7 @@ export const PAPER_LABELS: Record<PaperKind, string> = {
   lined: "Lined",
   grid: "Squares",
   graph: "Graph paper",
+  chalkboard: "Chalkboard",
   cornell: "Cornell notes",
 };
 
@@ -316,7 +318,8 @@ export function drawPapers(
   background: string,
 ) {
   const ink = paperInk(background);
-  if (board && board !== "dots" && board !== "blank")
+  // Chalkboard is the board's colour (src/lib/canvas/chalk.ts), with no lines.
+  if (board && board !== "dots" && board !== "blank" && board !== "chalkboard")
     drawPattern(ctx, board, view, px, ink);
   for (const f of frames) {
     if (!f.paper) continue;

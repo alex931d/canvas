@@ -97,7 +97,23 @@ import { isStencil, STENCILS, type StencilKind } from "@/lib/canvas/stencils";
 import { STENCIL_MIME } from "../stencil-panel";
 import { attachEnds, attachTarget, connectorFixes, detachMoved } from "@/lib/canvas/connectors";
 import { toast } from "@/components/kit";
-import { edgeAt, hitGuide, placeProtractor, placeRuler, turnTo, type Guides, type Protractor, type Ruler } from "./guides";
+import {
+  edgeAt,
+  hasGuides,
+  hitGuide,
+  NO_GUIDES,
+  placeCompass,
+  placeProtractor,
+  placeRuler,
+  placeSetSquare,
+  RULER_UNIT,
+  turnTo,
+  type AnyGuide,
+  type Compass,
+  type GridReadout,
+  type Guides,
+} from "./guides";
+import { coordLabel, graphGridAt, snapLength, snapToGrid, type GraphGrid } from "@/lib/canvas/grid-snap";
 import { GuideButtons } from "./guide-buttons";
 import type { BoardPaper } from "@/lib/canvas/paper";
 import {
@@ -150,6 +166,39 @@ function strokeSpan(points: readonly number[]): number {
 const HOLD_MS = 550;
 const HOLD_SLOP = 5;
 const HOLD_MIN_SIZE = 48;
+
+/** Tools whose ends and corners snap to graph paper. */
+const SNAP_TOOLS = new Set<string>(["line", "arrow", "rect", "ellipse", "shape"]);
+/** Tools that show where they'd start on graph paper. */
+const READOUT_TOOLS = new Set<string>(["pen", "line", "arrow", "rect", "ellipse", "shape"]);
+
+/** The points to label while a line or shape is drawn on graph paper: its ends, or its corners. */
+function readoutOf(d: CanvasElement, grid: GraphGrid): GridReadout | null {
+  const pts =
+    d.type === "line"
+      ? [
+          { x: d.x1, y: d.y1 },
+          { x: d.x2, y: d.y2 },
+        ]
+      : d.type === "rect" || d.type === "ellipse"
+        ? [
+            { x: d.x, y: d.y },
+            { x: d.x + d.w, y: d.y + d.h },
+          ]
+        : [];
+  return pts.length ? { points: pts.map((at) => ({ at, label: coordLabel(at, grid) })) } : null;
+}
+
+/** A pen dot (a stroke no bigger than a few pixels) moved onto the nearest corner of the squares. */
+function snapDot(el: Extract<CanvasElement, { type: "stroke" }>, grid: GraphGrid, z: number) {
+  const b = elementBounds({ ...el, size: 0 });
+  if (Math.max(b.w, b.h) * z > 6) return el;
+  const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  const t = snapToGrid(c, grid);
+  const dx = t.x - c.x,
+    dy = t.y - c.y;
+  return { ...el, points: el.points.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 10) / 10) };
+}
 
 export function Board({
   drawingId,
@@ -365,8 +414,39 @@ export function Board({
   const pointersRef = useRef(new Map<number, Point>());
   const hoverRef = useRef<Point | null>(null);
   // The ruler and protractor (src/components/editor/board/guides.ts): this device's, not the drawing's.
-  const [guides, setGuidesState] = useState<Guides>({ ruler: null, protractor: null });
+  const [guides, setGuidesState] = useState<Guides>(NO_GUIDES);
   const guidesRef = useRef(guides);
+  // Snap to graph paper (src/lib/canvas/grid-snap.ts): this device's choice, on unless switched off.
+  const [snapOn, setSnapOnState] = useState(() => {
+    try {
+      return typeof localStorage === "undefined" || localStorage.getItem("grid-snap") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const setSnapOn = (on: boolean) => {
+    setSnapOnState(on);
+    try {
+      localStorage.setItem("grid-snap", on ? "on" : "off");
+    } catch {
+      /* private mode: just this time */
+    }
+  };
+  /** The graph paper the shape being drawn snaps to, and the coordinates shown. */
+  const drawGridRef = useRef<GraphGrid | null>(null);
+  const gridReadoutRef = useRef<GridReadout | null>(null);
+  /** The graph paper under `p`, when snapping is on. */
+  const gridAt = (p: Point): GraphGrid | null => {
+    if (!snapOn) return null;
+    const frames = elementsRef.current.filter((e): e is FrameElement => e.type === "frame" && !!e.paper);
+    return graphGridAt(p, propsRef.current.paper, frames);
+  };
+  const setReadout = (r: GridReadout | null) => {
+    const was = gridReadoutRef.current;
+    if (JSON.stringify(was) === JSON.stringify(r)) return;
+    gridReadoutRef.current = r;
+    schedulePaint();
+  };
   const setGuides = (g: Guides) => {
     guidesRef.current = g;
     setGuidesState(g);
@@ -435,6 +515,10 @@ export function Board({
       return kanbanFxRef.current;
     },
     frameLabel: (el) => el.title,
+    // On chalkboard paper, ink is drawn as chalk (the painter draws the paper itself).
+    get chalk() {
+      return propsRef.current.paper === "chalkboard";
+    },
     flashcardFlip: (id) => {
       const start = flipsRef.current.get(id);
       if (start === undefined) return null;
@@ -517,6 +601,7 @@ export function Board({
       paper: p.paper ?? "dots",
       guides: guidesRef.current,
       guidePointer: hoverRef.current,
+      gridReadout: gridReadoutRef.current,
       measure:
         inter.kind === "draw" && inter.session.edgeOf === "ruler" && inter.session.draft.type === "stroke"
           ? strokeSpan(inter.session.draft.points)
@@ -1653,6 +1738,10 @@ export function Board({
 
   /** A stroke or shape starting at `p` with the current tool, held over a picture of the scene. */
   const startDrawing = (p: Point, e: React.PointerEvent) => {
+    // On graph paper, lines and shapes start on a corner of the squares.
+    const grid = SNAP_TOOLS.has(tool) && !e.altKey ? gridAt(p) : null;
+    drawGridRef.current = tool === "pen" && !e.altKey ? gridAt(p) : grid;
+    if (grid) p = snapToGrid(p, grid);
     const session = DraftSession.start(tool, p, style, {
       pressure: e.pointerType === "pen" && e.pressure > 0 ? e.pressure : undefined,
       slide: () => nextSlide(elementsRef.current),
@@ -1747,7 +1836,7 @@ export function Board({
     if (pointersRef.current.size === 2 && interRef.current.kind === "guide") {
       const [a, b] = [...pointersRef.current.values()];
       const g = interRef.current;
-      interRef.current = { kind: "guide2", which: g.which, a0: a, b0: b, g0: guidesRef.current[g.which] ?? g.g0 };
+      interRef.current = { kind: "guide2", which: g.which, a0: a, b0: b, g0: (guidesRef.current[g.which] ?? g.g0) as AnyGuide };
       return;
     }
     // Two fingers: pinch-zoom / pan, abandoning whatever the first finger began.
@@ -1771,18 +1860,26 @@ export function Board({
     const p = screenToWorld(sx, sy);
     // The ruler and protractor: a pen starting on an edge runs along it; otherwise they're picked up.
     const g = guidesRef.current;
-    if ((g.ruler || g.protractor) && e.button !== 1 && !spaceRef.current) {
+    if (hasGuides(g) && e.button !== 1 && !spaceRef.current) {
       const px = 1 / camRef.current.z;
       const fingerPans = pen.verdict === "pan";
-      const edge = tool === "pen" && !readOnly && !fingerPans ? edgeAt(g, p, px) : null;
+      // Knobs and buttons first; then a pen on an edge draws along it; otherwise the guide is picked up.
+      const hit = hitGuide(g, p, px);
+      const control = hit && hit.part !== "body" && hit.part !== "pencil";
+      const edge = !control && tool === "pen" && !readOnly && !fingerPans ? edgeAt(g, p, px) : null;
       if (edge && startDrawing(p, e)) {
         const inter = interRef.current;
         if (inter.kind === "draw") inter.session.alongEdge(edge.project, edge.of);
         return;
       }
-      const hit = hitGuide(g, p, px);
+      if (hit?.part === "swap" && g.setSquare) {
+        // The set square's button: 45° or 30°–60°.
+        setGuides({ ...g, setSquare: { ...g.setSquare, shape: g.setSquare.shape === "45" ? "30-60" : "45" } });
+        return;
+      }
       if (hit) {
-        interRef.current = { kind: "guide", which: hit.kind, part: hit.part, start: p, g0: g[hit.kind]! };
+        const part = hit.part === "pencil" ? "radius" : hit.part;
+        interRef.current = { kind: "guide", which: hit.kind, part, start: p, g0: g[hit.kind]! };
         setCursor("grabbing");
         return;
       }
@@ -1938,14 +2035,39 @@ export function Board({
         } else {
           setCursor(toolCursor());
         }
+        // On graph paper: where a line, shape or dot would start.
+        if (READOUT_TOOLS.has(tool) && !readOnly && !e.altKey) {
+          const grid = gridAt(p);
+          setReadout(grid ? { points: [{ at: snapToGrid(p, grid), label: coordLabel(snapToGrid(p, grid), grid) }] } : null);
+        } else setReadout(null);
         if (tool === "eraser") schedulePaint();
         return;
       }
       case "guide": {
         const g0 = inter.g0;
-        let next: Ruler | Protractor;
-        if (inter.part === "body") {
-          next = { ...g0, x: g0.x + p.x - inter.start.x, y: g0.y + p.y - inter.start.y };
+        let next: AnyGuide;
+        if (inter.part === "radius") {
+          // The compass's pencil end: its distance from the needle is the radius.
+          const c = g0 as Compass;
+          let r = Math.hypot(p.x - c.x, p.y - c.y);
+          const grid = e.altKey ? null : gridAt({ x: c.x, y: c.y });
+          if (grid) r = snapLength(r);
+          else {
+            // Lands on tenths of the ruler's unit when close.
+            const tenth = RULER_UNIT / 10;
+            const near = Math.max(tenth, Math.round(r / tenth) * tenth);
+            if (Math.abs(near - r) <= 4 / camRef.current.z) r = near;
+          }
+          next = { ...c, r: Math.max(RULER_UNIT / 4, r), angle: Math.atan2(p.y - c.y, p.x - c.x) };
+        } else if (inter.part === "body") {
+          let x = g0.x + p.x - inter.start.x;
+          let y = g0.y + p.y - inter.start.y;
+          // The compass's needle goes on a corner of graph paper.
+          if (inter.which === "compass" && !e.altKey) {
+            const grid = gridAt({ x, y });
+            if (grid) ({ x, y } = snapToGrid({ x, y }, grid));
+          }
+          next = { ...g0, x, y };
         } else {
           const a0 = Math.atan2(inter.start.y - g0.y, inter.start.x - g0.x);
           const a1 = Math.atan2(p.y - g0.y, p.x - g0.x);
@@ -2001,7 +2123,9 @@ export function Board({
             holdScene();
           }
         } else {
-          session.reshape(p, e.shiftKey, style.frameAspect);
+          const grid = drawGridRef.current;
+          session.reshape(grid && !e.altKey ? snapToGrid(p, grid) : p, e.shiftKey, style.frameAspect);
+          if (grid) setReadout(readoutOf(session.draft, grid));
         }
         onDraft?.(session.draft);
         break;
@@ -2109,12 +2233,17 @@ export function Board({
     clearHold();
     painter.release();
     if (inter.kind === "draw") onDraft?.(null);
+    const drawGrid = drawGridRef.current;
+    drawGridRef.current = null;
+    setReadout(null);
 
     if (!cancelled) {
       switch (inter.kind) {
         case "draw": {
           let el = inter.session.finish(camRef.current.z, (at) => frameAround(at, null));
           if (!el) break;
+          // A dot on graph paper goes on the nearest corner of the squares.
+          if (el.type === "stroke" && drawGrid) el = snapDot(el, drawGrid, camRef.current.z);
           if (el.type === "line") el = attachEnds(el, elementsRef.current, ATTACH_SLOP / camRef.current.z);
           if (el.type === "graph") {
             dispatch({ type: "add", elements: [el] });
@@ -2714,6 +2843,8 @@ export function Board({
         onFitSelection={selected.length ? () => zoomToRect(selectionBox(selected), 4) : undefined}
         paper={paper ?? "dots"}
         onPaper={readOnly ? undefined : onPaperChange}
+        snap={snapOn}
+        onSnap={setSnapOn}
         extra={
           <GuideButtons
             guides={guides}
@@ -2721,10 +2852,17 @@ export function Board({
               const g = guidesRef.current;
               const c = camRef.current;
               const center = c.toWorld(viewport.w / 2, viewport.h / 2);
-              setGuides({
-                ...g,
-                [kind]: g[kind] ? null : kind === "ruler" ? placeRuler(center, viewport.w, c.z) : placeProtractor(center, c.z),
-              });
+              const place = {
+                ruler: () => placeRuler(center, viewport.w, c.z),
+                protractor: () => placeProtractor(center, c.z),
+                setSquare: () => placeSetSquare(center, viewport.w, c.z),
+                compass: () => {
+                  // On graph paper, the needle starts on a corner of the squares.
+                  const grid = gridAt(center);
+                  return placeCompass(grid ? snapToGrid(center, grid) : center, c.z);
+                },
+              }[kind];
+              setGuides({ ...g, [kind]: g[kind] ? null : place() });
             }}
           />
         }

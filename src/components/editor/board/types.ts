@@ -1,7 +1,7 @@
 import type { WritingLine } from "@/lib/canvas/replay";
 import type { StencilKind } from "@/lib/canvas/stencils";
 import type { ReadBlock } from "@/lib/canvas/page";
-import type { GuideKind, Protractor, Ruler } from "./guides";
+import type { AnyGuide, GuideKind, GuidePart } from "./guides";
 import type { Point, Rect } from "@/lib/canvas/geometry";
 import type { CanvasElement, CodeLang, LabSim, MathElement, TextElement, LineElement } from "@/lib/canvas/schema";
 import type { FigurePart } from "@/lib/math/figures";
@@ -101,10 +101,10 @@ export type Interaction =
   | { kind: "none" }
   | { kind: "pan"; sx: number; sy: number; cam0: Camera }
   | { kind: "pinch"; dist0: number; mid0: Point; cam0: Camera }
-  /** Moving or turning the ruler or protractor (src/components/editor/board/guides.ts). */
-  | { kind: "guide"; which: GuideKind; part: "body" | "turn"; start: Point; g0: Ruler | Protractor }
+  /** Moving or turning a guide, or setting the compass's radius (src/components/editor/board/guides.ts). */
+  | { kind: "guide"; which: GuideKind; part: GuidePart; start: Point; g0: AnyGuide }
   /** Two fingers on a guide: it moves and turns with them. */
-  | { kind: "guide2"; which: GuideKind; a0: Point; b0: Point; g0: Ruler | Protractor }
+  | { kind: "guide2"; which: GuideKind; a0: Point; b0: Point; g0: AnyGuide }
   | { kind: "draw"; session: DraftSession }
   | { kind: "erase" }
   | { kind: "move"; start: Point; originals: CanvasElement[]; moved: boolean; click: ClickAction | null }

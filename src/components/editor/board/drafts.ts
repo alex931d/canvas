@@ -1,5 +1,6 @@
 import { rectFromPoints, type Point, type Rect } from "@/lib/canvas/geometry";
 import type { CanvasElement, FrameElement, GraphElement } from "@/lib/canvas/schema";
+import type { GuideKind } from "./guides";
 import { polygonPoints, straighten, toPoints, type Straightened } from "@/lib/canvas/straighten";
 import { FRAME_ASPECTS, GRAPH_COLORS, type Style, type Tool } from "../tools";
 import { clamp, MAX_STROKE_COORDS, newId, randomSeed, round1, round2 } from "./util";
@@ -18,13 +19,13 @@ export class DraftSession {
   straightened: Straightened["kind"] | null = null;
   /** Set when a shape was snapped that shouldn't follow the pointer any more. */
   private frozen = false;
-  /** Drawing along the ruler's or protractor's edge: each point is pulled onto it. */
+  /** Drawing along a guide's edge (or around the compass): each point is pulled onto it. */
   private edge: ((q: Point) => Point) | null = null;
   /** Which guide the stroke runs along. */
-  edgeOf: "ruler" | "protractor" | null = null;
+  edgeOf: GuideKind | null = null;
 
   /** Run this stroke along a guide's edge from now on (its points so far are moved onto it). */
-  alongEdge(project: (q: Point) => Point, of: "ruler" | "protractor") {
+  alongEdge(project: (q: Point) => Point, of: GuideKind) {
     const d = this.draft;
     if (d.type !== "stroke") return;
     this.edge = project;

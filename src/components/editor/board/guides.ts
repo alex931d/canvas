@@ -1,11 +1,14 @@
 import type { Point } from "@/lib/canvas/geometry";
 
 /*
- * A ruler and a protractor lying on the board, like real ones on paper:
- * in world units (they zoom with the drawing), moved by dragging them with
- * a finger or the mouse, turned with two fingers or their round handle.
- * A pen stroke that starts on an edge runs along it: straight along the
- * ruler, around the protractor's arc or along its base.
+ * A ruler, a protractor, a set square and a compass lying on the board,
+ * like real ones on paper: in world units (they zoom with the drawing),
+ * moved by dragging them with a finger or the mouse, turned with two
+ * fingers or their round handle. A pen stroke that starts on an edge runs
+ * along it: straight along the ruler or any side of the set square, around
+ * the protractor's arc or along its base, and around the compass's circle
+ * (an arc as long as you draw). The compass's needle is moved by dragging
+ * it; its pencil end sets the radius.
  *
  * Only this device sees them: they're tools in your hand, not part of the
  * drawing.
@@ -19,9 +22,23 @@ export type Ruler = {
   width: number;
 };
 export type Protractor = { x: number; y: number; angle: number; r: number };
-export type Guides = { ruler: Ruler | null; protractor: Protractor | null };
+/** A set square: (x, y) is its right angle; one side runs along `angle`, the other at right angles to it. */
+export type SetSquare = { x: number; y: number; angle: number; size: number; shape: "45" | "30-60" };
+/** A compass: its needle at (x, y), its pencil `r` away in the direction `angle`. */
+export type Compass = { x: number; y: number; angle: number; r: number };
+export type Guides = { ruler: Ruler | null; protractor: Protractor | null; setSquare: SetSquare | null; compass: Compass | null };
 export type GuideKind = keyof Guides;
-export type GuideHit = { kind: GuideKind; part: "body" | "turn" };
+export type AnyGuide = Ruler | Protractor | SetSquare | Compass;
+/**
+ * body: move it; turn: turn it; radius: the compass's radius knob; pencil:
+ * the compass's pencil tip (a pen there draws, anything else sets the
+ * radius); swap: the set square's 45° / 30°–60° button.
+ */
+export type GuidePart = "body" | "turn" | "radius" | "pencil" | "swap";
+export type GuideHit = { kind: GuideKind; part: GuidePart };
+
+export const NO_GUIDES: Guides = { ruler: null, protractor: null, setSquare: null, compass: null };
+export const hasGuides = (g: Guides) => !!(g.ruler || g.protractor || g.setSquare || g.compass);
 
 /** The ruler's numbered unit, in world units (a graph-paper square is 24). */
 export const RULER_UNIT = 40;
@@ -50,19 +67,79 @@ export function placeRuler(center: Point, viewW: number, z: number): Ruler {
 export function placeProtractor(center: Point, z: number): Protractor {
   return { x: center.x, y: center.y + 90 / z, angle: 0, r: 170 / z };
 }
+export function placeSetSquare(center: Point, viewW: number, z: number): SetSquare {
+  const size = Math.min(viewW * 0.3, 360) / z;
+  // Its right angle down and to the left of the middle, so it sits in the middle.
+  return { x: center.x - size / 3, y: center.y + size / 3, angle: 0, size, shape: "45" };
+}
+export function placeCompass(center: Point, z: number): Compass {
+  // Three of the ruler's units, unless that's tiny or huge on screen; then about 140 px, to a tenth.
+  const tenth = RULER_UNIT / 10;
+  const r = 3 * RULER_UNIT * z >= 60 && 3 * RULER_UNIT * z <= 400 ? 3 * RULER_UNIT : Math.max(tenth, Math.round(140 / z / tenth) * tenth);
+  // Beside the middle, so it doesn't land on a set square taken out with it.
+  return { x: center.x + 160 / z, y: center.y, angle: 0, r };
+}
 
-/** The ruler's turning knob (at its right end) and the protractor's (at the top of the arc), in world units. */
-export function turnKnob(
-  kind: GuideKind,
-  g: Ruler | Protractor,
-  px: number,
-): Point {
+/** The set square's corners in its own frame: the right angle, the end of the side along it, the end of the upright side. */
+export function setSquareCorners(s: SetSquare): { a: Point; b: Point; c: Point } {
+  const up = s.shape === "45" ? s.size : s.size / Math.sqrt(3);
+  return { a: { x: 0, y: 0 }, b: { x: s.size, y: 0 }, c: { x: 0, y: -up } };
+}
+
+/** Where the compass's pencil is. */
+export function compassPencil(c: Compass): Point {
+  return { x: c.x + Math.cos(c.angle) * c.r, y: c.y + Math.sin(c.angle) * c.r };
+}
+
+/** Where the compass's arms meet: off to the side of the line from needle to pencil. */
+function compassHinge(c: Compass, px: number): Point {
+  const lift = Math.max(c.r * 0.42, 34 * px);
+  return world({ x: c.r / 2, y: -lift }, c);
+}
+
+/** The nearest point to `p` on the segment from `a` to `b`, and how far away it is. */
+function onSegment(p: Point, a: Point, b: Point): { q: Point; d: number } {
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
+  const q = { x: a.x + dx * t, y: a.y + dy * t };
+  return { q, d: Math.hypot(p.x - q.x, p.y - q.y) };
+}
+
+/**
+ * A guide's knob, in world units: the ruler's turning knob (at its right
+ * end), the protractor's (at the top of the arc), the set square's (out
+ * from its long side), and the compass's radius knob (past the pencil).
+ */
+export function turnKnob(kind: GuideKind, g: AnyGuide, px: number): Point {
   if (kind === "ruler") {
     const r = g as Ruler;
     return world({ x: r.length / 2 + 22 * px, y: 0 }, r);
   }
+  if (kind === "setSquare") {
+    const s = g as SetSquare;
+    const { b, c } = setSquareCorners(s);
+    // Out from the middle of the long side.
+    const mx = (b.x + c.x) / 2,
+      my = (b.y + c.y) / 2;
+    const nx = -c.y,
+      ny = b.x; // perpendicular, pointing away from the right angle
+    const n = Math.hypot(nx, ny) || 1;
+    return world({ x: mx + (nx / n) * 24 * px, y: my - (ny / n) * 24 * px }, s);
+  }
+  if (kind === "compass") {
+    const c = g as Compass;
+    return world({ x: c.r + 24 * px, y: 0 }, c);
+  }
   const p = g as Protractor;
   return world({ x: 0, y: -p.r - 22 * px }, p);
+}
+
+/** The set square's 45° / 30°–60° button: its middle, in its own frame. */
+function swapButton(s: SetSquare): Point {
+  const { b, c } = setSquareCorners(s);
+  return { x: b.x / 3.2, y: c.y / 3.2 };
 }
 
 /** What part of a guide is at `p` (`px`: one CSS pixel in world units). The protractor lies on top. */
@@ -71,13 +148,31 @@ export function hitGuide(
   p: Point,
   px: number,
 ): GuideHit | null {
-  for (const kind of ["protractor", "ruler"] as const) {
+  for (const kind of ["compass", "setSquare", "protractor", "ruler"] as const) {
     const g = guides[kind];
     if (!g) continue;
     const k = turnKnob(kind, g, px);
     if (Math.hypot(p.x - k.x, p.y - k.y) <= (TURN_KNOB + 6) * px)
-      return { kind, part: "turn" };
+      return { kind, part: kind === "compass" ? "radius" : "turn" };
     const q = local(p, g);
+    if (kind === "compass") {
+      const c = g as Compass;
+      // The needle, the pencil, and the arms between them.
+      const hinge = compassHinge(c, px);
+      const pencil = compassPencil(c);
+      if (Math.hypot(p.x - c.x, p.y - c.y) <= 16 * px) return { kind, part: "body" };
+      if (Math.hypot(p.x - pencil.x, p.y - pencil.y) <= 12 * px) return { kind, part: "pencil" };
+      if (onSegment(p, c, hinge).d <= 9 * px || onSegment(p, hinge, pencil).d <= 9 * px) return { kind, part: "body" };
+      continue;
+    }
+    if (kind === "setSquare") {
+      const s = g as SetSquare;
+      const { b, c } = setSquareCorners(s);
+      const w = swapButton(s);
+      if (Math.abs(q.x - w.x) <= 38 * px && Math.abs(q.y - w.y) <= 13 * px) return { kind, part: "swap" };
+      if (q.x >= 0 && q.y <= 0 && q.x / b.x + q.y / c.y <= 1) return { kind, part: "body" };
+      continue;
+    }
     if (kind === "ruler") {
       const r = g as Ruler;
       if (Math.abs(q.x) <= r.length / 2 && Math.abs(q.y) <= r.width / 2)
@@ -102,6 +197,39 @@ export function edgeAt(
   px: number,
 ): { of: GuideKind; project: (q: Point) => Point } | null {
   const snap = EDGE_SNAP * px;
+  const cp = guides.compass;
+  if (cp) {
+    // Around the compass's circle: the pencil goes round the needle.
+    const d = Math.hypot(p.x - cp.x, p.y - cp.y);
+    if (Math.abs(d - cp.r) <= snap) {
+      return {
+        of: "compass",
+        project: (w) => {
+          const a = Math.atan2(w.y - cp.y, w.x - cp.x);
+          return { x: cp.x + Math.cos(a) * cp.r, y: cp.y + Math.sin(a) * cp.r };
+        },
+      };
+    }
+  }
+  const sq = guides.setSquare;
+  if (sq) {
+    // Along whichever side it starts at (from inside it, the nearest side).
+    const { a, b, c } = setSquareCorners(sq);
+    const q = local(p, sq);
+    const sides: [Point, Point][] = [
+      [a, b],
+      [a, c],
+      [b, c],
+    ];
+    const near = sides.map(([u, v]) => ({ u, v, ...onSegment(q, u, v) })).sort((m, n) => m.d - n.d)[0];
+    const insideIt = q.x >= 0 && q.y <= 0 && q.x / b.x + q.y / c.y <= 1;
+    if (near.d <= snap || insideIt) {
+      return {
+        of: "setSquare",
+        project: (w) => world(onSegment(local(w, sq), near.u, near.v).q, sq),
+      };
+    }
+  }
   const pr = guides.protractor;
   if (pr) {
     const q = local(p, pr);
@@ -291,9 +419,188 @@ export function drawGuides(
     ctx.restore();
     knob(ctx, turnKnob("protractor", pr, px), px);
   }
+  if (guides.setSquare) drawSetSquare(ctx, guides.setSquare, px, font);
+  if (guides.compass) drawCompass(ctx, guides.compass, px, font);
 }
 
-function knob(ctx: Ctx, at: Point, px: number) {
+type Font = (size: number, weight?: number) => string;
+
+function drawSetSquare(ctx: Ctx, sq: SetSquare, px: number, font: Font) {
+  const { b, c } = setSquareCorners(sq);
+  ctx.save();
+  ctx.translate(sq.x, sq.y);
+  ctx.rotate(sq.angle);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
+  ctx.strokeStyle = "rgba(39, 124, 120, 0.9)";
+  ctx.lineWidth = 1.5 * px;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(b.x, 0);
+  ctx.lineTo(0, c.y);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // A cut-out in the middle, like a real one.
+  ctx.beginPath();
+  ctx.moveTo(b.x * 0.22, c.y * 0.12);
+  ctx.lineTo(b.x * 0.62, c.y * 0.12);
+  ctx.lineTo(b.x * 0.22, c.y * 0.52);
+  ctx.closePath();
+  ctx.strokeStyle = "rgba(39, 124, 120, 0.45)";
+  ctx.stroke();
+  // Ruler ticks along both short sides, numbered along the bottom.
+  ctx.strokeStyle = "rgba(32, 31, 36, 0.7)";
+  ctx.lineWidth = px;
+  const tenth = RULER_UNIT / 10;
+  const showTenths = tenth / px >= 4;
+  ctx.beginPath();
+  for (let x = 0, i = 0; x <= b.x; x += tenth, i++) {
+    if (!showTenths && i % 5 !== 0) continue;
+    const len = (i % 10 === 0 ? 12 : i % 5 === 0 ? 8 : 4) * px;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, -len);
+  }
+  for (let y = 0, i = 0; y <= -c.y; y += tenth, i++) {
+    if (!showTenths && i % 5 !== 0) continue;
+    const len = (i % 10 === 0 ? 12 : i % 5 === 0 ? 8 : 4) * px;
+    ctx.moveTo(0, -y);
+    ctx.lineTo(len, -y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(32, 31, 36, 0.75)";
+  ctx.font = font(10);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "bottom";
+  const every = Math.max(1, Math.ceil((24 * px) / RULER_UNIT));
+  for (let n = every; n * RULER_UNIT <= b.x - 30 * px; n += every) ctx.fillText(String(n), n * RULER_UNIT, -14 * px);
+  // The angles in the corners.
+  ctx.font = font(11, 700);
+  ctx.fillStyle = "rgba(39, 124, 120, 0.95)";
+  const [atB, atC] = sq.shape === "45" ? ["45°", "45°"] : ["30°", "60°"];
+  ctx.textAlign = "right";
+  ctx.textBaseline = "bottom";
+  ctx.fillText(atB, b.x - 34 * px, -4 * px);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.fillText(atC, 4 * px, c.y + 30 * px);
+  ctx.fillText("90°", 16 * px, -30 * px);
+  // The button that swaps its shape.
+  const w = swapButton(sq);
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "rgba(39, 124, 120, 0.9)";
+  ctx.beginPath();
+  ctx.roundRect(w.x - 38 * px, w.y - 12 * px, 76 * px, 24 * px, 12 * px);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#277c78";
+  ctx.font = font(11, 700);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  // What a tap turns it into.
+  ctx.fillText(sq.shape === "45" ? "30°–60°" : "45°", w.x, w.y, 70 * px);
+  ctx.restore();
+  knob(ctx, turnKnob("setSquare", sq, px), px);
+}
+
+function drawCompass(ctx: Ctx, cp: Compass, px: number, font: Font) {
+  const pencil = compassPencil(cp);
+  const hinge = compassHinge(cp, px);
+  ctx.save();
+  // Where it will draw: the whole circle, faint.
+  ctx.strokeStyle = "rgba(39, 124, 120, 0.45)";
+  ctx.lineWidth = px;
+  ctx.setLineDash([6 * px, 6 * px]);
+  ctx.beginPath();
+  ctx.arc(cp.x, cp.y, cp.r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // The arms.
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "rgba(39, 124, 120, 0.95)";
+  ctx.lineWidth = 7 * px;
+  ctx.beginPath();
+  ctx.moveTo(cp.x, cp.y);
+  ctx.lineTo(hinge.x, hinge.y);
+  ctx.lineTo(pencil.x, pencil.y);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = 3 * px;
+  ctx.stroke();
+  // The hinge, the needle and the pencil's tip.
+  ctx.fillStyle = "#277c78";
+  ctx.beginPath();
+  ctx.arc(hinge.x, hinge.y, 8 * px, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#277c78";
+  ctx.lineWidth = 2 * px;
+  ctx.beginPath();
+  ctx.arc(cp.x, cp.y, 7 * px, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#201f24";
+  ctx.beginPath();
+  ctx.arc(cp.x, cp.y, 2 * px, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#c94736";
+  ctx.beginPath();
+  ctx.arc(pencil.x, pencil.y, 5 * px, 0, Math.PI * 2);
+  ctx.fill();
+  // The radius, in the ruler's units, on a pill above the hinge.
+  ctx.font = font(12, 700);
+  const label = `r = ${(cp.r / RULER_UNIT).toFixed(1)}`;
+  const lw = ctx.measureText(label).width + 14 * px;
+  const lx = hinge.x - lw / 2;
+  const ly = hinge.y - 34 * px;
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "rgba(39, 124, 120, 0.9)";
+  ctx.lineWidth = px;
+  ctx.beginPath();
+  ctx.roundRect(lx, ly, lw, 20 * px, 10 * px);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#277c78";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, hinge.x, ly + 10 * px);
+  ctx.restore();
+  knob(ctx, turnKnob("compass", cp, px), px, "radius");
+}
+
+/** Snapped points on graph paper, and what to label them (their coordinates). */
+export type GridReadout = { points: { at: Point; label: string }[] };
+
+/** A small cross at each snapped point with its coordinates beside it. */
+export function drawGridReadout(ctx: Ctx, r: GridReadout, px: number, dark: boolean) {
+  ctx.save();
+  ctx.font = `700 ${12 * px}px "Public Sans", ui-sans-serif, system-ui, sans-serif`;
+  ctx.textBaseline = "middle";
+  for (const { at, label } of r.points) {
+    ctx.strokeStyle = "#c94736";
+    ctx.lineWidth = 1.5 * px;
+    ctx.beginPath();
+    ctx.moveTo(at.x - 6 * px, at.y);
+    ctx.lineTo(at.x + 6 * px, at.y);
+    ctx.moveTo(at.x, at.y - 6 * px);
+    ctx.lineTo(at.x, at.y + 6 * px);
+    ctx.stroke();
+    const w = ctx.measureText(label).width + 12 * px;
+    const x = at.x + 10 * px;
+    const y = at.y - 16 * px;
+    ctx.fillStyle = dark ? "rgba(20, 28, 25, 0.88)" : "rgba(255, 255, 255, 0.92)";
+    ctx.strokeStyle = "rgba(201, 71, 54, 0.6)";
+    ctx.lineWidth = px;
+    ctx.beginPath();
+    ctx.roundRect(x, y - 10 * px, w, 20 * px, 10 * px);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = dark ? "#f1eee4" : "#201f24";
+    ctx.fillText(label, x + 6 * px, y);
+  }
+  ctx.restore();
+}
+
+function knob(ctx: Ctx, at: Point, px: number, kind: "turn" | "radius" = "turn") {
   ctx.save();
   ctx.beginPath();
   ctx.arc(at.x, at.y, TURN_KNOB * px, 0, Math.PI * 2);
@@ -302,9 +609,21 @@ function knob(ctx: Ctx, at: Point, px: number) {
   ctx.lineWidth = 1.5 * px;
   ctx.fill();
   ctx.stroke();
-  // a turning arrow
   ctx.beginPath();
-  ctx.arc(at.x, at.y, 6 * px, -Math.PI * 0.9, Math.PI * 0.55);
+  if (kind === "radius") {
+    // in and out arrows: drag to change the radius
+    ctx.moveTo(at.x - 6 * px, at.y);
+    ctx.lineTo(at.x + 6 * px, at.y);
+    ctx.moveTo(at.x - 3 * px, at.y - 3 * px);
+    ctx.lineTo(at.x - 6 * px, at.y);
+    ctx.lineTo(at.x - 3 * px, at.y + 3 * px);
+    ctx.moveTo(at.x + 3 * px, at.y - 3 * px);
+    ctx.lineTo(at.x + 6 * px, at.y);
+    ctx.lineTo(at.x + 3 * px, at.y + 3 * px);
+  } else {
+    // a turning arrow
+    ctx.arc(at.x, at.y, 6 * px, -Math.PI * 0.9, Math.PI * 0.55);
+  }
   ctx.stroke();
   ctx.restore();
 }
