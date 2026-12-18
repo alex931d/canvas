@@ -24,13 +24,24 @@ export function secureCookies() {
 }
 
 /** Pages anyone can open without a session cookie… */
-export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/terms", "/forgot-password", "/local", "/tools", "/guides", "/assistants", "/courses", "/sitemap.xml", "/robots.txt", "/offline", "/boards"];
+export const PUBLIC_PATHS = ["/login", "/signup", "/welcome", "/pricing", "/terms", "/forgot-password", "/local", "/tools", "/guides", "/assistants", "/courses", "/sitemap.xml", "/robots.txt", "/llms.txt", "/offline", "/boards"];
 /**
  * …and everything under these (password reset links, Google sign-in and its
  * return, drawings kept in this browser: the free plan needs no account, and
  * the pricing page's feature videos in public/features).
  */
 export const PUBLIC_PREFIXES = ["/reset-password/", "/login/google", "/local/", "/features/", "/covers/", "/pixel/", "/lua/", "/tools/", "/guides/", "/courses/", "/certificates/", "/boards/", "/handin/", "/unsubscribe/"];
+
+/**
+ * The parts of the site that need an account. Signed out, these go to the
+ * login page; any other address that isn't a page gets a real 404 (not the
+ * login page, which search engines would see as many copies of one page).
+ */
+export const PRIVATE_PREFIXES = ["/drawings", "/settings", "/admin", "/workspaces", "/study", "/goals", "/learn", "/join", "/membership", "/verify-email"];
+
+export function isPrivatePath(path: string) {
+  return PRIVATE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}
 
 export function isPublicPath(path: string) {
   return PUBLIC_PATHS.includes(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix));

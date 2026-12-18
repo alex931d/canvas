@@ -16,6 +16,7 @@ import { CoverBanner } from "@/components/space/page-header";
 import { COURSES, courseById, courseSize } from "@/lib/learn/catalog";
 import { COURSE_PRICE } from "@/lib/learn/types";
 import { coverUrl } from "@/lib/space/shared";
+import { JsonLd, ORGANIZATION, siteUrl } from "@/components/seo/json-ld";
 
 /** A course's public page: what it covers, lesson by lesson, and how to start. */
 
@@ -31,6 +32,7 @@ export async function generateMetadata({
   return {
     title: `${course.title} course`,
     description: `${course.blurb} ${courseSize(course)}, ${COURSE_PRICE} once, no membership needed. The first lesson is free.`,
+    alternates: { canonical: `/courses/${course.id}` },
   };
 }
 
@@ -61,6 +63,20 @@ export default async function PublicCoursePage({
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Course",
+          name: course.title,
+          description: course.blurb,
+          url: siteUrl(`/courses/${course.id}`),
+          provider: ORGANIZATION,
+          inLanguage: "en",
+          isAccessibleForFree: false,
+          offers: { "@type": "Offer", category: "Paid", price: COURSE_PRICE.replace(/[^\d.]/g, ""), priceCurrency: "USD" },
+          hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online" },
+        }}
+      />
       <SiteHeader
         current="courses"
         account={
