@@ -2,6 +2,7 @@
 // their edges, and reading angles. Run: npx tsx e2e/test-guides.ts
 import {
   edgeAt,
+  NO_GUIDES,
   hitGuide,
   protractorAngle,
   turnTo,
@@ -19,7 +20,7 @@ function check(label: string, cond: boolean, extra = "") {
 const near = (a: number, b: number, eps = 0.01) => Math.abs(a - b) < eps;
 
 const ruler = { x: 0, y: 0, angle: 0, length: 400, width: 80 };
-const g: Guides = { ruler, protractor: null };
+const g: Guides = { ...NO_GUIDES, ruler };
 check(
   "the ruler's body is picked up",
   hitGuide(g, { x: 100, y: 10 }, 1)?.part === "body",
@@ -48,6 +49,7 @@ check("far from the ruler, no edge", edgeAt(g, { x: 0, y: 300 }, 1) === null);
 
 // Turned 90°: the edges are upright.
 const turned: Guides = {
+  ...NO_GUIDES,
   ruler: { ...ruler, angle: Math.PI / 2 },
   protractor: null,
 };
@@ -62,7 +64,7 @@ check("…and the point slides along it", near(q.y, 120));
 
 // Protractor
 const pr = { x: 0, y: 0, angle: 0, r: 200 };
-const gp: Guides = { ruler: null, protractor: pr };
+const gp: Guides = { ...NO_GUIDES, protractor: pr };
 check(
   "the right end of the base reads 0°",
   protractorAngle(pr, { x: 100, y: 0 }) === 0,
@@ -88,7 +90,7 @@ check(
 );
 check(
   "the protractor sits on top of the ruler",
-  hitGuide({ ruler, protractor: pr }, { x: 0, y: -10 }, 1)?.kind ===
+  hitGuide({ ...NO_GUIDES, ruler, protractor: pr }, { x: 0, y: -10 }, 1)?.kind ===
     "protractor",
 );
 

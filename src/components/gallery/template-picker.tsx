@@ -25,7 +25,8 @@ function usePreviews(open: boolean) {
             background: data.background,
             region,
             scale,
-            env: { getImage: () => null },
+            // paper: null draws frames' own paper (the axes' graph paper).
+            env: { getImage: () => null, paper: null },
           }).toDataURL("image/png"),
         );
       } catch {
@@ -38,7 +39,8 @@ function usePreviews(open: boolean) {
 
 /**
  * Choose how a new board starts: blank, or laid out as Cornell notes, a
- * problem set, a proof, a lab report or a week planner.
+ * problem set, a proof, a lab report, a week planner, coordinate axes, the
+ * unit circle or the periodic table.
  */
 export function TemplatePicker({
   open,
