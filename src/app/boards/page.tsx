@@ -11,7 +11,7 @@ import {
   SiteFooter,
   SiteHeader,
 } from "@/components/landing/site-chrome";
-import { galleryBoards, gallerySubjects } from "@/lib/boards/published";
+import { galleryBoards, gallerySubjects, hasListedBoards } from "@/lib/boards/published";
 import { cn } from "@/lib/utils";
 
 /*
@@ -19,11 +19,23 @@ import { cn } from "@/lib/utils";
  * or most viewed, searched by words and filtered by subject.
  */
 
-export const metadata: Metadata = {
-  title: "Study guides",
-  description:
-    "Free study guides, mind maps and notes made on Studiables: open one, look around, and copy it into your own boards.",
-};
+/**
+ * Indexed only once there are guides to show, and only the plain gallery:
+ * an empty page, a search or a later page would just be thin copies of it.
+ */
+export async function generateMetadata({ searchParams }: PageProps<"/boards">): Promise<Metadata> {
+  await io();
+  const sp = await searchParams;
+  const filtered = Boolean(sp.q || sp.subject || sp.sort || (sp.page && sp.page !== "1"));
+  const listed = !filtered && (await hasListedBoards().catch(() => false));
+  return {
+    title: "Study guides",
+    description:
+      "Free study guides, mind maps and notes made on Studiables: open one, look around, and copy it into your own boards.",
+    alternates: { canonical: "/boards" },
+    ...(!listed ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 const chip =
   "rounded-full border px-3 py-1.5 text-sm font-semibold hover:border-grey-900";

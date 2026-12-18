@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, isPublicPath, secureCookies } from "@/lib/auth/constants";
+import { SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, isPrivatePath, isPublicPath, secureCookies } from "@/lib/auth/constants";
 
 /**
  * Runs before every request (see `config.matcher`):
@@ -10,8 +10,9 @@ import { SESSION_COOKIE, SESSION_COOKIE_MAX_AGE, isPublicPath, secureCookies } f
  *    in production). Server Actions also get Next.js's own check. The
  *    Stripe webhook is exempt: it's verified by Stripe's signature.
  * 2. Optimistic routing on the cookie alone: "/" without a session cookie
- *    shows the landing page (/welcome) instead of the drawings; other pages
- *    without one go to /login. Every page, action and route still validates
+ *    shows the landing page (/welcome) instead of the drawings; the parts of
+ *    the site that need an account (PRIVATE_PREFIXES) go to /login, and any
+ *    other address is left to the app, so a missing page is a real 404. Every page, action and route still validates
  *    the session against the database.
  * 3. Keeps the cookie alive: re-sets it on page loads so active users stay
  *    signed in (Lucia's Next.js notes). Expiry itself is decided server-side.
@@ -77,7 +78,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(welcome);
   }
 
-  if (!token && !isPublic && !isApi) {
+  if (!token && !isPublic && !isApi && isPrivatePath(path)) {
     const login = new URL("/login", request.url);
     login.searchParams.set("next", path + nextUrl.search);
     return NextResponse.redirect(login);

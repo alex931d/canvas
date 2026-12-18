@@ -14,6 +14,8 @@ import { ServiceWorker } from "@/components/offline/service-worker";
 import { THEME_SCRIPT } from "@/lib/theme-script";
 
 export const metadata: Metadata = {
+  // Absolute canonical and social links in production (APP_URL); relative ones otherwise.
+  ...(process.env.APP_URL ? { metadataBase: new URL(process.env.APP_URL) } : {}),
   title: { default: "Studiables", template: "%s · Studiables" },
   description: "An infinite canvas for notes and math, saved to Postgres as you draw.",
 };

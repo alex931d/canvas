@@ -440,3 +440,13 @@ export async function copyBoard(
     return row.id;
   });
 }
+
+/** Whether any guide is listed in the gallery (for indexing it). */
+export async function hasListedBoards(): Promise<boolean> {
+  const [row] = await db
+    .select({ id: publishedBoards.id })
+    .from(publishedBoards)
+    .where(and(eq(publishedBoards.listed, true), isNull(publishedBoards.hiddenAt)))
+    .limit(1);
+  return Boolean(row);
+}

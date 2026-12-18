@@ -13,6 +13,7 @@ import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/pl
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
 import { Panda } from "@/components/buddy/panda";
+import { JsonLd, ORGANIZATION, siteUrl } from "@/components/seo/json-ld";
 import { PixelScene } from "@/components/landing/pixel/pixel-scene";
 import {
   DOT_GRID,
@@ -35,6 +36,30 @@ export const metadata: Metadata = {
   title: { absolute: "Studiables: sketch it, paste it, check it" },
   description:
     `An infinite canvas for notes, math and chemistry, free in your browser with no account. The membership, ${MEMBERSHIP.price} ${MEMBERSHIP.per}, keeps your drawings in your account and adds AI math checks, math, physics and chemistry tools, flashcards and drawing live with classmates.`,
+  // Signed out, "/" shows this page (src/proxy.ts): that's the address to index.
+  alternates: { canonical: "/" },
+};
+
+/** Who and what this is, for search engines: the organization, the site, and the app. */
+const STRUCTURED = {
+  "@context": "https://schema.org",
+  "@graph": [
+    ORGANIZATION,
+    { "@type": "WebSite", "@id": siteUrl("/#website"), name: "Studiables", url: siteUrl("/"), publisher: { "@id": ORGANIZATION["@id"] } },
+    {
+      "@type": "SoftwareApplication",
+      name: "Studiables",
+      url: siteUrl("/"),
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web browser",
+      description: "An infinite canvas for notes, math and chemistry, free in your browser with no account.",
+      publisher: { "@id": ORGANIZATION["@id"] },
+      offers: [
+        { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
+        { "@type": "Offer", name: MEMBERSHIP.productName, price: (MEMBERSHIP.unitAmount / 100).toFixed(2), priceCurrency: "USD" },
+      ],
+    },
+  ],
 };
 
 const TOOLS = [
@@ -248,6 +273,7 @@ function TogetherScene() {
 export default function WelcomePage() {
   return (
     <div className="flex min-h-dvh flex-col">
+      <JsonLd data={STRUCTURED} />
       <SiteHeader account={<SignedOutLinks />} />
 
       <main className="flex-1">
