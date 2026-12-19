@@ -9,6 +9,8 @@ import { Skeleton } from "@/components/kit";
 import { Reveal } from "@/components/motion/reveal";
 import { BuddiesSection } from "@/components/settings/buddies-section";
 import { ApiTokensForMembers, ApiTokensSection } from "@/components/settings/api-tokens-section";
+import { LtiSection } from "@/components/settings/lti-section";
+import { listPlatforms } from "@/app/settings/lti-actions";
 import { AppearanceSection } from "@/components/settings/appearance-section";
 import { EmailsSection } from "@/components/settings/emails-section";
 import { BrowserEffectsSection, EffectsSection } from "@/components/settings/effects-section";
@@ -85,12 +87,13 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
     weeklyEmailOn(user.id),
   ]);
   const { isMember } = membership;
-  const [buddies, rules, setup, tokens, origin] = await Promise.all([
+  const [buddies, rules, setup, tokens, origin, platforms] = await Promise.all([
     isMember ? getSettings(user.id) : null,
     isMember ? getWildRules() : null,
     !twoFactor.enabled && twoFactor.settingUp ? pendingSetup(user) : null,
     isMember ? listApiTokens(user.id) : [],
-    isMember ? siteOrigin() : "",
+    siteOrigin(),
+    user.emailVerified ? listPlatforms() : [],
   ]);
   return (
     <div className="grid gap-6">
@@ -181,6 +184,19 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
         </h2>
         {isMember ? <ApiTokensSection initial={tokens} origin={origin} /> : <ApiTokensForMembers />}
       </Reveal>
+      {user.emailVerified && (
+        <Reveal
+          as="section"
+          id="school-platforms"
+          aria-labelledby="lti-title"
+          className="@container scroll-mt-6 rounded-xl bg-card p-5 md:p-8"
+        >
+          <h2 id="lti-title" className="mb-6 text-xl font-bold">
+            School platforms (LTI 1.3)
+          </h2>
+          <LtiSection initial={platforms} origin={origin} />
+        </Reveal>
+      )}
     </div>
   );
 }

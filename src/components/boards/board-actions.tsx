@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Flag, Link2, LoaderCircle } from "lucide-react";
+import { EmbedButton } from "./embed-button";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
@@ -27,10 +28,12 @@ const REASONS = [
 /** Copy it into your own boards, copy its link, or report it. */
 export function BoardActions({
   id,
+  title,
   member,
   mine,
 }: {
   id: string;
+  title: string;
   member: boolean;
   mine: boolean;
 }) {
@@ -104,6 +107,7 @@ export function BoardActions({
       >
         {linked ? <Check /> : <Link2 />} {linked ? "Link copied" : "Copy link"}
       </Button>
+      <EmbedButton id={id} title={title} />
       {mine ? null : (
         <Button
           variant="ghost"

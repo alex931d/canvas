@@ -108,6 +108,8 @@ function makeLimiters() {
     messagesByUser: bucket("messagesByUser", 20, 1.5),
     /** Comments pinned on drawings (and their replies, resolves, edits): 30, then one a second, per user. */
     commentsByUser: bucket("commentsByUser", 30, 1),
+    /** Backing boards up to Google Drive or OneDrive: 20, then one every 20 seconds, per user. */
+    cloudByUser: bucket("cloudByUser", 20, 20),
     /** Workspace changes (made, renamed, people, links): 60, then one a second, per user. */
     workspacesByUser: bucket("workspacesByUser", 60, 1),
     /** Settings page choices saved: 60, then one a second, per user. */

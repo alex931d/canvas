@@ -1,6 +1,6 @@
 import type { Rect } from "@/lib/canvas/geometry";
 import type { ElementEffects } from "@/lib/canvas/effects";
-import { drawElement, drawElementFx, drawScene, type RenderEnv } from "@/lib/canvas/render";
+import { drawElement, drawElementFx, drawLocked, drawScene, type RenderEnv } from "@/lib/canvas/render";
 import type { CanvasElement, FrameElement } from "@/lib/canvas/schema";
 import { drawPapers, type BoardPaper } from "@/lib/canvas/paper";
 import type { Point } from "@/lib/canvas/geometry";
@@ -106,6 +106,7 @@ export class BoardPainter {
       const view: Rect = { x: c.x, y: c.y, w: w / c.z, h: h / c.z };
       const frames = (f.elements as CanvasElement[]).filter((e): e is FrameElement => e.type === "frame" && !!e.paper && !f.skip.has(e.id));
       drawPapers(pctx, f.paper, frames, view, 1 / c.z, background);
+      drawLocked(pctx, f.elements as CanvasElement[], f.env, view, f.skip);
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -12,6 +12,7 @@ import {
   Lock,
   MessagesSquare,
   MessageSquareText,
+  CloudUpload,
   NotebookPen,
   Play,
   Presentation as PresentationIcon,
@@ -117,6 +118,8 @@ const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor"
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
 import { StencilPanel } from "./stencil-panel";
+import { CloudBackupDialog, useCloudBackup } from "./cloud-backup";
+import { exportFile, exportPages } from "@/lib/canvas/export";
 import { useVoiceRecorder, VoiceRecorderBar, type Recording } from "./voice-recorder";
 import { HistoryPanel } from "./history-panel";
 import { CommentsLayer, useComments } from "./comments-layer";
@@ -328,6 +331,7 @@ export function CanvasEditor({
   const [chemOpen, setChemOpenState] = useState(false);
   const [stencilsOpen, setStencilsOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [cloudOpen, setCloudOpen] = useState(false);
   // Pinned comments: placing a new one, the thread open, and whether resolved ones show.
   const [commentMode, setCommentMode] = useState(false);
   // Voice notes: choosing where one goes (then recording, in `voice`).
@@ -359,6 +363,30 @@ export function CanvasEditor({
   const comments = useComments(id, commentsOn);
   const onCommentsChanged = useEffectEvent(() => void comments.reload());
   const openThreads = comments.threads.filter((t) => !t.resolvedAt).length;
+  // Back from connecting Google Drive or OneDrive: the backup panel again, and how it went.
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (!q.has("backup") && !q.has("cloud") && !q.has("cloud-error")) return;
+    const name = q.get("cloud") === "onedrive" ? "OneDrive" : "Google Drive";
+    const problem = q.get("cloud-error");
+    if (q.get("cloud")) toast.success(`${name} is connected. Back up this board whenever you like.`, { id: "cloud-backup" });
+    else if (problem)
+      toast.error(
+        problem === "off"
+          ? "That service isn't set up on this server."
+          : problem === "denied"
+            ? "Not connected: access wasn't allowed."
+            : problem === "expired"
+              ? "That took too long. Try connecting again."
+              : "Connecting didn't work. Try again.",
+        { id: "cloud-backup" },
+      );
+    for (const k of ["backup", "cloud", "cloud-error"]) q.delete(k);
+    history.replaceState(null, "", `${location.pathname}${q.size ? `?${q}` : ""}${location.hash}`);
+    queueMicrotask(() => setCloudOpen(true));
+  }, []);
+  // Backups to Google Drive and OneDrive (cloud-backup.tsx), by hand or by themselves.
+  const cloud = useCloudBackup(id, commentsOn, snap.unsynced > 0 ? null : snap.version, () => cloudFiles());
   // The study-together timer, for boards kept on the server.
   const study = useStudySession(id, !browser && !!user);
   const onSession = useEffectEvent((s: SessionWire | null) => study.receive(s));
@@ -1043,6 +1071,8 @@ export function CanvasEditor({
       setStencilsOpen(true);
     } else if (action === "voice") {
       startVoice();
+    } else if (action === "pdf") {
+      boardRef.current?.pickPdf();
     } else if (action === "lab") {
       const newId = boardRef.current?.insertLab();
       if (newId) setLabId(newId);
@@ -1213,7 +1243,8 @@ export function CanvasEditor({
     setPublishing([...selectionRef.current]);
   }
 
-  async function downloadBackup() {
+  /** The board as a .canvas.json backup: its drawing and every picture in it. */
+  async function backupBlob(): Promise<Blob> {
     const imagesOut: Record<string, string> = {};
     for (const assetId of assetIdsOf(elements)) {
       const blob = await images?.getBlob(assetId);
@@ -1228,7 +1259,30 @@ export function CanvasEditor({
       data: { version: 2, background, elements },
       images: imagesOut,
     };
-    downloadBlob(new Blob([JSON.stringify(payload)], { type: "application/json" }), `${fileSafe(title)}.canvas.json`);
+    return new Blob([JSON.stringify(payload)], { type: "application/json" });
+  }
+
+  /** What a cloud backup keeps: a PDF (a page per frame, or the whole board) and the .canvas.json. */
+  async function cloudFiles() {
+    const framed = elements.some((e) => e.type === "frame");
+    const pages = exportPages(elements, framed ? { kind: "frames" } : { kind: "board" }, []);
+    // An empty board has no pages: only its backup file goes.
+    const pdf = !pages.length
+      ? null
+      : await exportFile({
+      pages,
+      format: "pdf",
+      background,
+      bg: "white",
+      paper: /^en-(US|CA)$/.test(navigator.language) ? "letter" : "a4",
+      env,
+      title,
+    });
+    return { pdf, json: await backupBlob() };
+  }
+
+  async function downloadBackup() {
+    downloadBlob(await backupBlob(), `${fileSafe(title)}.canvas.json`);
     setPanelMessage("Backup downloaded. Load it from the Export menu any time to restore this drawing.");
   }
 
@@ -1549,9 +1603,14 @@ export function CanvasEditor({
                 <History /> Replay how it was written
               </MenuItem>
               {commentsOn ? (
-                <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
-                  <History /> Version history
-                </MenuItem>
+                <>
+                  <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
+                    <History /> Version history
+                  </MenuItem>
+                  <MenuItem onSelect={() => setCloudOpen(true)} data-testid="menu-cloud">
+                    <CloudUpload /> Back up to Google Drive or OneDrive
+                  </MenuItem>
+                </>
               ) : null}
               {canPublish ? (
                 <MenuItem onSelect={openPublish} data-testid="menu-publish">
@@ -1648,9 +1707,14 @@ export function CanvasEditor({
                 {locked("chemistry") ? <Lock className="ml-auto size-3.5 opacity-60" aria-label="Members" /> : null}
               </MenuItem>
               {commentsOn ? (
-                <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
-                  <History /> Version history
-                </MenuItem>
+                <>
+                  <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
+                    <History /> Version history
+                  </MenuItem>
+                  <MenuItem onSelect={() => setCloudOpen(true)} data-testid="menu-cloud">
+                    <CloudUpload /> Back up to Google Drive or OneDrive
+                  </MenuItem>
+                </>
               ) : null}
               <MenuSeparator />
               <MenuItem onSelect={openExport} data-testid="menu-export">
@@ -2129,6 +2193,7 @@ export function CanvasEditor({
           env={env}
         />
       ) : null}
+      {commentsOn ? <CloudBackupDialog open={cloudOpen} onOpenChange={setCloudOpen} drawingId={id} api={cloud} /> : null}
       {user ? (
         <HandinDialog
           open={!!handingIn}

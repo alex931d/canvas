@@ -78,6 +78,10 @@ export type BoardHandle = {
   /** A new physics lab in view, selected; its id. */
   /** A new lab: custom (Lua) unless a built-in experiment is named. */
   insertLab: (sim?: LabSim) => string | null;
+  /** A PDF as locked pages to write on, each in its own frame; resolves with how many pages went on. */
+  insertPdf: (file: File, at?: Point) => Promise<number>;
+  /** Choose a PDF to write on (opens the file picker). */
+  pickPdf: () => void;
   /** A typed-up page (Photo to board) in a column in the view; diagrams are counted, not typed. */
   insertTypedPage: (blocks: readonly ReadBlock[]) => Promise<{ added: number; diagrams: number }>;
   /** A voice note's recording, with its player at `at` (the play button's middle). */
