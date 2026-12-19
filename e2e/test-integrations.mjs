@@ -358,8 +358,8 @@ check(
 );
 await rp.goto(`${BASE}/lti/open?t=made-up`, { waitUntil: "load" });
 check("a made-up ticket opens nothing", /expired/.test(await text(rp, "[data-testid=lti-error]")));
-await rp.goto(`${BASE}/lti/class/${linkId}`, { waitUntil: "load" });
-check("the class page is only for the course's teachers", !(await rp.$("[data-testid=lti-class-list]")));
+await rp.goto(`${BASE}/lti/class/${linkId}`, { waitUntil: "networkidle0" });
+check("the class page is only for the course's teachers", rp.url().includes("/login") && !(await rp.$("[data-testid=lti-class-list]")), rp.url());
 await r.close();
 
 await browser.close();
