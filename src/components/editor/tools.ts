@@ -22,6 +22,7 @@ import {
   MoveHorizontal,
   Type,
   type LucideIcon,
+  FileText,
   FlaskConical,
   Mic,
 } from "lucide-react";
@@ -80,7 +81,7 @@ export const TOOLS: ToolDef[] = [
 export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand"];
 
 /** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
-export type ActionId = "media" | "trace" | "voice" | "mindmap" | "code" | "lab" | "stencils";
+export type ActionId = "media" | "pdf" | "trace" | "voice" | "mindmap" | "code" | "lab" | "stencils";
 export type ActionDef = { id: ActionId; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
 
 export const IMAGE_ACTION: ActionDef = {
@@ -103,6 +104,16 @@ export const TRACE_ACTION: ActionDef = {
   Icon: ScanLine,
   hint: "Notes or a problem from a photo: as ink, or typed up",
   words: "photo camera snap scan trace picture equation handwriting notes textbook page ocr type",
+};
+
+/** A PDF (slides, a textbook chapter, a worksheet) as pages to write on (board.tsx insertPdf). */
+export const PDF_ACTION: ActionDef = {
+  id: "pdf",
+  label: "PDF to write on",
+  key: "c",
+  Icon: FileText,
+  hint: "Slides, a chapter or a worksheet: write on its pages",
+  words: "pdf annotate document slides lecture textbook worksheet past paper pages import mark up",
 };
 
 /** A voice note pinned to the board, played in step with the writing in the replay (voice-recorder.tsx). */
@@ -167,7 +178,7 @@ export class ToolRegistry {
   static readonly shared = new ToolRegistry();
 
   readonly tools: readonly ToolDef[] = TOOLS;
-  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, TRACE_ACTION, VOICE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
+  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, PDF_ACTION, TRACE_ACTION, VOICE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
@@ -176,7 +187,7 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "trace", "voice"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "pdf", "trace", "voice"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));

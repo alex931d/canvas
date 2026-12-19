@@ -14,7 +14,7 @@ import {
   slideRect,
   type Size,
 } from "@/lib/canvas/present";
-import { drawScene, renderRegion, type RenderEnv } from "@/lib/canvas/render";
+import { drawLocked, drawScene, renderRegion, type RenderEnv } from "@/lib/canvas/render";
 import type { CanvasElement, FrameElement, Presentation } from "@/lib/canvas/schema";
 import { cn } from "@/lib/utils";
 
@@ -136,6 +136,14 @@ export function Presenter({
     const canvas = ctx.canvas;
     ctx.fillStyle = boardBackground(background, env.paper);
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    // Locked pages (a PDF's) under the ink.
+    {
+      const s = cam.scale;
+      ctx.save();
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (size.w / 2 - cam.cx * s), dpr * (size.h / 2 - cam.cy * s));
+      drawLocked(ctx, elements, env, { x: cam.cx - size.w / 2 / s, y: cam.cy - size.h / 2 / s, w: size.w / s, h: size.h / s });
+      ctx.restore();
+    }
 
     // Ink on its own layer so pixel erasers only take ink away.
     const layer = (layerRef.current ??= document.createElement("canvas"));

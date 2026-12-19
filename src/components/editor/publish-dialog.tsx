@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, ExternalLink, Globe, LoaderCircle } from "lucide-react";
+import { EmbedButton } from "@/components/boards/embed-button";
 import { useEffect, useMemo, useState } from "react";
 import {
   Button,
@@ -353,6 +354,7 @@ function Form({
                 <ExternalLink /> Open
               </a>
             </Button>
+            <EmbedButton id={current!.id} title={current!.title} size="sm" />
           </div>
         </div>
       ) : null}

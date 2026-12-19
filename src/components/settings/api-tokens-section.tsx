@@ -25,7 +25,7 @@ function mcpConfig(token: string, origin: string) {
   );
 }
 
-function CopyBlock({ label, text, testId }: { label: string; text: string; testId?: string }) {
+export function CopyBlock({ label, text, testId }: { label: string; text: string; testId?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {

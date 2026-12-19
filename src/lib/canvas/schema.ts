@@ -116,6 +116,11 @@ export const imageElementSchema = z.object({
   y: coord,
   w: z.number().positive().max(1e6),
   h: z.number().positive().max(1e6),
+  /**
+   * Locked in place (a PDF's page): clicks, selecting and erasing pass
+   * through it to what's drawn on it. It still moves with its frame.
+   */
+  locked: z.boolean().optional(),
 });
 
 /**
@@ -553,6 +558,9 @@ export const isVideoType = (mime: string) => (VIDEO_MIME_TYPES as readonly strin
 /** A recording's MIME type without its codecs ("audio/webm;codecs=opus" is audio/webm). */
 export const baseMime = (mime: string) => mime.split(";")[0].trim().toLowerCase();
 export const isAudioType = (mime: string) => (AUDIO_MIME_TYPES as readonly string[]).includes(baseMime(mime));
+
+/** Locked in place: selecting and erasing pass through it (see imageElementSchema). */
+export const isLocked = (el: CanvasElement) => "locked" in el && el.locked === true;
 
 export function isAssetElement(el: CanvasElement): el is AssetElement {
   return el.type === "image" || el.type === "gif" || el.type === "video" || el.type === "voice";

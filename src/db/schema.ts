@@ -1177,6 +1177,205 @@ export const lmsConnections = pgTable(
   (t) => [uniqueIndex("lms_connections_user_provider_idx").on(t.userId, t.provider, t.baseUrl)],
 ).enableRLS();
 
+// -------------------------------------------------------------- LTI 1.3
+
+/**
+ * A school's learning platform (Canvas, Moodle, Blackboard, Brightspace…)
+ * that launches Studiables with LTI 1.3 (src/lib/lti). Registered by a
+ * Studiables member, usually the teacher or the school's admin, with the
+ * details the platform gives when the tool is added to it.
+ */
+export const ltiPlatforms = pgTable(
+  "lti_platforms",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** The platform's issuer (iss), e.g. https://canvas.instructure.com. */
+    issuer: text("issuer").notNull(),
+    /** The client id the platform gave this tool. */
+    clientId: text("client_id").notNull(),
+    /** The platform's OIDC authorisation endpoint. */
+    authLoginUrl: text("auth_login_url").notNull(),
+    /** Where the platform publishes its public keys (JWKS). */
+    keysetUrl: text("keyset_url").notNull(),
+    /** Deployment ids allowed; empty takes the first one seen and keeps it. */
+    deploymentIds: jsonb("deployment_ids").$type<string[]>().notNull().default([]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("lti_platforms_issuer_client_idx").on(t.issuer, t.clientId)],
+).enableRLS();
+
+export type LtiPlatform = typeof ltiPlatforms.$inferSelect;
+
+/** This tool's signing keys (RSA, private half encrypted): its JWKS, and deep-linking responses. */
+export const ltiKeys = pgTable("lti_keys", {
+  kid: text("kid").primaryKey(),
+  privateKey: bytea("private_key").notNull(),
+  publicJwk: jsonb("public_jwk").$type<Record<string, string>>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/** A login in flight: the state and nonce sent to the platform, checked (once) when it launches. */
+export const ltiStates = pgTable("lti_states", {
+  state: text("state").primaryKey(),
+  nonce: text("nonce").notNull(),
+  platformId: uuid("platform_id")
+    .notNull()
+    .references(() => ltiPlatforms.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/** Which Studiables account a person on a platform is (linked once, by them, while signed in). */
+export const ltiIdentities = pgTable(
+  "lti_identities",
+  {
+    platformId: uuid("platform_id")
+      .notNull()
+      .references(() => ltiPlatforms.id, { onDelete: "cascade" }),
+    /** The platform's id for the person (sub). */
+    sub: text("sub").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.platformId, t.sub] })],
+).enableRLS();
+
+/**
+ * A board put into a course by deep linking: an assignment or a page. Each
+ * student who opens it gets their own copy (ltiCopies), which the teacher
+ * who added it can see.
+ */
+export const ltiLinks = pgTable(
+  "lti_links",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    platformId: uuid("platform_id")
+      .notNull()
+      .references(() => ltiPlatforms.id, { onDelete: "cascade" }),
+    /** The board everyone starts from (the teacher's). */
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    /** The teacher who added it. */
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The course, as the platform names it, once launched from there. */
+    contextTitle: text("context_title"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("lti_links_created_by_idx").on(t.createdBy)],
+).enableRLS();
+
+/** A student's own copy of a linked board. */
+export const ltiCopies = pgTable(
+  "lti_copies",
+  {
+    linkId: uuid("link_id")
+      .notNull()
+      .references(() => ltiLinks.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.linkId, t.userId] })],
+).enableRLS();
+
+/**
+ * A one-time ticket from a verified launch to a page in its own tab (where
+ * Studiables' sign-in works): to link an account, or to open a board. Short
+ * lived, used once.
+ */
+export const ltiTickets = pgTable("lti_tickets", {
+  id: text("id").primaryKey(),
+  /** link: link an account; open: open a board; pick: choose a board to add (deep linking). */
+  kind: text("kind").$type<"link" | "open" | "pick">().notNull(),
+  platformId: uuid("platform_id")
+    .notNull()
+    .references(() => ltiPlatforms.id, { onDelete: "cascade" }),
+  sub: text("sub").notNull(),
+  /** What the launch said: who it is (to show), the link to open, whether they teach it. */
+  payload: jsonb("payload")
+    .$type<{
+      name: string;
+      email: string | null;
+      linkId: string | null;
+      instructor: boolean;
+      context: string | null;
+      deploymentId?: string;
+      deepLink?: { returnUrl: string; data: string | null } | null;
+    }>()
+    .notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+}).enableRLS();
+
+/**
+ * Cloud storage a person has connected for backing up boards
+ * (src/lib/cloud): Google Drive or OneDrive. Tokens are encrypted with
+ * ENCRYPTION_KEY; the refresh token gets new access tokens as they expire.
+ */
+export const cloudConnections = pgTable(
+  "cloud_connections",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    provider: text("provider").$type<"google-drive" | "onedrive">().notNull(),
+    /** Who it's signed in as there (an email), to show. */
+    accountName: text("account_name").notNull().default(""),
+    refreshToken: bytea("refresh_token").notNull(),
+    accessToken: bytea("access_token"),
+    accessExpiresAt: timestamp("access_expires_at", { withTimezone: true }),
+    /** Google Drive: the "Studiables" folder made for the backups. */
+    folderId: text("folder_id"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("cloud_connections_user_provider_idx").on(t.userId, t.provider)],
+).enableRLS();
+
+export type CloudConnection = typeof cloudConnections.$inferSelect;
+
+/**
+ * A board's backup in someone's cloud storage: the files it keeps
+ * replacing (a PDF to read and a .canvas.json to restore from), whether it
+ * backs up by itself as the board changes, and how the last one went.
+ */
+export const cloudBackups = pgTable(
+  "cloud_backups",
+  {
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    connectionId: uuid("connection_id")
+      .notNull()
+      .references(() => cloudConnections.id, { onDelete: "cascade" }),
+    pdfFileId: text("pdf_file_id"),
+    jsonFileId: text("json_file_id"),
+    /** Where to open the PDF there. */
+    webUrl: text("web_url"),
+    auto: boolean("auto").notNull().default(false),
+    /** The drawing's version backed up last. */
+    version: bigint("version", { mode: "number" }),
+    backedUpAt: timestamp("backed_up_at", { withTimezone: true }),
+    error: text("error"),
+  },
+  (t) => [primaryKey({ columns: [t.drawingId, t.connectionId] })],
+).enableRLS();
+
+export type CloudBackup = typeof cloudBackups.$inferSelect;
+
 /**
  * A PDF handed in by link (to Google Classroom, or anywhere that takes a
  * link): served at /handin/<id>, an unguessable code, until its owner

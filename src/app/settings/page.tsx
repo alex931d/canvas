@@ -7,6 +7,8 @@ import { MainNavLinks } from "@/components/main-nav";
 import { Skeleton } from "@/components/kit";
 import { Reveal } from "@/components/motion/reveal";
 import { ApiTokensForMembers, ApiTokensSection } from "@/components/settings/api-tokens-section";
+import { LtiSection } from "@/components/settings/lti-section";
+import { listPlatforms } from "@/app/settings/lti-actions";
 import { AppearanceSection } from "@/components/settings/appearance-section";
 import { EmailsSection } from "@/components/settings/emails-section";
 import { BrowserEffectsSection, EffectsSection } from "@/components/settings/effects-section";
@@ -81,7 +83,11 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
     weeklyEmailOn(user.id),
   ]);
   const setup = !twoFactor.enabled && twoFactor.settingUp ? await pendingSetup(user) : null;
-  const [tokens, origin] = membership.isMember ? await Promise.all([listApiTokens(user.id), siteOrigin()]) : [[], ""];
+  const [tokens, origin, platforms] = await Promise.all([
+    membership.isMember ? listApiTokens(user.id) : [],
+    siteOrigin(),
+    user.emailVerified ? listPlatforms() : [],
+  ]);
   return (
     <div className="grid gap-6">
       <Reveal as="section" aria-labelledby="profile-title" className="@container rounded-xl bg-card p-5 md:p-8">
@@ -156,6 +162,19 @@ async function SettingsContent({ searchParams }: { searchParams: PageProps<"/set
         </h2>
         {membership.isMember ? <ApiTokensSection initial={tokens} origin={origin} /> : <ApiTokensForMembers />}
       </Reveal>
+      {user.emailVerified && (
+        <Reveal
+          as="section"
+          id="school-platforms"
+          aria-labelledby="lti-title"
+          className="@container scroll-mt-6 rounded-xl bg-card p-5 md:p-8"
+        >
+          <h2 id="lti-title" className="mb-6 text-xl font-bold">
+            School platforms (LTI 1.3)
+          </h2>
+          <LtiSection initial={platforms} origin={origin} />
+        </Reveal>
+      )}
     </div>
   );
 }

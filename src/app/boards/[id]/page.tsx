@@ -47,7 +47,13 @@ export async function generateMetadata({
   return {
     title: board.subject ? `${board.title} (${board.subject})` : board.title,
     description,
-    alternates: { canonical: `/boards/${board.id}` },
+    alternates: {
+      canonical: `/boards/${board.id}`,
+      // oEmbed discovery: pasting the link into Notion, WordPress and the like shows the board.
+      types: {
+        "application/json+oembed": `/api/oembed?url=${encodeURIComponent(`${await siteOrigin()}/boards/${board.id}`)}`,
+      },
+    },
     // Link-only boards stay out of search engines.
     robots: board.listed
       ? { index: true, follow: true }
@@ -139,7 +145,7 @@ async function Board({ params }: PageProps<"/boards/[id]">) {
             </Link>
           </p>
         ) : null}
-        <BoardActions id={board.id} member={member} mine={mine} />
+        <BoardActions id={board.id} title={board.title} member={member} mine={mine} />
       </header>
 
       <BoardViewer

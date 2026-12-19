@@ -355,6 +355,17 @@ const refused = await badAssistant.callTool({ name: "list_drawings", arguments: 
 check("with a wrong token, the tools say so", refused.isError && /isn't valid/.test(text(refused)));
 await badAssistant.close();
 
+// Templates: listed, and a new drawing can start from one.
+const tpl = await api("GET", "/templates", { token: alexToken });
+const tplBody = tpl.json;
+check("GET /templates lists the ready-made boards", tpl.status === 200 && tplBody.templates.some((t) => t.id === "periodic-table" && t.title && t.blurb), `${tplBody.templates?.length}`);
+const fromTpl = await api("POST", "/drawings", { token: alexToken, body: { template: "unit-circle" } });
+const fromTplBody = fromTpl.json;
+const tplCount = Number(sql(`select jsonb_array_length(data->'elements') from drawings where id='${fromTplBody.id}'`));
+check("POST /drawings with a template starts from it, titled after it", fromTpl.status === 201 && fromTplBody.title === "Unit circle" && tplCount > 5, `${fromTplBody.title} ${tplCount}`);
+const badTpl = await api("POST", "/drawings", { token: alexToken, body: { template: "nope" } });
+check("an unknown template is a 400 that says where to look", badTpl.status === 400 && /templates/.test(badTpl.json.error));
+
 // The rate limit: bursts of 120, then two a second.
 const burst = await Promise.all(Array.from({ length: 200 }, () => api("GET", "/me", { token: alexToken })));
 const limited = burst.filter((r) => r.status === 429);

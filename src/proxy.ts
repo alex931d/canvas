@@ -31,6 +31,13 @@ const STRIPE_WEBHOOK_PATH = "/api/stripe/webhook";
  */
 const UNSUBSCRIBE_PREFIX = "/api/unsubscribe/";
 const API_PREFIX = "/api/v1/";
+/**
+ * LTI 1.3: a learning platform posts its login and its signed launch from
+ * its own site, inside its frame. Neither uses cookies: the login only sends
+ * the browser back to the platform, and a launch counts only with a valid
+ * signature, state and nonce (src/lib/lti/launch.ts).
+ */
+const LTI_CROSS_SITE = new Set(["/api/lti/login", "/api/lti/launch"]);
 
 export function proxy(request: NextRequest) {
   const { method, nextUrl } = request;
@@ -38,6 +45,7 @@ export function proxy(request: NextRequest) {
   // Stripe's servers send no Origin header; the route checks Stripe's signature instead.
   if (nextUrl.pathname === STRIPE_WEBHOOK_PATH) return NextResponse.next();
   if (nextUrl.pathname.startsWith(UNSUBSCRIBE_PREFIX)) return NextResponse.next();
+  if (LTI_CROSS_SITE.has(nextUrl.pathname)) return NextResponse.next();
   if (nextUrl.pathname.startsWith(API_PREFIX) && /^Bearer\s/i.test(request.headers.get("authorization") ?? "")) {
     return NextResponse.next();
   }

@@ -17,6 +17,7 @@ import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
 import {
   FONT_FAMILIES,
+  isLocked,
   TEXT_LINE_HEIGHT,
   type CanvasElement,
   type DrawingData,
@@ -557,12 +558,26 @@ export function drawScene(
       if ((el.type === "frame") !== pass) continue;
       if (pass && !env.frameLabel) continue;
       if (skip?.has(el.id)) continue;
+      // Locked pages are drawn underneath, with the paper (drawLocked).
+      if (isLocked(el)) continue;
       // Erasers must always run so holes stay holes even if the eraser is offscreen-adjacent.
       if (view && el.type !== "eraser" && !rectsIntersect(elementBounds(el), view)) continue;
       const state = fx?.(el);
       if (state) drawElementFx(ctx, el, env, state);
       else drawElement(ctx, el, env);
     }
+  }
+}
+
+/**
+ * Locked pictures (a PDF's pages) under the ink, like paper: drawn on the
+ * layer beneath, so a pixel eraser never rubs the page out.
+ */
+export function drawLocked(ctx: Ctx, elements: readonly CanvasElement[], env: RenderEnv, view: Rect | null, skip?: ReadonlySet<string>) {
+  for (const el of elements) {
+    if (!isLocked(el) || skip?.has(el.id)) continue;
+    if (view && !rectsIntersect(elementBounds(el), view)) continue;
+    drawElement(ctx, el, env);
   }
 }
 
@@ -704,13 +719,15 @@ export function renderRegion(opts: {
   const octx = out.getContext("2d")!;
   octx.fillStyle = background;
   octx.fillRect(0, 0, w, h);
+  octx.setTransform(scale, 0, 0, scale, -region.x * scale, -region.y * scale);
   if (env.paper !== undefined) {
     // Paper under the ink, so the pixel eraser never rubs it out.
-    octx.setTransform(scale, 0, 0, scale, -region.x * scale, -region.y * scale);
     const frames = elements.filter((e): e is FrameElement => e.type === "frame" && !!e.paper);
     drawPapers(octx, env.paper, frames, region, 1 / scale, background);
-    octx.setTransform(1, 0, 0, 1, 0, 0);
   }
+  // Locked pages too (always: a picture of a worksheet shows the worksheet).
+  drawLocked(octx, elements, env, region);
+  octx.setTransform(1, 0, 0, 1, 0, 0);
   octx.drawImage(ink, 0, 0);
   return out;
 }

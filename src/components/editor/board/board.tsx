@@ -47,6 +47,7 @@ import { ElementEffects } from "@/lib/canvas/effects";
 import { KanbanEffects } from "@/lib/canvas/kanban-fx";
 import type { RenderEnv } from "@/lib/canvas/render";
 import {
+  isLocked,
   TEXT_LINE_HEIGHT,
   type CanvasElement,
   type CodeLang,
@@ -93,6 +94,7 @@ import { BoardPainter, DOTS, type PaintFrame } from "./painter";
 import { tidy } from "@/lib/canvas/tidy";
 import { onVoicePlay, VOICE_H, VOICE_W } from "@/lib/canvas/voice";
 import { layoutPage, type PagePart, type ReadBlock } from "@/lib/canvas/page";
+import { isPdf, MAX_PDF_PAGES, openPdf, pagePicture, pdfTitle, PdfError } from "@/lib/pdf/read";
 import { isStencil, STENCILS, type StencilKind } from "@/lib/canvas/stencils";
 import { STENCIL_MIME } from "../stencil-panel";
 import { attachEnds, attachTarget, connectorFixes, detachMoved } from "@/lib/canvas/connectors";
@@ -460,6 +462,7 @@ export function Board({
   const mathTokenRef = useRef(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const kanbanEditorRef = useRef<KanbanEditorHandle>(null);
   const graphEditorRef = useRef<GraphEditorHandle>(null);
   /** Where a drag turning a 3D graph was last. */
@@ -1272,10 +1275,71 @@ export function Board({
 
   // ---------------------------------------------------- images, GIFs, videos
 
+  /**
+   * A PDF to write on: each page a locked picture in its own frame, stacked
+   * down the board from the view (or `at`), as one change. Frames make each
+   * page a page again when the board is exported as a PDF.
+   */
+  const insertPdf = async (file: File, at?: Point): Promise<number> => {
+    const cache = propsRef.current.images;
+    if (readOnly || !cache) return 0;
+    const toastId = "pdf-import";
+    toast.loading("Opening the PDF…", { id: toastId });
+    try {
+      const doc = await openPdf(file);
+      try {
+        const title = await pdfTitle(doc, file.name);
+        const count = Math.min(doc.numPages, MAX_PDF_PAGES);
+        const c = camRef.current;
+        const view = c.view(canvasSize());
+        const GAP = 80;
+        let { order } = nextSlide(elementsRef.current);
+        let y = at?.y ?? view.y + 40 / c.z;
+        const made: CanvasElement[] = [];
+        let first: Rect | null = null;
+        for (let n = 1; n <= count; n++) {
+          toast.loading(`Adding page ${n} of ${count}…`, { id: toastId });
+          const pic = await pagePicture(doc, n);
+          const asset = await cache.add(pic.blob);
+          const w = round1(pic.width);
+          const h = round1(pic.height);
+          const x = round1((at?.x ?? view.x + view.w / 2) - w / 2);
+          const frameEl: FrameElement = { id: newId(), type: "frame", title: count > 1 ? `${title}, page ${n}` : title, order: order++, x, y: round1(y), w, h };
+          const page: CanvasElement = { id: newId(), type: "image", assetId: asset.id, x, y: round1(y), w, h, locked: true };
+          made.push(frameEl, page);
+          first ??= { x, y, w, h };
+          y += h + GAP;
+        }
+        for (const m of made) ownAddsRef.current.add(m.id);
+        dispatch({ type: "add", elements: made });
+        setSelected([]);
+        setLassoRegion(null);
+        setTool("pen");
+        if (first) zoomToRect(padRect(first, 24 / c.z), 1.5);
+        toast.success(
+          doc.numPages > count
+            ? `Added the first ${count} of ${doc.numPages} pages. Split the PDF to add the rest.`
+            : `Added ${count} ${count === 1 ? "page" : "pages"}. Write on ${count === 1 ? "it" : "them"} with the pen.`,
+          { id: toastId },
+        );
+        return count;
+      } finally {
+        void doc.loadingTask.destroy();
+      }
+    } catch (err) {
+      toast.error(err instanceof PdfError || err instanceof AssetError ? err.message : "Couldn't add that PDF.", { id: toastId });
+      return 0;
+    }
+  };
+
   const insertFiles = useCallback(
-    async (files: File[], at?: Point) => {
+    async (all: File[], at?: Point) => {
       const cache = propsRef.current.images;
       if (!cache || !canvasRef.current) return;
+      // PDFs open as pages to write on; everything else goes on as it is.
+      for (const pdf of all.filter(isPdf)) await insertPdf(pdf, at);
+      const files = all.filter((f) => !isPdf(f));
+      if (!files.length) return;
       const c = camRef.current;
       const view = c.view(canvasSize());
       const added = await new MediaImporter(cache).import(files, at ?? c.center(canvasSize()), view, c.z);
@@ -1285,6 +1349,7 @@ export function Board({
       setLassoRegion(null);
       setTool("select");
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- insertPdf reads the board through refs
     [dispatch, setTool],
   );
 
@@ -1598,6 +1663,31 @@ export function Board({
     dispatch({ type: "update", elements: moved });
   };
 
+  /**
+   * Locking pictures in place: a selected frame's locked pages can be
+   * unlocked; a selected picture can be locked (it then lies under the ink
+   * like a PDF's page). Null when there's nothing to lock or unlock.
+   */
+  const pageLockFor = (all: readonly CanvasElement[], ids: readonly string[]): { locked: boolean; toggle: () => void } | null => {
+    const set = new Set(ids);
+    const chosen = all.filter((el) => set.has(el.id));
+    const pages = withFrameContents(all, set).filter((el) => el.type === "image" && isLocked(el));
+    if (pages.length && chosen.some((el) => el.type === "frame")) {
+      return { locked: true, toggle: () => dispatch({ type: "update", elements: pages.map((p) => ({ ...p, locked: false }) as CanvasElement) }) };
+    }
+    if (chosen.length === 1 && chosen[0].type === "image") {
+      const img = chosen[0];
+      return {
+        locked: false,
+        toggle: () => {
+          dispatch({ type: "update", elements: [{ ...img, locked: true }] });
+          setSelected([]);
+        },
+      };
+    }
+    return null;
+  };
+
   /** A picture of a frame and the words in it, for summaries and tests. */
   const captureFrame = (id: string): ChatCapture | null => {
     const frame = elementsRef.current.find((el) => el.id === id);
@@ -1621,6 +1711,8 @@ export function Board({
     insertStencil,
     insertVoice,
     insertTypedPage,
+    insertPdf,
+    pickPdf: () => pdfInputRef.current?.click(),
     captureFrame,
     goToFrame,
     viewPoint,
@@ -1645,7 +1737,8 @@ export function Board({
   const hitTolerance = () => 6 / camRef.current.z;
 
   /** What a select-tool click lands on: a frame's title first, then the topmost thing drawn. */
-  const hitAt = (p: Point) => hitForSelect(elementsRef.current, p, camRef.current.z, hitTolerance());
+  /** What's under `p` to select: locked pages let clicks through to what's drawn on them. */
+  const hitAt = (p: Point) => hitForSelect(elementsRef.current.filter((el) => !isLocked(el)), p, camRef.current.z, hitTolerance());
 
   /** These elements, and what's inside any frame among them. */
   const carried = (ids: ReadonlySet<string>) => withFrameContents(elementsRef.current, ids);
@@ -2305,7 +2398,7 @@ export function Board({
           const r = rectFromPoints(inter.start, inter.current);
           if (r.w * camRef.current.z > 3 || r.h * camRef.current.z > 3) {
             const inside = elementsRef.current
-              .filter((el) => el.type !== "eraser" && rectContainsRect(r, elementBounds(el)))
+              .filter((el) => el.type !== "eraser" && !isLocked(el) && rectContainsRect(r, elementBounds(el)))
               .map((el) => el.id);
             setSelected([...new Set([...inter.base, ...inside])]);
           }
@@ -2317,7 +2410,7 @@ export function Board({
           if (poly.length > 4 && b && b.w * camRef.current.z > 8 && b.h * camRef.current.z > 8) {
             setLassoRegion(poly);
             setSelected(
-              elementsRef.current.filter((el) => el.type !== "eraser" && insidePolygon(el, poly)).map((el) => el.id),
+              elementsRef.current.filter((el) => el.type !== "eraser" && !isLocked(el) && insidePolygon(el, poly)).map((el) => el.id),
             );
             if (inter.checkAfter) void runCheck(padRect(b, 8), poly);
           }
@@ -2458,6 +2551,7 @@ export function Board({
         break;
       case "action":
         if (command.action === "media") fileInputRef.current?.click();
+        else if (command.action === "pdf") pdfInputRef.current?.click();
         else if (command.action === "mindmap") onNewMindmap?.();
         else if (command.action === "code") onNewCode?.();
         else if (command.action === "lab") onNewLab?.();
@@ -2670,6 +2764,18 @@ export function Board({
           void insertFiles(files);
         }}
       />
+      <input
+        ref={pdfInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        hidden
+        data-testid="pdf-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) void insertPdf(file);
+        }}
+      />
 
       {editing && editingStyle ? (
         <textarea
@@ -2706,6 +2812,7 @@ export function Board({
           }
           toMathsBusy={readingMath}
           onTidy={!readOnly && selected.length > 1 ? tidySelection : undefined}
+          pageLock={readOnly ? null : pageLockFor(elements, selected)}
           onReplay={
             onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))
               ? () => onReplay({ ids: [...selected] })

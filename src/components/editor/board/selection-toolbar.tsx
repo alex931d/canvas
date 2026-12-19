@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenText, Check, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2 } from "lucide-react";
+import { BookOpenText, Check, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2 } from "lucide-react";
 import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/kit";
 import { FRAME_PAPERS, PAPER_LABELS, type FramePaper } from "@/lib/canvas/paper";
 import { PaperSwatch } from "../zoom-controls";
@@ -28,6 +28,7 @@ export function SelectionToolbar({
   onReplay,
   onToMaths,
   onTidy,
+  pageLock,
   toMathsBusy = false,
   onAskAi,
   askLocked = false,
@@ -64,6 +65,8 @@ export function SelectionToolbar({
   onToMaths?: () => void;
   /** Line the selection up and space it evenly. */
   onTidy?: () => void;
+  /** Lock a picture in place under the ink, or unlock a frame's pages. */
+  pageLock?: { locked: boolean; toggle: () => void } | null;
   toMathsBusy?: boolean;
   /** Ask the AI chat about what's selected. */
   onAskAi?: () => void;
@@ -135,6 +138,17 @@ export function SelectionToolbar({
         >
           <MessageCircleQuestion /> Ask AI
           {askLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
+        </Button>
+      ) : null}
+      {pageLock ? (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={pageLock.toggle}
+          title={pageLock.locked ? "Let the page be moved and resized on its own" : "Keep it in place under your writing"}
+          data-testid={pageLock.locked ? "unlock-page" : "lock-page"}
+        >
+          {pageLock.locked ? <LockOpen /> : <Lock />} {pageLock.locked ? "Unlock page" : "Lock in place"}
         </Button>
       ) : null}
       {onTidy ? (
