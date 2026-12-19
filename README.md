@@ -112,14 +112,20 @@ curl -H "Authorization: Bearer $STUDIABLES_TOKEN" "$STUDIABLES_URL/api/v1/me"
 | -------- | ------------------------------------ | ----------------------------------------------------- |
 | `GET`    | `/api/v1/me`                         |                                                       |
 | `GET`    | `/api/v1/drawings`                   |                                                       |
-| `POST`   | `/api/v1/drawings`                   | `{ "title": "…" }`                                    |
+| `GET`    | `/api/v1/templates`                  |                                                       |
+| `POST`   | `/api/v1/drawings`                   | `{ "title": "…", "template": "unit-circle" }` (both optional) |
 | `GET`    | `/api/v1/drawings/:id`               | Add `?raw=1` for the canvas's own element format.     |
 | `POST`   | `/api/v1/drawings/:id/items`         | `{ "items": [...], "place": "below", "gap": 40 }`     |
 | `PATCH`  | `/api/v1/drawings/:id/elements`      | `{ "changes": [{ "id": "…", "dx": 0, "dy": 0, "set": { … } }] }` |
 | `DELETE` | `/api/v1/drawings/:id/elements`      | `{ "ids": ["…"] }`                                    |
 
 `place` is `"below"` (the default), `"right"`, or a point like
-`{ "x": 0, "y": 600 }`.
+`{ "x": 0, "y": 600 }`. `template` is an id from `GET /api/v1/templates`
+(periodic table, unit circle, lab report and the rest); without a title the
+drawing is named after it.
+
+Published study guides can also be embedded without a token: oEmbed at
+`/api/oembed?url=<board link>`, or an iframe of `/embed/<board id>`.
 
 For example, to add a heading and an equation:
 
