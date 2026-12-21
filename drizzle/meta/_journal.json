@@ -225,6 +225,13 @@
       "when": 1797566333876,
       "tag": "0031_lti",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797867818918,
+      "tag": "0032_study_tab",
+      "breakpoints": true
     }
   ]
 }

@@ -888,13 +888,66 @@ export const flashcards = pgTable(
     reviews: integer("reviews").notNull().default(0),
     lapses: integer("lapses").notNull().default(0),
     lastReviewedAt: timestamp("last_reviewed_at", { withTimezone: true }),
+    /** Paused: kept, but left out of reviews until it's resumed. */
+    suspended: boolean("suspended").notNull().default(false),
+    /**
+     * Where a ready-made card came from ("course:<course>:<lesson>:<n>",
+     * "shared:<share id>:<card id>"), so the same one isn't added twice.
+     */
+    sourceRef: text("source_ref"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("flashcards_user_id_due_at_idx").on(t.userId, t.dueAt), index("flashcards_drawing_id_idx").on(t.drawingId)],
+  (t) => [
+    index("flashcards_user_id_due_at_idx").on(t.userId, t.dueAt),
+    index("flashcards_drawing_id_idx").on(t.drawingId),
+    uniqueIndex("flashcards_user_source_idx").on(t.userId, t.sourceRef).where(sql`${t.sourceRef} is not null`),
+  ],
+).enableRLS();
+
+/**
+ * Every answer given in a study session: for the streak, the calendar,
+ * minutes studied and weak spots. `mode` is how it was studied; a cram
+ * answer doesn't move the card's schedule.
+ */
+export const cardReviews = pgTable(
+  "card_reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cardId: uuid("card_id").references(() => flashcards.id, { onDelete: "set null" }),
+    deck: text("deck").notNull(),
+    grade: text("grade").$type<"again" | "good" | "easy">().notNull(),
+    mode: text("mode").$type<"due" | "cram" | "weak">().notNull().default("due"),
+    /** Typed the answer (and whether it matched), or just thought it. */
+    typed: text("typed").$type<"right" | "close" | "wrong">(),
+    /** Time on the card, capped at two minutes (a card left open isn't studying). */
+    ms: integer("ms").notNull().default(0),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("card_reviews_user_at_idx").on(t.userId, t.at), index("card_reviews_card_idx").on(t.cardId)],
+).enableRLS();
+
+/** A deck's own settings: an exam date to be ready by, and a link to share it. */
+export const decks = pgTable(
+  "decks",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** YYYY-MM-DD: every card gets seen enough times before then. */
+    examDate: text("exam_date"),
+    /** Anyone with /study/shared/<shareId> can copy the deck. */
+    shareId: text("share_id").unique(),
+    sharedAt: timestamp("shared_at", { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.name] })],
 ).enableRLS();
 
 export type Flashcard = typeof flashcards.$inferSelect;

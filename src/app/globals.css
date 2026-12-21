@@ -934,3 +934,89 @@
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* ------------------------------------------------------------ study cards (src/components/study/study-session.tsx) */
+
+/* A card is dealt onto the pile: in from below, turning flat as it lands. */
+@keyframes study-deal {
+  from {
+    opacity: 0;
+    transform: translate3d(36px, 70px, 0) rotate(7deg) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(-3px, -4px, 0) rotate(-0.8deg) scale(1.01);
+  }
+  to {
+    transform: none;
+  }
+}
+/* Answered: Again goes left, Good goes up, Easy goes right. */
+@keyframes study-out-again {
+  to {
+    opacity: 0;
+    transform: translate3d(-130%, 30px, 0) rotate(-16deg);
+  }
+}
+@keyframes study-out-good {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -115%, 0) rotate(-2deg) scale(0.96);
+  }
+}
+@keyframes study-out-easy {
+  to {
+    opacity: 0;
+    transform: translate3d(130%, 20px, 0) rotate(14deg);
+  }
+}
+/* A band of light across the card as it turns over. */
+@keyframes study-shine {
+  from {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+@keyframes study-shake {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+@keyframes study-pop {
+  from {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes study-flame {
+  0%,
+  100% {
+    transform: scale(1) rotate(-2deg);
+  }
+  50% {
+    transform: scale(1.12, 1.18) rotate(3deg);
+  }
+}
+/* Index-card ruling: a red line under the heading, faint blue lines below it. */
+.study-ruled {
+  background-image:
+    linear-gradient(to bottom, transparent 63px, color-mix(in oklab, var(--color-red) 55%, transparent) 63px, color-mix(in oklab, var(--color-red) 55%, transparent) 65px, transparent 65px),
+    repeating-linear-gradient(to bottom, transparent 0 31px, color-mix(in oklab, #5b8fd6 20%, transparent) 31px 32px);
+  background-position: 0 0, 0 65px;
+  background-size: 100% 100%, 100% calc(100% - 65px);
+  background-repeat: no-repeat;
+}
