@@ -1,5 +1,6 @@
 import "server-only";
 
+import { forAudience, viewer } from "@/lib/canvas/layers";
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, isNull, lt } from "drizzle-orm";
 import { db } from "@/db";
@@ -210,9 +211,11 @@ export async function takeTicket(id: string) {
 
 /** A copy of a board for someone: its elements, and its pictures copied under new ids. */
 export async function copyDrawing(userId: string, sourceId: string, title: string): Promise<string> {
-  const [src] = await db.select({ data: drawings.data }).from(drawings).where(eq(drawings.id, sourceId));
+  const [src] = await db.select({ data: drawings.data, answersHidden: drawings.answersHidden }).from(drawings).where(eq(drawings.id, sourceId));
   if (!src) throw new LtiError("The board this was made from has been deleted. Ask your teacher.");
-  const data = normalizeDrawing(src.data);
+  const board = normalizeDrawing(src.data);
+  // A student's copy is what a viewer would see: no teacher notes, and no answers if they're hidden.
+  const data = { ...board, elements: forAudience(board.elements, viewer(src.answersHidden)) };
   const ids = [...assetIdsOf(data.elements)];
   const renamed = new Map(ids.map((id) => [id, crypto.randomUUID()]));
   const elements = data.elements.map((e) =>

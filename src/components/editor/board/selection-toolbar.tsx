@@ -1,8 +1,9 @@
 "use client";
 
-import { BookOpenText, Check, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2 } from "lucide-react";
+import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2 } from "lucide-react";
 import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/kit";
 import { FRAME_PAPERS, PAPER_LABELS, type FramePaper } from "@/lib/canvas/paper";
+import { LAYER_NAMES, LAYER_ORDER, type Layer } from "@/lib/canvas/layers";
 import { PaperSwatch } from "../zoom-controls";
 import type { AssetCache } from "@/lib/canvas/images";
 import type { CanvasElement, FlashcardElement, KanbanElement } from "@/lib/canvas/schema";
@@ -27,6 +28,11 @@ export function SelectionToolbar({
   onExport,
   onReplay,
   onToMaths,
+  onStepThrough,
+  layer,
+  onGraph,
+  graphBusy = false,
+  explore,
   onTidy,
   pageLock,
   toMathsBusy = false,
@@ -63,6 +69,15 @@ export function SelectionToolbar({
   onReplay?: () => void;
   /** Type up the selected handwriting as equations. */
   onToMaths?: () => void;
+  /** Show the selected working one line at a time (two lines or more). */
+  onStepThrough?: () => void;
+  /** The selection's layer (null: more than one), and moving it to another. */
+  layer?: { current: Layer | null; move: (layer: Layer) => void } | null;
+  /** Graph the selected equation(s) (handwritten or typed). */
+  onGraph?: () => void;
+  graphBusy?: boolean;
+  /** A single graph: drag inside it to move around, scroll to zoom. */
+  explore?: { on: boolean; toggle: () => void } | null;
   /** Line the selection up and space it evenly. */
   onTidy?: () => void;
   /** Lock a picture in place under the ink, or unlock a frame's pages. */
@@ -159,6 +174,45 @@ export function SelectionToolbar({
       {onToMaths ? (
         <Button size="sm" variant="ghost" onClick={onToMaths} disabled={toMathsBusy} title="Type up this handwriting as neat, editable maths" data-testid="to-maths">
           <Sigma /> {toMathsBusy ? "Typing…" : "To maths"}
+        </Button>
+      ) : null}
+      {onGraph ? (
+        <Button size="sm" variant="ghost" onClick={onGraph} disabled={graphBusy} title="Draw a graph of this equation" data-testid="graph-it">
+          <ChartSpline /> {graphBusy ? "Reading…" : "Graph it"}
+        </Button>
+      ) : null}
+      {explore ? (
+        <Button
+          size="sm"
+          variant={explore.on ? "primary" : "ghost"}
+          onClick={explore.toggle}
+          aria-pressed={explore.on}
+          title={explore.on ? "Stop exploring: dragging moves the graph again" : "Drag inside the graph to move around, scroll to zoom"}
+          data-testid="explore-graph"
+        >
+          <Move /> {explore.on ? "Exploring" : "Explore"}
+        </Button>
+      ) : null}
+      {layer ? (
+        <Menu>
+          <MenuTrigger asChild>
+            <Button size="sm" variant="ghost" title="Move to another layer" data-testid="selection-layer">
+              <Layers /> {layer.current && layer.current !== "sketch" ? LAYER_NAMES[layer.current] : "Layer"}
+            </Button>
+          </MenuTrigger>
+          <MenuContent align="start" className="w-48">
+            {LAYER_ORDER.map((l) => (
+              <MenuItem key={l} onSelect={() => layer.move(l)} data-testid={`move-to-${l}`}>
+                {LAYER_NAMES[l]}
+                {layer.current === l ? <Check className="ml-auto" /> : null}
+              </MenuItem>
+            ))}
+          </MenuContent>
+        </Menu>
+      ) : null}
+      {onStepThrough ? (
+        <Button size="sm" variant="ghost" onClick={onStepThrough} title="Show this working one line at a time" data-testid="step-through-selection">
+          <ListOrdered /> Step through
         </Button>
       ) : null}
       {onReplay ? (

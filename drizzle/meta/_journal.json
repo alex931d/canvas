@@ -232,6 +232,20 @@
       "when": 1797867818918,
       "tag": "0032_study_tab",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797874521949,
+      "tag": "0033_layers",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797875158463,
+      "tag": "0034_board_search",
+      "breakpoints": true
     }
   ]
 }

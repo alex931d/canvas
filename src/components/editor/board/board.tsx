@@ -55,6 +55,7 @@ import {
   type FlashcardElement,
   type FrameElement,
   type GraphElement,
+  type GraphFunction,
   type KanbanElement,
   type LineElement,
   type MathElement,
@@ -77,7 +78,10 @@ import { loopTime } from "@/lib/lab/physics";
 import { LabEngine } from "@/lib/lab/custom/engine";
 import { newCustomLab, newLab } from "@/lib/lab/defaults";
 import type { LabStage } from "@/components/lab/lab-stage";
-import { graphPointAt, is3d } from "@/lib/canvas/graph-render";
+import { graphFont, graphPointAt, is3d } from "@/lib/canvas/graph-render";
+import { equationToFn, GRAPH_INK, panGraph, plotRect, windowFor, zoomGraph } from "@/lib/canvas/graph-from-math";
+import { stepLines } from "@/lib/canvas/steps";
+import { layerOf, type Layer } from "@/lib/canvas/layers";
 import { GraphEditor, type GraphEditorHandle } from "../graph-editor";
 import { KanbanEditor, type KanbanEdit, type KanbanEditorHandle } from "../kanban-editor";
 import { MathCard, type MathState } from "../math-card";
@@ -152,6 +156,11 @@ import { clamp, isEditableTarget, KEEP_ASPECT, newId, randomSeed, round1, UNERAS
 
 // ------------------------------------------------------------------ board
 
+/** A search result's spot and how far through its pulse it is, read when a frame is painted. */
+function foundNow(found: { rect: Rect; start: number } | null) {
+  return found ? { rect: found.rect, t: Math.min(1, (performance.now() - found.start) / 2600) } : null;
+}
+
 /** How long a flashcard takes to turn over. */
 const FLIP_MS = 420;
 
@@ -218,6 +227,10 @@ export function Board({
   onCheckMath,
   onReadMath,
   onReplay,
+  onStepThrough,
+  hiddenLayers,
+  layersButton,
+  onMoveToLayer,
   mathCheckLocked = false,
   onLocked,
   readOnly = false,
@@ -273,6 +286,14 @@ export function Board({
   onReadMath?: (imageDataUrl: string, lines: number) => Promise<{ line: number; typed?: string | null; latex?: string | null }[]>;
   /** Replay how something was written (the whole board when `ids` is null). */
   onReplay?: (request: ReplayRequest) => void;
+  /** Show the selected working one line at a time, full screen. */
+  onStepThrough?: (ids: string[]) => void;
+  /** Layers hidden on this screen: their elements are neither drawn nor picked (src/lib/canvas/layers.ts). */
+  hiddenLayers?: ReadonlySet<Layer>;
+  /** The Layers button, beside the paper and guides. */
+  layersButton?: React.ReactNode;
+  /** Move what's selected to a layer (editors). */
+  onMoveToLayer?: (ids: string[], layer: Layer) => void;
   /** Checking math is part of the membership and this person isn't a member: offer it instead. */
   mathCheckLocked?: boolean;
   /** They reached for something that's part of the membership. */
@@ -395,6 +416,7 @@ export function Board({
     peers: [] as Peer[],
     peerDrafts: undefined as PeerDrafts | undefined,
     readOnly: false,
+    hiddenLayers: undefined as ReadonlySet<Layer> | undefined,
   });
   const interRef = useRef<Interaction>({ kind: "none" });
   /** Pen, finger or palm (pen-input.ts); its mode is this device's choice. */
@@ -412,6 +434,8 @@ export function Board({
     };
   }, []);
   const overridesRef = useRef<Map<string, CanvasElement> | null>(null);
+  /** A search result's spot, pulsing (src/components/editor/board/overlays.ts). */
+  const foundRef = useRef<{ rect: Rect; start: number } | null>(null);
   const hiddenRef = useRef(new Set<string>());
   const pointersRef = useRef(new Map<number, Point>());
   const hoverRef = useRef<Point | null>(null);
@@ -503,6 +527,7 @@ export function Board({
       peers,
       peerDrafts,
       readOnly,
+      hiddenLayers,
     };
   });
 
@@ -561,10 +586,15 @@ export function Board({
   };
 
   /** Elements as currently shown (with in-progress moves/resizes applied). */
+  /** Elements on layers showing on this screen. */
+  const showing = (list: readonly CanvasElement[]) => {
+    const h = propsRef.current.hiddenLayers;
+    return h?.size ? list.filter((e) => !h.has(layerOf(e))) : list;
+  };
   const liveElements = () => {
     let o = overridesRef.current;
     const g = propsRef.current.graphPreview;
-    if (!o && !g) return elementsRef.current;
+    if (!o && !g) return showing(elementsRef.current);
     // Lines attached to what's being moved follow it (src/lib/canvas/connectors.ts).
     if (o && o.size) {
       const fixes = connectorFixes(elementsRef.current, o);
@@ -573,7 +603,7 @@ export function Board({
         for (const f of fixes) o.set(f.id, f);
       }
     }
-    return elementsRef.current.map((e) => o?.get(e.id) ?? (g && e.id === g.id ? g : e));
+    return showing(elementsRef.current.map((e) => o?.get(e.id) ?? (g && e.id === g.id ? g : e)));
   };
 
   const selectionBox = (ids: readonly string[]): Rect | null => {
@@ -629,6 +659,7 @@ export function Board({
         eraser: p.tool === "eraser" && hover && !spaceRef.current ? { at: hover, size: p.style.eraserSize } : null,
         peers: p.peers,
         avatar: (peer) => (peer.avatarUrl ? AvatarImages.shared.get(peer.avatarUrl, schedulePaint) : null),
+        found: foundNow(foundRef.current),
       },
     };
   };
@@ -920,6 +951,15 @@ export function Board({
     return () => ro.disconnect();
   }, [applyCam, zoomToRect, paint, cameraMemory]);
 
+  /** A graph being explored: dragging inside it pans its window, scrolling zooms. */
+  const [exploring, setExploring] = useState<string | null>(null);
+  const exploreId = !readOnly && exploring && selected.length === 1 && selected[0] === exploring ? exploring : null;
+  const exploreRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    exploreRef.current = exploreId;
+  });
+  const zoomCommit = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // Wheel: pan by default, zoom with Ctrl/⌘ (also what trackpad pinch sends).
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -931,6 +971,24 @@ export function Board({
       e.preventDefault();
       const r = wrap.getBoundingClientRect();
       const c = camRef.current;
+      // Over a graph being explored, the wheel zooms the graph (kept after a moment's pause).
+      const gid = exploreRef.current;
+      if (gid) {
+        const at = c.toWorld(e.clientX - r.left, e.clientY - r.top);
+        const g = (overridesRef.current?.get(gid) as GraphElement | undefined) ?? elementsRef.current.find((el) => el.id === gid);
+        if (g?.type === "graph" && at.x >= g.x && at.x <= g.x + g.w && at.y >= g.y && at.y <= g.y + g.h) {
+          const delta = clamp(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, -60, 60);
+          overridesRef.current = new Map([[gid, zoomGraph(g, plotRect(g, graphFont(g)), at, Math.exp(-delta * 0.01))]]);
+          schedulePaint();
+          if (zoomCommit.current) clearTimeout(zoomCommit.current);
+          zoomCommit.current = setTimeout(() => {
+            const now = overridesRef.current?.get(gid);
+            if (now) dispatch({ type: "update", elements: [now] });
+            overridesRef.current = null;
+          }, 350);
+          return;
+        }
+      }
       if (e.ctrlKey || e.metaKey) {
         const delta = clamp(e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY, -60, 60);
         zoomAt(e.clientX - r.left, e.clientY - r.top, c.z * Math.exp(-delta * 0.01));
@@ -943,6 +1001,8 @@ export function Board({
     };
     wrap.addEventListener("wheel", onWheel, { passive: false });
     return () => wrap.removeEventListener("wheel", onWheel);
+    // The rest is read from refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applyCam, zoomAt]);
 
   // --------------------------------------------------------- text editing
@@ -1164,6 +1224,61 @@ export function Board({
    * same colour and about the same size. One undo brings the handwriting back.
    */
   const [readingMath, setReadingMath] = useState(false);
+
+  /**
+   * Graph it: the selected equations (handwriting read by the AI, or typed
+   * maths read as it is) become lines on a new graph beside them, ready to
+   * explore: drag inside it to move around, scroll to zoom.
+   */
+  const [graphing, setGraphing] = useState(false);
+  const graphSelection = async () => {
+    if (graphing) return;
+    const ids = new Set(selected);
+    const chosen = elementsRef.current.filter((e) => ids.has(e.id));
+    const fns: GraphFunction[] = [];
+    for (const m of chosen) {
+      if (m.type !== "math" || m.syntax === "chem") continue;
+      const f = equationToFn(m.source, m.syntax, GRAPH_INK[fns.length % GRAPH_INK.length]);
+      if (f) fns.push(f);
+    }
+    const strokes = chosen.filter((e): e is StrokeElement => e.type === "stroke");
+    if (strokes.length && onReadMath) {
+      if (mathCheckLocked) return void onLocked?.("math-check");
+      const lines = writingLines(strokes);
+      const region = padRect(unionRects(strokes.map(elementBounds))!, 16);
+      const image = mathCheckImage(strokes, propsRef.current.background, region, null, pictureEnv(), lines);
+      setGraphing(true);
+      toast.loading("Reading the equation…", { id: "graph-it" });
+      try {
+        const read = await onReadMath(image, lines.length);
+        for (const r of read) {
+          const color = GRAPH_INK[fns.length % GRAPH_INK.length];
+          const f = (r.typed ? equationToFn(r.typed, "plain", color) : null) ?? (r.latex ? equationToFn(r.latex, "tex", color) : null);
+          if (f) fns.push(f);
+        }
+        toast.dismiss("graph-it");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Couldn't read that.", { id: "graph-it" });
+        return;
+      } finally {
+        setGraphing(false);
+      }
+    }
+    if (!fns.length) {
+      toast.error("Couldn't find an equation to graph there. Write it like y = x² − 3.", { id: "graph-it" });
+      return;
+    }
+    const box = unionRects(chosen.map(elementBounds))!;
+    const h = Math.round(Math.min(640, Math.max(260, box.h * 1.4)));
+    const w = Math.round(h * 1.33);
+    const graph: GraphElement = { id: newId(), type: "graph", x: round1(box.x + box.w + 40), y: round1(box.y), w, h, fns: fns.slice(0, 6), ...windowFor(fns), grid: true };
+    ownAddsRef.current.add(graph.id);
+    dispatch({ type: "add", elements: [graph] });
+    setSelected([graph.id]);
+    setExploring(graph.id);
+    toast.success(fns.length > 1 ? `Graphed ${fns.length} equations. Drag inside to move around, scroll to zoom.` : "Graphed. Drag inside it to move around, scroll to zoom.", { id: "graph-it" });
+  };
+
   const convertToMaths = async () => {
     if (!onReadMath || readingMath) return;
     if (mathCheckLocked) return void onLocked?.("math-check");
@@ -1717,6 +1832,18 @@ export function Board({
     goToFrame,
     viewPoint,
     lookAt,
+    showSpot: (rect) => {
+      zoomToRect(padRect(rect, Math.max(60, Math.max(rect.w, rect.h) * 0.4)), 2);
+      const start = performance.now();
+      foundRef.current = { rect, start };
+      const tick = () => {
+        if (foundRef.current?.start !== start) return;
+        if (performance.now() - start > 2600) foundRef.current = null;
+        else requestAnimationFrame(tick);
+        schedulePaint();
+      };
+      requestAnimationFrame(tick);
+    },
     frameSelection,
     insertFiles: (files) => void insertFiles(files),
     insertTraced,
@@ -1738,7 +1865,7 @@ export function Board({
 
   /** What a select-tool click lands on: a frame's title first, then the topmost thing drawn. */
   /** What's under `p` to select: locked pages let clicks through to what's drawn on them. */
-  const hitAt = (p: Point) => hitForSelect(elementsRef.current.filter((el) => !isLocked(el)), p, camRef.current.z, hitTolerance());
+  const hitAt = (p: Point) => hitForSelect(showing(elementsRef.current).filter((el) => !isLocked(el)), p, camRef.current.z, hitTolerance());
 
   /** These elements, and what's inside any frame among them. */
   const carried = (ids: ReadonlySet<string>) => withFrameContents(elementsRef.current, ids);
@@ -1858,7 +1985,7 @@ export function Board({
   const eraseAt = (p: Point) => {
     const r = style.eraserSize / 2;
     const hidden = hiddenRef.current;
-    for (const el of elementsRef.current) {
+    for (const el of showing(elementsRef.current)) {
       if (UNERASABLE.has(el.type) || hidden.has(el.id)) continue;
       if (hitTest(el, p, r)) {
         hidden.add(el.id);
@@ -1990,6 +2117,14 @@ export function Board({
 
     switch (tool) {
       case "select": {
+        if (exploreId) {
+          const g = elementsRef.current.find((el) => el.id === exploreId);
+          if (g?.type === "graph" && p.x >= g.x && p.x <= g.x + g.w && p.y >= g.y && p.y <= g.y + g.h) {
+            interRef.current = { kind: "graphPan", id: g.id, start: p, g0: (overridesRef.current?.get(g.id) as GraphElement | undefined) ?? g };
+            setCursor("grabbing");
+            break;
+          }
+        }
         const end = readOnly ? null : lineEndAt(sx, sy);
         if (end) {
           interRef.current = { kind: "lineEnd", line: end.line, end: end.end, target: null };
@@ -2289,6 +2424,11 @@ export function Board({
       case "marquee":
         inter.current = p;
         break;
+      case "graphPan": {
+        const g0 = inter.g0;
+        overridesRef.current = new Map([[g0.id, panGraph(g0, plotRect(g0, graphFont(g0)), p.x - inter.start.x, p.y - inter.start.y)]]);
+        break;
+      }
       case "lasso": {
         const last = inter.points[inter.points.length - 1];
         if (Math.hypot(p.x - last.x, p.y - last.y) * camRef.current.z >= 3) inter.points.push(p);
@@ -2360,6 +2500,12 @@ export function Board({
           if (now?.type === "line") dispatch({ type: "update", elements: [attachEnds(now, elementsRef.current, ATTACH_SLOP / camRef.current.z, inter.end)] });
           break;
         }
+        case "graphPan": {
+          const now = overridesRef.current?.get(inter.id);
+          if (now) dispatch({ type: "update", elements: [now] });
+          setCursor("grab");
+          break;
+        }
         case "move":
         case "resize":
           if (overridesRef.current?.size && (inter.kind === "resize" || inter.moved)) {
@@ -2398,7 +2544,7 @@ export function Board({
           const r = rectFromPoints(inter.start, inter.current);
           if (r.w * camRef.current.z > 3 || r.h * camRef.current.z > 3) {
             const inside = elementsRef.current
-              .filter((el) => el.type !== "eraser" && !isLocked(el) && rectContainsRect(r, elementBounds(el)))
+              .filter((el) => el.type !== "eraser" && !isLocked(el) && rectContainsRect(r, elementBounds(el)) && showing([el]).length > 0)
               .map((el) => el.id);
             setSelected([...new Set([...inter.base, ...inside])]);
           }
@@ -2410,7 +2556,7 @@ export function Board({
           if (poly.length > 4 && b && b.w * camRef.current.z > 8 && b.h * camRef.current.z > 8) {
             setLassoRegion(poly);
             setSelected(
-              elementsRef.current.filter((el) => el.type !== "eraser" && !isLocked(el) && insidePolygon(el, poly)).map((el) => el.id),
+              showing(elementsRef.current).filter((el) => el.type !== "eraser" && !isLocked(el) && insidePolygon(el, poly)).map((el) => el.id),
             );
             if (inter.checkAfter) void runCheck(padRect(b, 8), poly);
           }
@@ -2491,7 +2637,7 @@ export function Board({
     switch (command.kind) {
       case "select-all":
         e.preventDefault();
-        setSelected(elementsRef.current.filter((el) => el.type !== "eraser").map((el) => el.id));
+        setSelected(showing(elementsRef.current).filter((el) => el.type !== "eraser").map((el) => el.id));
         setLassoRegion(null);
         setTool("select");
         break;
@@ -2811,6 +2957,35 @@ export function Board({
             onReadMath && !readOnly && elements.some((e) => e.type === "stroke" && selected.includes(e.id)) ? () => void convertToMaths() : undefined
           }
           toMathsBusy={readingMath}
+          onGraph={
+            !readOnly &&
+            ((onReadMath && elements.some((e) => e.type === "stroke" && selected.includes(e.id))) ||
+              elements.some((e) => e.type === "math" && e.syntax !== "chem" && selected.includes(e.id)))
+              ? () => void graphSelection()
+              : undefined
+          }
+          graphBusy={graphing}
+          explore={
+            !readOnly && selected.length === 1 && elements.find((e) => e.id === selected[0])?.type === "graph"
+              ? { on: !!exploreId, toggle: () => setExploring(exploreId ? null : selected[0]) }
+              : null
+          }
+          layer={
+            onMoveToLayer && !readOnly && selected.length
+              ? {
+                  current: (() => {
+                    const ls = new Set(elements.filter((e) => selected.includes(e.id)).map(layerOf));
+                    return ls.size === 1 ? [...ls][0] : null;
+                  })(),
+                  move: (l: Layer) => onMoveToLayer([...selected], l),
+                }
+              : null
+          }
+          onStepThrough={
+            onStepThrough && selected.length > 1 && stepLines(elements.filter((e) => selected.includes(e.id))).length > 1
+              ? () => onStepThrough([...selected])
+              : undefined
+          }
           onTidy={!readOnly && selected.length > 1 ? tidySelection : undefined}
           pageLock={readOnly ? null : pageLockFor(elements, selected)}
           onReplay={
@@ -2953,6 +3128,8 @@ export function Board({
         snap={snapOn}
         onSnap={setSnapOn}
         extra={
+          <>
+          {layersButton}
           <GuideButtons
             guides={guides}
             onToggle={(kind) => {
@@ -2972,6 +3149,7 @@ export function Board({
               setGuides({ ...g, [kind]: g[kind] ? null : place() });
             }}
           />
+          </>
         }
       />
     </div>

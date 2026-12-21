@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { mayReceive } from "@/lib/canvas/layers";
 import { elementSchema, isAssetElement, type CanvasElement } from "@/lib/canvas/schema";
 
 /**
@@ -128,4 +129,20 @@ export function assetIdsIn(ops: readonly DocOp[]): Set<string> {
     if (op.t !== "del" && isAssetElement(op.el)) ids.add(op.el.assetId);
   }
   return ids;
+}
+
+/**
+ * A change as a viewer gets it: what they may not see is left out, and what
+ * left a layer they can see is deleted. Changes they may see go as adds,
+ * which also put back something that has just come onto a layer they see.
+ */
+export function opsForViewer(ops: readonly DocOp[], answersHidden: boolean): DocOp[] {
+  const who = { canEdit: false, answersHidden };
+  const out: DocOp[] = [];
+  for (const op of ops) {
+    if (op.t === "del") out.push(op);
+    else if (mayReceive(op.el, who)) out.push(op.t === "set" ? { t: "add", el: op.el } : op);
+    else if (op.t === "set") out.push({ t: "del", id: op.el.id });
+  }
+  return out;
 }

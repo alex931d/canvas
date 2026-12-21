@@ -41,6 +41,8 @@ export type HubMessage =
   | { t: "meta"; d: string; title?: string; presentation?: Presentation }
   /** Sharing changed: subscribers re-check what they're allowed. */
   | { t: "access"; d: string }
+  /** The answers layer was hidden from viewers or shown again: viewers reload the drawing. */
+  | { t: "layers"; d: string; answersHidden: boolean }
   /** The owner deleted the drawing. */
   | { t: "deleted"; d: string }
   /** A chat message was posted (or, with `gone`, deleted). */

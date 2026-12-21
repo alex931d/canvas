@@ -442,6 +442,11 @@ export const drawings = pgTable(
      * src/lib/canvas/schema.ts); null until someone picks a style.
      */
     presentation: jsonb("presentation").$type<unknown>(),
+    /**
+     * The answers layer is kept from viewers (a worksheet): they, the
+     * published page and students' copies don't get it. See src/lib/canvas/layers.ts.
+     */
+    answersHidden: boolean("answers_hidden").notNull().default(false),
     /** Small image data URL shown in the gallery. */
     thumbnail: text("thumbnail"),
     /**
@@ -1494,3 +1499,60 @@ export const weeklyEmails = pgTable("weekly_emails", {
     .defaultNow()
     .$onUpdate(() => new Date()),
 }).enableRLS();
+
+/*
+ * Search across a person's boards (src/lib/search). What can be found on a
+ * board, one row per piece: its title, typed text and maths, and its
+ * handwriting and diagrams as the AI read them; with where it is, to jump
+ * to the spot, and its layer, so viewers aren't shown what they can't see.
+ */
+export const boardIndex = pgTable(
+  "board_index",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"title" | "text" | "math" | "ink" | "diagram">().notNull(),
+    layer: text("layer").$type<"sketch" | "answers" | "notes">().notNull().default("sketch"),
+    elementId: text("element_id"),
+    text: text("text").notNull(),
+    box: jsonb("box").$type<{ x: number; y: number; w: number; h: number } | null>(),
+  },
+  (t) => [
+    index("board_index_drawing_idx").on(t.drawingId),
+    index("board_index_text_idx").using("gin", sql`to_tsvector('simple', ${t.text})`),
+  ],
+).enableRLS();
+
+/** How far each board's index has got: typed things by version, handwriting by version once read. */
+export const boardIndexState = pgTable("board_index_state", {
+  drawingId: uuid("drawing_id")
+    .primaryKey()
+    .references(() => drawings.id, { onDelete: "cascade" }),
+  version: bigint("version", { mode: "number" }).notNull().default(-1),
+  inkVersion: bigint("ink_version", { mode: "number" }).notNull().default(-1),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/**
+ * A patch of handwriting (and the drawing round it) as the AI read it, kept
+ * by a hash of its strokes so unchanged writing is never read twice.
+ */
+export const inkReads = pgTable(
+  "ink_reads",
+  {
+    drawingId: uuid("drawing_id")
+      .notNull()
+      .references(() => drawings.id, { onDelete: "cascade" }),
+    hash: text("hash").notNull(),
+    layer: text("layer").$type<"sketch" | "answers" | "notes">().notNull().default("sketch"),
+    box: jsonb("box").$type<{ x: number; y: number; w: number; h: number }>().notNull(),
+    text: text("text").notNull().default(""),
+    diagram: text("diagram").notNull().default(""),
+    /** Whose AI budget it came out of (the board's owner). */
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    readAt: timestamp("read_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.drawingId, t.hash] }), index("ink_reads_user_at_idx").on(t.userId, t.readAt)],
+).enableRLS();

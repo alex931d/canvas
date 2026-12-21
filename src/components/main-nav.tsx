@@ -1,13 +1,14 @@
-import { Flag, GalleryVerticalEnd, GraduationCap, House, UsersRound } from "lucide-react";
+import { Flag, GalleryVerticalEnd, GraduationCap, House, Search, UsersRound } from "lucide-react";
 import { SidebarLink } from "@/components/app-sidebar";
 
 /** The menu's main places, in the same order on every page. */
-export type MainPlace = "home" | "goals" | "study" | "learn" | "workspaces" | null;
+export type MainPlace = "home" | "search" | "goals" | "study" | "learn" | "workspaces" | null;
 
 export function MainNavLinks({ active }: { active: MainPlace }) {
   return (
     <>
       <SidebarLink href="/" icon={<House />} label="Home" active={active === "home"} />
+      <SidebarLink href="/search" icon={<Search />} label="Search" active={active === "search"} />
       <SidebarLink href="/goals" icon={<Flag />} label="Goals" active={active === "goals"} />
       <SidebarLink href="/study" icon={<GalleryVerticalEnd />} label="Study" active={active === "study"} />
       <SidebarLink href="/learn" icon={<GraduationCap />} label="Learn" active={active === "learn"} />

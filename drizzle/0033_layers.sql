@@ -1,0 +1,1 @@
+ALTER TABLE "drawings" ADD COLUMN "answers_hidden" boolean DEFAULT false NOT NULL;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { forAudience, viewer } from "@/lib/canvas/layers";
 import { createHash, randomBytes } from "node:crypto";
 import {
   and,
@@ -75,7 +76,7 @@ export async function publishBoard(
   input: PublishInput,
 ): Promise<PublishResult> {
   const [drawing] = await db
-    .select({ userId: drawings.userId, data: drawings.data })
+    .select({ userId: drawings.userId, data: drawings.data, answersHidden: drawings.answersHidden })
     .from(drawings)
     .where(eq(drawings.id, drawingId));
   if (!drawing)
@@ -86,8 +87,10 @@ export async function publishBoard(
       status: 403,
       error: "Only the board's owner can publish it.",
     };
+  // The public gets what a viewer gets: no teacher notes, no hidden answers.
+  const board = normalizeDrawing(drawing.data);
   const snapshot = snapshotOf(
-    normalizeDrawing(drawing.data),
+    { ...board, elements: forAudience(board.elements, viewer(drawing.answersHidden)) },
     input.kind,
     input.elementId,
   );

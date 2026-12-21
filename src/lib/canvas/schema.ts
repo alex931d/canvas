@@ -21,6 +21,13 @@ const color = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Expected a #rrggbb color");
 const coord = z.number().finite().min(-1e7).max(1e7);
 const size = z.number().min(0.5).max(400);
 const id = z.string().min(1).max(64);
+/**
+ * Which layer an element is on: none is the sketch layer, everyone's;
+ * "answers" can be hidden from viewers (worksheets); "notes" are a
+ * teacher's, seen only by the owner and editors (src/lib/canvas/layers.ts).
+ */
+export const LAYERS = ["answers", "notes"] as const;
+const layer = z.enum(LAYERS).optional();
 
 /** rough.js options for the hand-drawn look. */
 export const sketchSchema = z.object({
@@ -39,6 +46,7 @@ export const brushSchema = z.enum(["ink", "marker", "highlighter"]);
 
 export const strokeElementSchema = z.object({
   id,
+  layer,
   type: z.literal("stroke"),
   color,
   size,
@@ -55,6 +63,7 @@ export const strokeElementSchema = z.object({
 /** Pixel eraser: punches holes in everything drawn before it. */
 export const eraserElementSchema = z.object({
   id,
+  layer,
   type: z.literal("eraser"),
   size,
   points: z.array(coord).min(2).max(40_000),
@@ -62,6 +71,7 @@ export const eraserElementSchema = z.object({
 
 export const lineElementSchema = z.object({
   id,
+  layer,
   type: z.literal("line"),
   color,
   size,
@@ -78,6 +88,7 @@ export const lineElementSchema = z.object({
 
 export const rectElementSchema = z.object({
   id,
+  layer,
   type: z.literal("rect"),
   color,
   size,
@@ -99,6 +110,7 @@ export const fontSchema = z.enum(["sans", "hand", "mono"]);
 
 export const textElementSchema = z.object({
   id,
+  layer,
   type: z.literal("text"),
   color,
   x: coord,
@@ -110,6 +122,7 @@ export const textElementSchema = z.object({
 
 export const imageElementSchema = z.object({
   id,
+  layer,
   type: z.literal("image"),
   assetId: z.uuid(),
   x: coord,
@@ -131,6 +144,7 @@ export const imageElementSchema = z.object({
  */
 export const mathElementSchema = z.object({
   id,
+  layer,
   type: z.literal("math"),
   /** LaTeX, a chemical equation (mhchem), or maths typed plainly (x^2/3, sqrt(x): src/lib/math/plain.ts). */
   syntax: z.enum(["tex", "chem", "plain"]),
@@ -211,6 +225,7 @@ export const graphIntervalSchema = z.object({
 
 export const graphElementSchema = z.object({
   id,
+  layer,
   type: z.literal("graph"),
   x: coord,
   y: coord,
@@ -283,6 +298,7 @@ export const kanbanColumnSchema = z.object({
  */
 export const kanbanElementSchema = z.object({
   id,
+  layer,
   type: z.literal("kanban"),
   x: coord,
   y: coord,
@@ -299,6 +315,7 @@ export const kanbanElementSchema = z.object({
  */
 export const frameElementSchema = z.object({
   id,
+  layer,
   type: z.literal("frame"),
   x: coord,
   y: coord,
@@ -318,6 +335,7 @@ export const frameElementSchema = z.object({
  */
 export const flashcardElementSchema = z.object({
   id,
+  layer,
   type: z.literal("flashcard"),
   x: coord,
   y: coord,
@@ -342,6 +360,7 @@ export const CODE_LANG_NAMES = ["python", "javascript", "typescript", "java", "c
 /** A block of code: coloured on the board, edited and run (Python, JavaScript) in its editor; the last run's output underneath. */
 export const codeElementSchema = z.object({
   id,
+  layer,
   type: z.literal("code"),
   x: coord,
   y: coord,
@@ -358,6 +377,7 @@ export const THEOREM_KIND_NAMES = ["definition", "theorem", "lemma", "propositio
 /** A definition, theorem or proof card: numbered by the drawing, with $math$ in its body. */
 export const theoremElementSchema = z.object({
   id,
+  layer,
   type: z.literal("theorem"),
   x: coord,
   y: coord,
@@ -370,6 +390,7 @@ export const theoremElementSchema = z.object({
 
 export const mindmapElementSchema = z.object({
   id,
+  layer,
   type: z.literal("mindmap"),
   x: coord,
   y: coord,
@@ -392,6 +413,7 @@ export const LAB_SOURCE_MAX = 20_000;
  */
 export const labElementSchema = z.object({
   id,
+  layer,
   type: z.literal("lab"),
   x: coord,
   y: coord,

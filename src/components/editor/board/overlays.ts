@@ -49,11 +49,28 @@ export type OverlayInput = {
   cursors: ReadonlyMap<string, Point>;
   /** A peer's profile picture, if it has loaded. */
   avatar: (peer: Peer) => HTMLImageElement | null;
+  /** A search result's spot, pulsing for a moment (t from 0 to 1). */
+  found?: { rect: Rect; t: number } | null;
 };
 
 export function drawOverlays(ctx: CanvasRenderingContext2D, o: OverlayInput) {
   const { px, interaction: inter } = o;
   ctx.save();
+  if (o.found) {
+    const { rect: r, t } = o.found;
+    const pad = 10 * px;
+    const fade = t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3;
+    const pulse = 1 + 0.5 * Math.sin(t * Math.PI * 5);
+    ctx.globalAlpha = Math.max(0, fade);
+    ctx.beginPath();
+    ctx.roundRect(r.x - pad, r.y - pad, r.w + 2 * pad, r.h + 2 * pad, 10 * px);
+    ctx.fillStyle = "rgba(245,197,66,0.18)";
+    ctx.fill();
+    ctx.lineWidth = 3 * px * pulse;
+    ctx.strokeStyle = "#e0a91e";
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   if (o.lassoRegion && o.lassoRegion.length > 2) {
     tracePolygon(ctx, o.lassoRegion);
     ctx.fillStyle = "rgba(39,124,120,0.06)";

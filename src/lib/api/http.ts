@@ -1,5 +1,6 @@
 import "server-only";
 
+import { forAudience } from "@/lib/canvas/layers";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
@@ -68,12 +69,14 @@ export async function apiDrawing(user: ApiUser, id: string, need: "view" | "edit
   if (!role) return apiError(404, "Drawing not found.");
   if (need === "edit" && !canEdit(role)) return apiError(403, "You can view this drawing but not change it.");
   const [row] = await db
-    .select({ title: drawings.title, data: drawings.data, version: drawings.version })
+    .select({ title: drawings.title, data: drawings.data, version: drawings.version, answersHidden: drawings.answersHidden })
     .from(drawings)
     .where(eq(drawings.id, id));
   if (!row) return apiError(404, "Drawing not found.");
   const data = normalizeDrawing(row.data);
-  return { id, title: row.title, version: row.version, role, background: data.background, elements: data.elements, url: await drawingUrl(id) };
+  // Viewers don't get teacher notes, or answers kept from them.
+  const elements = forAudience(data.elements, { canEdit: canEdit(role), answersHidden: row.answersHidden });
+  return { id, title: row.title, version: row.version, role, background: data.background, elements, url: await drawingUrl(id) };
 }
 
 export async function drawingUrl(id: string) {
