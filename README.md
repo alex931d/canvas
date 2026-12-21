@@ -118,6 +118,8 @@ curl -H "Authorization: Bearer $STUDIABLES_TOKEN" "$STUDIABLES_URL/api/v1/me"
 | `POST`   | `/api/v1/drawings/:id/items`         | `{ "items": [...], "place": "below", "gap": 40 }`     |
 | `PATCH`  | `/api/v1/drawings/:id/elements`      | `{ "changes": [{ "id": "…", "dx": 0, "dy": 0, "set": { … } }] }` |
 | `DELETE` | `/api/v1/drawings/:id/elements`      | `{ "ids": ["…"] }`                                    |
+| `GET`    | `/api/v1/cards`                      | Add `?deck=…` for one deck, `&due=1` for due cards.   |
+| `POST`   | `/api/v1/cards`                      | `{ "deck": "Spanish", "cards": [{ "front": "…", "back": "…" }] }` |
 
 `place` is `"below"` (the default), `"right"`, or a point like
 `{ "x": 0, "y": 600 }`. `template` is an id from `GET /api/v1/templates`
