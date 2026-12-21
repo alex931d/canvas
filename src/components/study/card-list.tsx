@@ -1,12 +1,14 @@
 "use client";
 
-import { Ellipsis, ImageIcon, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Ellipsis, FolderInput, ImageIcon, Pause, Pencil, Play, RotateCcw, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import {
   Button,
   Dialog,
   DialogContent,
   DialogFooter,
+  Input,
+  Label,
   Menu,
   MenuContent,
   MenuItem,
@@ -15,7 +17,9 @@ import {
   Textarea,
   toast,
 } from "@/components/kit";
-import { deleteCard, resetCard, updateCard } from "@/app/study/actions";
+import { deleteCard, moveCards, resetCard, setPaused, updateCard } from "@/app/study/actions";
+import { cn } from "@/lib/utils";
+import { ChatMarkdown } from "@/components/editor/chat-markdown";
 
 export type ListCard = {
   id: string;
@@ -25,20 +29,34 @@ export type ListCard = {
   imageSide: "front" | "back" | null;
   dueAt: string;
   box: number;
+  paused: boolean;
 };
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-function dueText(iso: string) {
+function dueText(iso: string, paused: boolean) {
+  if (paused) return "Paused";
   const due = new Date(iso);
   if (due.getTime() <= Date.now()) return "Due now";
   return `Due ${dateFormat.format(due)}`;
 }
 
-/** Every card, with edit, start over and delete. */
-export function CardList({ cards }: { cards: ListCard[] }) {
+/**
+ * Every card, with edit, start over, pause, move and delete. Ticking cards
+ * moves several at once to another deck (new or not): how a deck is split.
+ */
+export function CardList({ cards, decks = [] }: { cards: ListCard[]; decks?: string[] }) {
   const [editing, setEditing] = useState<ListCard | null>(null);
   const [pending, start] = useTransition();
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [moving, setMoving] = useState<string[] | null>(null);
+  const [target, setTarget] = useState("");
+  const toggle = (id: string) =>
+    setChosen((c) => {
+      const n = new Set(c);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
 
   const run = (action: () => Promise<{ ok: boolean; error?: string }>, done?: string) =>
     start(async () => {
@@ -49,21 +67,40 @@ export function CardList({ cards }: { cards: ListCard[] }) {
 
   return (
     <>
+      {chosen.size ? (
+        <div className="sticky top-2 z-10 mb-2 flex items-center gap-3 rounded-xl bg-grey-900 px-4 py-2 text-sm text-white" data-testid="cards-chosen">
+          <span className="font-semibold">{chosen.size} chosen</span>
+          <Button size="sm" variant="light" className="ml-auto" onClick={() => setMoving([...chosen])} data-testid="move-chosen">
+            <FolderInput /> Move to deck
+          </Button>
+          <Button size="sm" variant="ghost" className="text-white hover:bg-white/10" onClick={() => setChosen(new Set())}>
+            Clear
+          </Button>
+        </div>
+      ) : null}
       <ul className="divide-y divide-grey-100">
         {cards.map((c) => (
-          <li key={c.id} className="flex items-center gap-4 py-3">
+          <li key={c.id} className={cn("flex items-center gap-4 py-3", c.paused && "opacity-60")} data-testid="card-row" data-paused={c.paused}>
+            <input
+              type="checkbox"
+              checked={chosen.has(c.id)}
+              onChange={() => toggle(c.id)}
+              aria-label={`Choose “${c.front || "picture card"}”`}
+              className="size-4 shrink-0 accent-[var(--color-green)]"
+            />
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 truncate font-semibold">
+              {/* Divs, not paragraphs: the card's text is Markdown, which makes paragraphs of its own. */}
+              <div className="flex items-center gap-2 font-semibold">
                 {c.imageSide === "front" ? <ImageIcon className="size-4 shrink-0 text-muted-foreground" aria-label="Picture" /> : null}
-                <span className="truncate">{c.front || "Picture"}</span>
-              </p>
-              <p className="truncate text-sm text-muted-foreground">
-                {c.back || (c.imageSide === "back" ? "Picture" : "")}
-              </p>
+                <div className="min-w-0 truncate [&_div]:inline [&_p]:inline">{c.front ? <ChatMarkdown text={c.front.split("\n")[0]} /> : "Picture"}</div>
+              </div>
+              <div className="truncate text-sm text-muted-foreground [&_div]:inline [&_p]:inline">
+                {c.back ? <ChatMarkdown text={c.back.split("\n")[0]} /> : c.imageSide === "back" ? "Picture" : ""}
+              </div>
             </div>
             <span className="hidden max-w-40 truncate rounded-full bg-beige-100 px-3 py-1 text-xs font-semibold sm:inline">{c.deck}</span>
             <span className="w-28 shrink-0 text-right text-xs text-muted-foreground" suppressHydrationWarning>
-              {dueText(c.dueAt)}
+              {dueText(c.dueAt, c.paused)}
             </span>
             <Menu>
               <MenuTrigger asChild>
@@ -83,6 +120,12 @@ export function CardList({ cards }: { cards: ListCard[] }) {
                 <MenuItem onSelect={() => run(() => resetCard(c.id), "It's due again now, like a new card.")}>
                   <RotateCcw /> Start over
                 </MenuItem>
+                <MenuItem onSelect={() => run(() => setPaused(c.id, !c.paused), c.paused ? "Back in your reviews." : "Paused: it's left out of reviews.")} data-testid="pause-card">
+                  {c.paused ? <Play /> : <Pause />} {c.paused ? "Resume" : "Pause"}
+                </MenuItem>
+                <MenuItem onSelect={() => setMoving([c.id])}>
+                  <FolderInput /> Move to deck
+                </MenuItem>
                 <MenuSeparator />
                 <MenuItem tone="danger" onSelect={() => run(() => deleteCard(c.id), "Card deleted.")}>
                   <Trash2 /> Delete
@@ -92,6 +135,39 @@ export function CardList({ cards }: { cards: ListCard[] }) {
           </li>
         ))}
       </ul>
+
+      <Dialog open={!!moving} onOpenChange={(open) => !open && setMoving(null)}>
+        <DialogContent title={`Move ${moving?.length === 1 ? "this card" : `${moving?.length ?? 0} cards`}`} description="To a deck you have, or type a new name to start one." size="sm">
+          <div className="grid gap-1.5">
+            <Label htmlFor="move-deck">Deck</Label>
+            <Input id="move-deck" list="move-decks" value={target} onChange={(e) => setTarget(e.target.value)} maxLength={120} data-testid="move-deck" />
+            <datalist id="move-decks">
+              {decks.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
+          </div>
+          <DialogFooter>
+            <Button
+              loading={pending}
+              disabled={!target.trim()}
+              onClick={() =>
+                start(async () => {
+                  const res = await moveCards(moving ?? [], target).catch(() => ({ ok: false as const, error: "Couldn't reach the server." }));
+                  if (!res.ok) return void toast.error(res.error);
+                  toast.success(`Moved ${res.moved} to “${target.trim()}”.`);
+                  setMoving(null);
+                  setChosen(new Set());
+                  setTarget("");
+                })
+              }
+              data-testid="move-save"
+            >
+              Move
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
         <DialogContent

@@ -95,6 +95,21 @@ function studyAnswer(system, user) {
     }
     return { title: "Solving equations", code: MOCK_MAP };
   }
+  if (/You make flashcards for a student on Studiables/.test(system)) {
+    const n = Number(/Make up to (\d+) flashcards/.exec(system)?.[1] ?? 5);
+    const base = /learning goal/.test(system)
+      ? [
+          { front: "What is a limit?", back: "The value $f(x)$ approaches as $x$ approaches a point" },
+          { front: "Evaluate $\\lim_{x\\to 2} (x+3)$", back: "$5$" },
+        ]
+      : [
+          { front: "What is the powerhouse of the cell?", back: "The mitochondrion" },
+          { front: "What does the cell membrane do?", back: "Controls what goes in and out of the cell" },
+          { front: "Where is DNA kept in a plant cell?", back: "In the nucleus" },
+          { front: "What is $2^{10}$?", back: "$1024$" },
+        ];
+    return { cards: Array.from({ length: Math.min(n, 4) }, (_, i) => ({ ...base[i % base.length], front: i < base.length ? base[i].front : `${base[i % base.length].front} (${i})` })) };
+  }
   if (/help students study inside Studiables/.test(system)) {
     const n = Number(/Make exactly (\d+) flashcards/.exec(system)?.[1] ?? 0);
     const cards = [

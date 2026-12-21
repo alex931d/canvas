@@ -33,3 +33,34 @@ export function gapLabel(box: number, grade: Grade): string {
   }
   return `${Math.round(days / 30)} months`;
 }
+
+/**
+ * With an exam coming (`exam`, YYYY-MM-DD, the day of the exam), a card
+ * isn't left until after it: it comes back by half the time that's left, so
+ * every card gets seen a few more times before the day, and is due by the
+ * day before at the latest. After the exam, the usual gaps apply.
+ */
+export function forExam(dueAt: Date, exam: string | null | undefined, now = new Date()): Date {
+  if (!exam || !/^\d{4}-\d{2}-\d{2}$/.test(exam)) return dueAt;
+  const day = new Date(`${exam}T00:00:00Z`).getTime();
+  const left = day - now.getTime();
+  if (left <= 0) return dueAt;
+  const latest = now.getTime() + Math.max(AGAIN_MINUTES * 60_000, Math.min(left / 2, left - DAY_MS));
+  return new Date(Math.min(dueAt.getTime(), latest));
+}
+
+/** Whole days from `now` until an exam day (0 on the day, negative after). */
+export function daysUntil(exam: string, now = new Date()): number {
+  const day = Date.UTC(+exam.slice(0, 4), +exam.slice(5, 7) - 1, +exam.slice(8, 10));
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((day - today) / DAY_MS);
+}
+
+/** "Exam in 12 days", "Exam tomorrow", "Exam today", "Exam passed". */
+export function examLabel(exam: string, now = new Date()): string {
+  const d = daysUntil(exam, now);
+  if (d < 0) return "Exam passed";
+  if (d === 0) return "Exam today";
+  if (d === 1) return "Exam tomorrow";
+  return `Exam in ${d} days`;
+}

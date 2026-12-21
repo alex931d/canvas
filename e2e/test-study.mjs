@@ -434,29 +434,41 @@ await page.goto(`${BASE}/`, { waitUntil: "networkidle0" });
 check("the gallery shows cards due", (await page.$eval("[data-testid=due-count]", (e) => e.innerText)) === "2");
 await page.goto(`${BASE}/study`, { waitUntil: "networkidle0" });
 check("the study page lists the deck", /Quadratics and rust/.test(await page.$eval("nav[aria-label=Decks]", (n) => n.innerText)));
-const front1 = await page.$eval("[data-testid=study-card]", (c) => c.innerText);
-check("cards start with only the front showing", /Sketch y = x² − 3|Ammonia synthesis/.test(front1) && !(await page.$("[data-testid=study-card] hr")));
+// The card on top: dealt, not yet turned over (or flying off).
+const ready = () => page.waitForSelector("[data-testid=study-card][data-revealed=false]:not([data-leaving])");
+const turned = () => page.waitForSelector("[data-testid=study-card][data-revealed=true]:not([data-leaving])");
+await ready();
+const front1 = await page.$eval("[data-testid=face-question]", (c) => c.innerText);
+check("cards start with only the front showing", /Sketch y = x² − 3|Ammonia synthesis/.test(front1) && (await page.$eval("[data-testid=face-answer]", (f) => f.getAttribute("aria-hidden"))) === "true");
 await page.keyboard.press(" ");
-await page.waitForSelector("[data-testid=study-card] hr");
-check("Space shows the answer", true);
+await turned();
+check("Space turns the card over to the answer", (await page.$eval("[data-testid=face-question]", (f) => f.getAttribute("aria-hidden"))) === "true");
 const firstId = sql(`select id from flashcards where user_id='${me.id}' order by due_at asc, created_at asc limit 1`);
 const firstIsPicture = /Sketch/.test(front1);
 await page.keyboard.press("3"); // Easy
 const easy = await waitFor(() => sql(`select box from flashcards where user_id='${me.id}' and front like '${firstIsPicture ? "Sketch%" : "Ammonia%"}'`) === "2");
 const easyDays = Number(sql(`select extract(epoch from due_at - now()) / 86400 from flashcards where user_id='${me.id}' and front like '${firstIsPicture ? "Sketch%" : "Ammonia%"}'`));
 check("Easy moves a new card two boxes up, due in 3 days", easy && easyDays > 2.9 && easyDays < 3.1, `${easyDays.toFixed(2)} days`);
+await ready();
 await page.keyboard.press(" ");
+await turned();
 await page.keyboard.press("1"); // Again
 const other = firstIsPicture ? "Ammonia%" : "Sketch%";
 await waitFor(() => sql(`select box from flashcards where user_id='${me.id}' and front like '${other}'`) === "1");
 const againMin = Number(sql(`select extract(epoch from due_at - now()) / 60 from flashcards where user_id='${me.id}' and front like '${other}'`));
 check("Again brings it back in 10 minutes", againMin > 9 && againMin <= 10, `${againMin.toFixed(1)} min`);
+await ready();
 check("and again in this session", /1 left/.test(await page.$eval("[data-testid=study-progress]", (e) => e.innerText)));
 await page.keyboard.press(" ");
+await turned();
 await page.keyboard.press("2"); // Good
 await waitFor(() => sql(`select reviews from flashcards where user_id='${me.id}' and front like '${other}'`) === "2");
 check("Good after Again moves it up one box", sql(`select box from flashcards where user_id='${me.id}' and front like '${other}'`) === "2");
-check("the session ends with a summary", await waitFor(async () => /Done for now[\s\S]*3 cards and knew 2/.test(await page.$eval("main", (m) => m.innerText))));
+check(
+  "the session ends with a summary",
+  await waitFor(async () => /Done for now[\s\S]*Cards\s*3[\s\S]*Knew\s*67%/.test(await page.$eval("[data-testid=study-done]", (m) => m.innerText).catch(() => ""))),
+  await page.$eval("main", (m) => m.innerText.slice(0, 300)).catch(() => ""),
+);
 void firstId;
 
 // managing cards
