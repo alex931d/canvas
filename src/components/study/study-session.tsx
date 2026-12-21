@@ -66,7 +66,9 @@ const VERDICT: Record<TypedVerdict, { label: string; suggest: Grade; tone: strin
 export function StudySession({ cards, mode = "due", title }: { cards: SessionCard[]; mode?: SessionMode; title?: string }) {
   const [queue, setQueue] = useState(cards);
   const [revealed, setRevealed] = useState(false);
-  const [leaving, setLeaving] = useState<Grade | null>(null);
+  /** Graded cards flying off the pile, while the next one is already in play. */
+  const [ghosts, setGhosts] = useState<{ key: number; card: SessionCard; side: "front" | "back"; grade: Grade; from: string | undefined }[]>([]);
+  const ghostKey = useRef(0);
   const [options, setOptions] = useState<Options>({ typeAnswer: false, reverse: false });
   const [typed, setTyped] = useState("");
   const [verdict, setVerdict] = useState<TypedVerdict | null>(null);
@@ -115,25 +117,19 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
     setRevealed(true);
   }, [card, revealed, options.typeAnswer, typed, sides.a]);
 
+  /**
+   * Grade the card on top: it flies off (a ghost of it) the way it was
+   * graded, and the next card is dealt at once, so quick answers by key
+   * never wait for the animation.
+   */
   const grade = (g: Grade) => {
-    if (!card || !revealed || leaving) return;
-    setDrag(null);
-    setLeaving(g);
-    const ms = Math.round(performance.now() - shownAt.current);
-    const reviewed = card;
-    const typedVerdict = options.typeAnswer ? verdict : null;
-    start(async () => {
-      const res = await reviewCard(reviewed.id, g, { mode, typed: typedVerdict, ms }).catch(() => null);
-      if (!res?.ok) toast.error(res?.error ?? "Couldn't save that answer. Check your connection.", { id: "review" });
-    });
-  };
-
-  /** After the card has flown off: the next one. */
-  const next = () => {
-    if (!leaving || !card) return;
-    const g = leaving;
+    if (!card || !revealed) return;
     const reviewed = card;
     const ms = Math.min(120_000, Math.round(performance.now() - shownAt.current));
+    const typedVerdict = options.typeAnswer ? verdict : null;
+    const from = drag ? `translate3d(${drag.x}px, ${Math.min(0, drag.y)}px, 0) rotate(${drag.x / 18}deg)` : undefined;
+    setGhosts((gs) => [...gs.slice(-3), { key: ++ghostKey.current, card: reviewed, side: sides.a, grade: g, from }]);
+    setDrag(null);
     setStats((s) => {
       const ok = g !== "again";
       const combo = ok ? s.combo + 1 : 0;
@@ -146,15 +142,18 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
       const at = Math.min(rest.length, 3);
       return [...rest.slice(0, at), { ...reviewed, box: 1 }, ...rest.slice(at)];
     });
-    setLeaving(null);
     setRevealed(false);
     setTyped("");
     setVerdict(null);
+    start(async () => {
+      const res = await reviewCard(reviewed.id, g, { mode, typed: typedVerdict, ms }).catch(() => null);
+      if (!res?.ok) toast.error(res?.error ?? "Couldn't save that answer. Check your connection.", { id: "review" });
+    });
   };
 
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     const inField = (e.target as HTMLElement | null)?.closest("input, textarea, [role=dialog], [role=menu]");
-    if (!card || leaving) return;
+    if (!card) return;
     if (!revealed) {
       if ((e.key === " " && !inField) || (e.key === "Enter" && (!inField || e.target === inputRef.current))) {
         e.preventDefault();
@@ -180,7 +179,7 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
 
   // Swiping a turned card grades it.
   const onPointerDown = (e: React.PointerEvent) => {
-    if (!revealed || leaving || (e.target as HTMLElement).closest("a, button, input")) return;
+    if (!revealed || (e.target as HTMLElement).closest("a, button, input")) return;
     dragFrom.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -247,15 +246,10 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
         <div
           key={`${card.id}:${stats.reviewed}`}
           className={cn(
-            "relative touch-pan-y select-none",
-            !leaving && "[animation:study-deal_.55s_cubic-bezier(.2,.9,.3,1)_backwards]",
-            leaving === "again" && "[animation:study-out-again_.42s_cubic-bezier(.5,0,.75,0)_forwards]",
-            leaving === "good" && "[animation:study-out-good_.42s_cubic-bezier(.5,0,.75,0)_forwards]",
-            leaving === "easy" && "[animation:study-out-easy_.42s_cubic-bezier(.5,0,.75,0)_forwards]",
-            revealed && !leaving && "cursor-grab active:cursor-grabbing",
+            "relative touch-pan-y select-none [animation:study-deal_.55s_cubic-bezier(.2,.9,.3,1)_backwards]",
+            revealed && "cursor-grab active:cursor-grabbing",
           )}
           style={drag ? { transform: `translate3d(${drag.x}px, ${Math.min(0, drag.y)}px, 0) rotate(${drag.x / 18}deg)`, transition: "none" } : { transition: "transform .3s cubic-bezier(.2,.9,.3,1.2)" }}
-          onAnimationEnd={(e) => e.animationName.startsWith("study-out") && next()}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -265,7 +259,6 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
           }}
           data-testid="study-card"
           data-revealed={revealed}
-          data-leaving={leaving ?? undefined}
         >
           <div
             className={cn(
@@ -334,6 +327,24 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
             </span>
           ) : null}
         </div>
+        {ghosts.map((g) => (
+          <div
+            key={g.key}
+            aria-hidden
+            inert
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-0 z-20 grid",
+              g.grade === "again" && "[animation:study-out-again_.45s_cubic-bezier(.5,0,.75,0)_forwards]",
+              g.grade === "good" && "[animation:study-out-good_.45s_cubic-bezier(.5,0,.75,0)_forwards]",
+              g.grade === "easy" && "[animation:study-out-easy_.45s_cubic-bezier(.5,0,.75,0)_forwards]",
+            )}
+            style={{ transform: g.from, "--accent": `oklch(0.62 0.13 ${deckHue(g.card.deck)})` } as CSSProperties}
+            onAnimationEnd={() => setGhosts((gs) => gs.filter((x) => x.key !== g.key))}
+            data-testid="study-ghost"
+          >
+            <Face card={g.card} side={g.side} role="answer" hidden={false} />
+          </div>
+        ))}
       </div>
 
       {/* On wider screens the answer buttons stay in view while a tall card scrolls. */}
@@ -344,7 +355,6 @@ export function StudySession({ cards, mode = "due", title }: { cards: SessionCar
               <Button
                 key={g.grade}
                 onClick={() => grade(g.grade)}
-                disabled={!!leaving}
                 className={cn(
                   "h-auto flex-col gap-0.5 py-3 transition-transform active:scale-95",
                   g.tone,

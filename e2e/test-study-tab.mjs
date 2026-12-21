@@ -178,19 +178,22 @@ check(
   (await page.$eval("[data-testid=study-session]", (s) => s.dataset.mode)) === "cram" &&
     /2 left/.test(await text(page, "[data-testid=study-progress]")),
 );
-for (let i = 0; i < 2; i++) {
-  await ready();
-  await page.keyboard.press(" ");
-  await turned();
-  await page.keyboard.press("1");
+// Quick answers by key, without waiting for cards to fly off: none is lost.
+await ready();
+for (const key of [" ", "1", " ", "1"]) {
+  await page.keyboard.press(key);
+  await sleep(60);
 }
-await page.waitForSelector("[data-testid=study-card]:not([data-leaving])");
+check(
+  "answers in quick succession all count, while graded cards fly off",
+  await waitFor(() => Number(sql(`select count(*) from card_reviews where user_id='${me.id}' and mode='cram'`)) === 2),
+);
+check("and the session moves on at once", /2 done/.test(await text(page, "[data-testid=study-session]")));
 await sleep(400);
 check(
   "cram answers don't move the schedule",
   sql(`select count(*) from flashcards where id in ('${calc1}', '${calc2}') and box = 4 and due_at > now() + interval '19 days'`) === "2",
 );
-check("but they're logged as cramming", Number(sql(`select count(*) from card_reviews where user_id='${me.id}' and mode='cram'`)) >= 2);
 // Make calculus a weak spot.
 sql(
   `insert into card_reviews (user_id, card_id, deck, grade, mode) select '${me.id}', '${calc1}', 'Calculus', 'again', 'due' from generate_series(1, 3)`,
