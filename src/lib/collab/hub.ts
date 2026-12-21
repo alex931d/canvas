@@ -3,7 +3,8 @@ import "server-only";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { drawingChanges, drawings } from "@/db/schema";
-import { getRole, type Role } from "./access";
+import { canEdit, getRole, type Role } from "./access";
+import { opsForViewer, type DocOp } from "./ops";
 import { bus } from "./bus";
 import type { HubMessage } from "./notify";
 
@@ -131,6 +132,15 @@ class Hub {
       case "access":
         for (const s of [...subs]) void this.recheck(s);
         break;
+      case "layers":
+        for (const s of [...subs]) {
+          if (canEdit(s.role)) s.send("layers", { answersHidden: msg.answersHidden });
+          else {
+            s.send("reset", { v: s.lastVersion });
+            s.close();
+          }
+        }
+        break;
       case "message":
         for (const s of subs) s.send("message", msg.m);
         break;
@@ -153,8 +163,14 @@ class Hub {
         s.send("revoked", {});
         s.close();
       } else if (role !== s.role) {
+        const layersChange = canEdit(role) !== canEdit(s.role);
         s.role = role;
         s.send("role", { role });
+        // Becoming an editor (or not) changes which layers it gets: start over from the server.
+        if (layersChange) {
+          s.send("reset", { v: s.lastVersion });
+          s.close();
+        }
       }
     } catch (err) {
       console.warn("[collab] access check failed", err);
@@ -191,6 +207,11 @@ class Hub {
           .where(and(eq(drawingChanges.drawingId, drawingId), gt(drawingChanges.version, from)))
           .orderBy(asc(drawingChanges.version))
           .limit(BATCH);
+        // Viewers get only the layers they may see (src/lib/canvas/layers.ts).
+        const needsFilter = [...subs].some((s) => !canEdit(s.role));
+        const answersHidden = needsFilter
+          ? ((await db.select({ h: drawings.answersHidden }).from(drawings).where(eq(drawings.id, drawingId)))[0]?.h ?? false)
+          : false;
         for (const s of subs) {
           for (const row of rows) {
             if (row.version <= s.lastVersion) continue;
@@ -200,7 +221,8 @@ class Hub {
               s.close();
               break;
             }
-            s.send("change", { v: row.version, b: row.batchId, c: row.clientId, u: row.userId, ops: row.ops }, String(row.version));
+            const ops = canEdit(s.role) ? row.ops : opsForViewer(row.ops as DocOp[], answersHidden);
+            s.send("change", { v: row.version, b: row.batchId, c: row.clientId, u: row.userId, ops }, String(row.version));
             s.lastVersion = row.version;
           }
         }
@@ -217,3 +239,4 @@ class Hub {
 const g = globalThis as unknown as { canvasLiveHub?: Hub };
 /** Shared across hot reloads in development. */
 export const hub = (g.canvasLiveHub ??= new Hub());
+

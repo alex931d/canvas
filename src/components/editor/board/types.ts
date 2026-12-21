@@ -1,4 +1,5 @@
 import type { WritingLine } from "@/lib/canvas/replay";
+import type { GraphElement } from "@/lib/canvas/schema";
 import type { StencilKind } from "@/lib/canvas/stencils";
 import type { ReadBlock } from "@/lib/canvas/page";
 import type { AnyGuide, GuideKind, GuidePart } from "./guides";
@@ -68,6 +69,8 @@ export type BoardHandle = {
   viewPoint: () => { x: number; y: number; z: number };
   /** Centre the view on a world point at zoom `z`. */
   lookAt: (at: { x: number; y: number; z: number }) => void;
+  /** Bring a spot (a search result) into view and make it pulse for a moment. */
+  showSpot: (rect: Rect) => void;
   /**
    * A mind map of this Orbit code: beside a frame (made from it by the AI),
    * or in the middle of the view. Selected. Returns its id.
@@ -127,7 +130,9 @@ export type Interaction =
   /** Dragging one end of a line: dropped on a shape, it attaches (src/lib/canvas/connectors.ts). */
   | { kind: "lineEnd"; line: LineElement; end: "start" | "end"; target: string | null }
   | { kind: "marquee"; start: Point; current: Point; base: string[] }
-  | { kind: "lasso"; points: Point[]; checkAfter: boolean };
+  | { kind: "lasso"; points: Point[]; checkAfter: boolean }
+  /** Exploring a graph: dragging moves its window. */
+  | { kind: "graphPan"; id: string; start: Point; g0: GraphElement };
 
 export type TextEdit = {
   id: string;

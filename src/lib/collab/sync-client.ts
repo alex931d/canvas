@@ -66,6 +66,8 @@ export type SyncEvents = {
   session?: (s: SessionWire | null) => void;
   /** Someone changed the pinned comments. */
   comments?: () => void;
+  /** The answers layer was hidden from viewers, or shown to them again. */
+  layers?: (answersHidden: boolean) => void;
 };
 
 type Options = {
@@ -446,6 +448,9 @@ export class DrawingSync {
         break;
       case "session":
         events.session?.((data.session ?? null) as SessionWire | null);
+        break;
+      case "layers":
+        events.layers?.(data.answersHidden === true);
         break;
       case "comments":
         events.comments?.();

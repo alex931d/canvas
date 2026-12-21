@@ -1014,6 +1014,11 @@
 }
 .kit-pop[data-state="closed"] {
   animation: kit-pop-out 100ms ease-in forwards;
+  /* While it fades, a click or a pen stroke goes to what's underneath. */
+  pointer-events: none;
+}
+[data-radix-popper-content-wrapper]:has(> .kit-pop[data-state="closed"]) {
+  pointer-events: none;
 }
 /* Menus and tooltips go at once when they close, so the next key press
    (Escape for the dialog underneath, say) reaches what's still on screen. */
@@ -1539,4 +1544,14 @@
   background-position: 0 0, 0 65px;
   background-size: 100% 100%, 100% calc(100% - 65px);
   background-repeat: no-repeat;
+}
+
+/* Step through a worked solution (src/components/editor/step-through.tsx): the new line is written in from the left. */
+@keyframes step-write {
+  from {
+    clip-path: inset(var(--band-top) 100% var(--band-bottom) 0);
+  }
+  to {
+    clip-path: inset(var(--band-top) 0 var(--band-bottom) 0);
+  }
 }

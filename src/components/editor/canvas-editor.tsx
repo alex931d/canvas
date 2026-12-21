@@ -38,6 +38,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -70,6 +71,7 @@ import { reorderSlides } from "@/lib/canvas/present";
 import { makeThumbnail, type RenderEnv } from "@/lib/canvas/render";
 import { ExportDialog } from "./export-dialog";
 import { PublishDialog } from "./publish-dialog";
+import { StepThrough } from "./step-through";
 import { ReplayDialog } from "./replay-dialog";
 import { HandinDialog } from "./handin-dialog";
 import type { ReplayRequest } from "./board/types";
@@ -91,6 +93,8 @@ import { mindmapSize } from "@/lib/mindmap/draw";
 import { starterCode } from "@/lib/mindmap/orbit";
 import type { Role } from "@/lib/collab/access-types";
 import { CollabDoc, type HistoryAction } from "@/lib/collab/doc";
+import { LAYER_NAMES, LAYER_ORDER, layerOf, withLayer, type Layer, forAudience, viewer } from "@/lib/canvas/layers";
+import { LayersButton } from "./layers-button";
 import { peerColor, type Peer } from "@/lib/collab/peers";
 import { PeerDrafts } from "@/lib/collab/peer-drafts";
 import { DrawingSync, type PresenceMessage, type SyncStatus } from "@/lib/collab/sync-client";
@@ -202,6 +206,7 @@ export function CanvasEditor({
   initialData,
   initialPresentation,
   initialVersion,
+  initialAnswersHidden = false,
   serverUpdatedAt,
   preferences = DEFAULT_PREFERENCES,
 }: {
@@ -222,6 +227,8 @@ export function CanvasEditor({
   /** How the frames are presented (Slides panel). */
   initialPresentation: Presentation;
   initialVersion: number;
+  /** The answers layer is kept from viewers (src/lib/canvas/layers.ts). */
+  initialAnswersHidden?: boolean;
   serverUpdatedAt: string;
   /** Drawing and to-do board effects, from the settings page. */
   preferences?: Preferences;
@@ -233,21 +240,71 @@ export function CanvasEditor({
   const [clientId] = useState(newClientId);
   const [doc] = useState(() => new CollabDoc({ elements: initialData.elements, version: initialVersion }));
 
-  /** Every edit from the board. To-do cards moved to Done make the study buddies cheer. */
+  // Layers (src/lib/canvas/layers.ts): which one new work goes on, and which are hidden on this screen.
+  const [activeLayer, setActiveLayer] = useState<Layer>("sketch");
+  const [hiddenLayers, setHiddenLayersState] = useState<ReadonlySet<Layer>>(() => new Set());
+  const [answersHidden, setAnswersHidden] = useState(initialAnswersHidden);
+  const layersRef = useRef({ active: activeLayer, hidden: hiddenLayers });
+  const answersHiddenRef = useRef(answersHidden);
+  useLayoutEffect(() => {
+    layersRef.current = { active: activeLayer, hidden: hiddenLayers };
+    answersHiddenRef.current = answersHidden;
+  });
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(`studiables:layers:${id}`) ?? "{}");
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (Array.isArray(saved.hidden)) setHiddenLayersState(new Set(saved.hidden.filter((l: string) => LAYER_ORDER.includes(l as Layer))));
+    } catch {
+      /* nothing saved */
+    }
+  }, [id]);
+  const setLayerHidden = (layer: Layer, hide: boolean) =>
+    setHiddenLayersState((h) => {
+      const next = new Set(h);
+      if (hide) next.add(layer);
+      else next.delete(layer);
+      try {
+        localStorage.setItem(`studiables:layers:${id}`, JSON.stringify({ hidden: [...next] }));
+      } catch {
+        /* private browsing */
+      }
+      return next;
+    });
+
+  /**
+   * Every edit from the board. New things go on the layer being drawn on;
+   * clearing the board clears only the layers showing.
+   */
   const dispatch = useCallback(
     (action: HistoryAction) => {
+      const { active, hidden } = layersRef.current;
+      // To-do cards moved to Done make the study buddies cheer.
       if (action.type === "update" && action.elements.some((e) => e.type === "kanban")) {
         const before = doc.elements;
         const changed = new Map(action.elements.map((e) => [e.id, e]));
         const done = finishedCards(before, before.map((e) => changed.get(e.id) ?? e)).length;
         if (done > 0) emitBuddy({ kind: "task", count: done });
       }
-      doc.dispatch(action);
+      if (action.type === "add" && active !== "sketch") {
+        return doc.dispatch({ ...action, elements: action.elements.map((e) => (e.layer ? e : withLayer(e, active))) });
+      }
+      if (action.type === "clear" && hidden.size) {
+        return doc.dispatch({ type: "remove", ids: doc.getSnapshot().elements.filter((e) => !hidden.has(layerOf(e))).map((e) => e.id) });
+      }
+      return doc.dispatch(action);
     },
     [doc],
   );
   const snap = useSyncExternalStore(doc.subscribe, doc.getSnapshot, doc.getSnapshot);
   const elements = snap.elements;
+  /** What's showing: everything but the layers hidden on this screen (for exports, presenting and replays too). */
+  const shown = useMemo(() => (hiddenLayers.size ? elements.filter((e) => !hiddenLayers.has(layerOf(e))) : elements), [elements, hiddenLayers]);
+  const layerCounts = useMemo(() => {
+    const c: Record<Layer, number> = { sketch: 0, answers: 0, notes: 0 };
+    for (const e of elements) if (e.type !== "eraser") c[layerOf(e)]++;
+    return c;
+  }, [elements]);
 
   const [role, setRole] = useState<Role>(initialRole);
   const [ended, setEnded] = useState<"revoked" | "deleted" | null>(null);
@@ -274,6 +331,19 @@ export function CanvasEditor({
   const storeRef = useRef<LocalDrawingStore | null>(null);
   const [localStatus, setLocalStatus] = useState<LocalStatus | null>(null);
   const [ready, setReady] = useState(false);
+  // From a search result (/search): ?find=x,y,w,h is the spot to show, once the board is in.
+  useEffect(() => {
+    if (!ready) return;
+    const url = new URL(window.location.href);
+    const find = url.searchParams.get("find")?.split(",").map(Number);
+    if (!find || find.length !== 4 || find.some((n) => !Number.isFinite(n))) return;
+    const [x, y, w, h] = find;
+    // After the board has laid itself out.
+    const t = setTimeout(() => boardRef.current?.showSpot({ x, y, w, h }), 150);
+    url.searchParams.delete("find");
+    window.history.replaceState(window.history.state, "", url);
+    return () => clearTimeout(t);
+  }, [ready]);
   const [images, setImages] = useState<AssetCache | null>(null);
   const [imageVersion, bumpImages] = useReducer((n: number) => n + 1, 0);
 
@@ -318,11 +388,13 @@ export function CanvasEditor({
   const [handingIn, setHandingIn] = useState<string[] | null>(null);
   /** Replaying how something was written. */
   const [replay, setReplay] = useState<ReplayRequest | null>(null);
+  /** Working being shown a line at a time (src/components/editor/step-through.tsx). */
+  const [stepping, setStepping] = useState<string[] | null>(null);
   const replayed = useMemo(() => {
     if (!replay) return [];
     const ids = replay.ids ? new Set(replay.ids) : null;
-    return elements.filter((e) => !ids || ids.has(e.id));
-  }, [replay, elements]);
+    return shown.filter((e) => !ids || ids.has(e.id));
+  }, [replay, shown]);
   /** The publish dialog, with what was selected when it opened. */
   const [publishing, setPublishing] = useState<string[] | null>(null);
   /** Owners of boards kept on the server can publish them. */
@@ -727,6 +799,7 @@ export function CanvasEditor({
             unmessage: onChatUnmessage,
             session: onSession,
             comments: onCommentsChanged,
+            layers: setAnswersHidden,
             revoked: () => setEnded("revoked"),
             deleted: () => setEnded("deleted"),
             rejected: (message) => toast.error(message, { id: "rejected" }),
@@ -821,7 +894,8 @@ export function CanvasEditor({
     const version = doc.serverVersion;
     if (readOnly || version === thumbVersion.current || doc.getSnapshot().unsynced > 0) return;
     thumbVersion.current = version;
-    const thumbnail = makeThumbnail({ version: 2, background, elements: doc.elements }, env);
+    // The gallery shows viewers this picture too: only what they'd see.
+    const thumbnail = makeThumbnail({ version: 2, background, elements: forAudience(doc.elements, viewer(answersHiddenRef.current)) }, env);
     if (!thumbnail) return;
     if (browser) {
       await browserRef.current?.saveThumbnail(thumbnail).catch(() => (thumbVersion.current = -1));
@@ -907,7 +981,12 @@ export function CanvasEditor({
   }, []);
 
   // What this tab is drawing, piece by piece, for the others to see as it grows.
-  const onDraft = useCallback((draft: CanvasElement | null) => syncRef.current?.setDraft(draft), []);
+  // What's being drawn goes to everyone live, so not on a layer some of them mustn't see.
+  const onDraft = useCallback((draft: CanvasElement | null) => {
+    const { active } = layersRef.current;
+    const kept = active === "notes" || (active === "answers" && answersHiddenRef.current);
+    syncRef.current?.setDraft(kept ? null : draft);
+  }, []);
 
   // Presence: where this tab's pointer is and what it has selected.
   const onPointerWorld = useCallback((p: { x: number; y: number } | null) => {
@@ -1879,6 +1958,38 @@ export function CanvasEditor({
             onSelectionChange={onSelectionChange}
             onExportSelection={openExport}
             onReplay={setReplay}
+            onStepThrough={setStepping}
+            hiddenLayers={hiddenLayers}
+            onMoveToLayer={(ids, layer) => {
+              const set = new Set(ids);
+              const moved = doc.getSnapshot().elements.filter((e) => set.has(e.id) && layerOf(e) !== layer).map((e) => withLayer(e, layer));
+              if (moved.length) doc.dispatch({ type: "update", elements: moved });
+              if (hiddenLayers.has(layer)) toast(`Moved to ${LAYER_NAMES[layer]}, which is hidden on your screen.`);
+            }}
+            layersButton={
+              <LayersButton
+                  counts={layerCounts}
+                  hidden={hiddenLayers}
+                  onHidden={setLayerHidden}
+                  active={activeLayer}
+                  onActive={readOnly ? undefined : setActiveLayer}
+                  canEdit={!readOnly}
+                  isOwner={!browser && role === "owner"}
+                  answersHidden={answersHidden}
+                  onAnswersHidden={async (hide) => {
+                    setAnswersHidden(hide);
+                    const res = await fetch(`/api/drawings/${id}/layers`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ answersHidden: hide }),
+                    }).catch(() => null);
+                    if (!res?.ok) {
+                      setAnswersHidden(!hide);
+                      toast.error("Couldn't change that. Check your connection.");
+                    } else toast.success(hide ? "Viewers no longer get the answers." : "Viewers get the answers again.");
+                  }}
+                />
+            }
             onMakeFlashcard={(capture) => allow("flashcards") && setFlashcard(capture)}
             onAskAi={askAi}
             askAiLocked={chatLocked}
@@ -2121,7 +2232,7 @@ export function CanvasEditor({
         open={slidesOpen}
         onOpenChange={setSlidesOpen}
         slides={slides}
-        elements={elements}
+        elements={shown}
         background={background}
         env={env}
         imageVersion={imageVersion}
@@ -2148,7 +2259,7 @@ export function CanvasEditor({
 
       {presenting ? (
         <Presenter
-          elements={elements}
+          elements={shown}
           background={background}
           env={env}
           imageVersion={imageVersion}
@@ -2187,7 +2298,7 @@ export function CanvasEditor({
           onClose={() => setPublishing(null)}
           drawingId={id}
           title={title}
-          elements={elements}
+          elements={shown}
           background={background}
           selected={publishing ?? []}
           env={env}
@@ -2199,7 +2310,7 @@ export function CanvasEditor({
           open={!!handingIn}
           onClose={() => setHandingIn(null)}
           drawingId={browser ? null : id}
-          elements={elements}
+          elements={shown}
           background={background}
           selected={handingIn ?? []}
           env={env}
@@ -2207,6 +2318,7 @@ export function CanvasEditor({
           fileName={fileSafe(title)}
         />
       ) : null}
+      {stepping ? <StepThrough elements={shown} ids={stepping} background={background} env={env} onClose={() => setStepping(null)} /> : null}
       <ReplayDialog
         open={!!replay}
         onClose={() => setReplay(null)}
@@ -2220,7 +2332,7 @@ export function CanvasEditor({
       <ExportDialog
         open={!!exporting}
         onClose={() => setExporting(null)}
-        elements={elements}
+        elements={shown}
         background={background}
         selected={exporting ?? []}
         env={env}

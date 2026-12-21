@@ -2,7 +2,7 @@
 // Start: node e2e/mock-ai.mjs   then run the app with AI_BASE_URL=http://localhost:4010/v1
 // It records the last request to /tmp/mock-ai-last.json and answers with a fixed verdict.
 import { createServer } from "node:http";
-import { writeFileSync } from "node:fs";
+import { appendFileSync, writeFileSync } from "node:fs";
 
 const PORT = Number(process.env.MOCK_AI_PORT ?? 4010);
 
@@ -293,6 +293,22 @@ createServer((req, res) => {
       }
     } catch {
       /* not the chat */
+    }
+    // Reading handwriting for search, in the background (src/lib/ai/read-board.ts): logged on its own.
+    try {
+      const json = JSON.parse(body);
+      const system = String(json.messages?.[0]?.content ?? "");
+      if (/You read a patch of a student's whiteboard/.test(system)) {
+        const last = json.messages[json.messages.length - 1];
+        const picture = (Array.isArray(last.content) ? last.content : []).find((p) => p.type === "image_url")?.image_url?.url ?? "";
+        appendFileSync("/tmp/mock-ai-ink.log", `${JSON.stringify({ at: Date.now(), bytes: picture.length, png: picture.startsWith("data:image/png;base64,") })}\n`);
+        const reply = { text: "Photosynthesis makes glucose: $6CO_2 + 6H_2O \\to C_6H_{12}O_6 + 6O_2$", diagram: "a labelled diagram of a leaf: stoma, chloroplast" };
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: JSON.stringify(reply) } }] }));
+        return;
+      }
+    } catch {
+      /* not the board reader */
     }
     // Summaries, tests and their marking (src/lib/ai/study.ts), told apart by their system prompts.
     try {

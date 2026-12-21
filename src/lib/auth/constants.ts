@@ -37,7 +37,7 @@ export const PUBLIC_PREFIXES = ["/reset-password/", "/login/google", "/local/", 
  * login page; any other address that isn't a page gets a real 404 (not the
  * login page, which search engines would see as many copies of one page).
  */
-export const PRIVATE_PREFIXES = ["/drawings", "/settings", "/admin", "/workspaces", "/study", "/goals", "/learn", "/join", "/membership", "/verify-email", "/buddies"];
+export const PRIVATE_PREFIXES = ["/drawings", "/settings", "/admin", "/workspaces", "/study", "/goals", "/learn", "/join", "/membership", "/verify-email", "/buddies", "/search"];
 
 export function isPrivatePath(path: string) {
   return PRIVATE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));

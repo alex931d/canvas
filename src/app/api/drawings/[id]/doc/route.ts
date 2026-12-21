@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { drawings } from "@/db/schema";
 import { normalizeDrawing, normalizePresentation } from "@/lib/canvas/schema";
 import { authorizeDrawing } from "@/lib/collab/route-auth";
+import { canEdit } from "@/lib/collab/access";
+import { forAudience } from "@/lib/canvas/layers";
 
 /**
  * The drawing as it is now, with its version. Editors load this when their
@@ -16,11 +18,12 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/drawings/[i
   if (auth instanceof Response) return auth;
 
   const [row] = await db
-    .select({ title: drawings.title, data: drawings.data, version: drawings.version, presentation: drawings.presentation })
+    .select({ title: drawings.title, data: drawings.data, version: drawings.version, presentation: drawings.presentation, answersHidden: drawings.answersHidden })
     .from(drawings)
     .where(eq(drawings.id, id))
     .limit(1);
   if (!row) return Response.json({ error: "Drawing not found." }, { status: 404 });
+  const data = normalizeDrawing(row.data);
 
   return Response.json(
     {
@@ -28,7 +31,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/drawings/[i
       title: row.title,
       presentation: normalizePresentation(row.presentation),
       role: auth.role,
-      data: normalizeDrawing(row.data),
+      answersHidden: row.answersHidden,
+      data: { ...data, elements: forAudience(data.elements, { canEdit: canEdit(auth.role), answersHidden: row.answersHidden }) },
     },
     { headers: { "Cache-Control": "no-store" } },
   );

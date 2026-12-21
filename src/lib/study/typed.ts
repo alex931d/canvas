@@ -1,4 +1,7 @@
 import { readNumber, sameExpression } from "@/lib/learn/check";
+import { latexToExpr } from "@/lib/math/tex-plain";
+
+export { latexToExpr };
 
 /*
  * "Type the answer": comparing what was typed with the back of the card,
@@ -9,26 +12,6 @@ import { readNumber, sameExpression } from "@/lib/learn/check";
  */
 
 export type TypedVerdict = "right" | "close" | "wrong";
-
-/** Simple LaTeX to the expression syntax the checker reads. */
-export function latexToExpr(tex: string): string {
-  let s = tex.replace(/\\left|\\right|\\,|\\;|\\!|\\ /g, "");
-  for (let i = 0; i < 4; i++) {
-    s = s
-      .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, "(($1)/($2))")
-      .replace(/\\sqrt\{([^{}]*)\}/g, "sqrt($1)")
-      .replace(/\^\{([^{}]*)\}/g, "^($1)")
-      .replace(/_\{[^{}]*\}/g, "");
-  }
-  return s
-    .replace(/\\(cdot|times)/g, "*")
-    .replace(/\\div/g, "/")
-    .replace(/\\pi/g, "pi")
-    .replace(/\\(sin|cos|tan|ln|log|exp)/g, "$1")
-    .replace(/\\[a-zA-Z]+/g, "")
-    .replace(/[{}]/g, "")
-    .trim();
-}
 
 /** The answer part of a card's back: maths between $…$ if that's all there is, else the text. */
 function answerOf(back: string): { text: string; math: string | null } {

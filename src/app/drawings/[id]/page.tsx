@@ -39,6 +39,7 @@ async function Editor({ params }: { params: PageProps<"/drawings/[id]">["params"
       initialData={drawing.data}
       initialPresentation={drawing.presentation}
       initialVersion={drawing.version}
+      initialAnswersHidden={drawing.answersHidden}
       serverUpdatedAt={drawing.updatedAt.toISOString()}
     />
   );

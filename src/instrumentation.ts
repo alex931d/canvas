@@ -8,6 +8,9 @@
  *   - the weekly "here's what you studied" email, checked hourly and sent on
  *     Sunday evenings (src/lib/digest/weekly.ts). WEEKLY_EMAIL_SECONDS changes
  *     how often it checks; 0 turns it off here.
+ *   - the search index: boards' typed things, then handwriting read by the
+ *     AI once a board is left alone (src/lib/search/indexer.ts).
+ *     SEARCH_INDEX_SECONDS changes how often (default 20); 0 turns it off here.
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -18,6 +21,12 @@ export async function register() {
     const { sendWeeklyEmails } = await import("./lib/digest/weekly");
     const result = await sendWeeklyEmails();
     if (result?.sent || result?.skipped) console.info("[weekly] emails:", JSON.stringify(result));
+  });
+
+  every(Number(process.env.SEARCH_INDEX_SECONDS ?? 20), "search", async () => {
+    const { indexBoards } = await import("./lib/search/indexer");
+    const result = await indexBoards();
+    if (result.patches) console.info("[search] read", result.patches, "patches of handwriting");
   });
 
   const seconds = Number(process.env.STORAGE_SWEEP_SECONDS ?? 3600);

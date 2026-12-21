@@ -8,7 +8,8 @@ import { db } from "@/db";
 import { assets, drawingMembers, drawings, users, workspaces, type MemberRole } from "@/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { requireMember } from "@/lib/billing/membership";
-import { getRole } from "@/lib/collab/access";
+import { canEdit, getRole } from "@/lib/collab/access";
+import { forAudience } from "@/lib/canvas/layers";
 import { normalizeDrawing, normalizePresentation } from "@/lib/canvas/schema";
 
 /**
@@ -135,11 +136,15 @@ export const getDrawing = cache(async (id: string) => {
       version: drawings.version,
       updatedAt: drawings.updatedAt,
       ownerName: users.name,
+      answersHidden: drawings.answersHidden,
     })
     .from(drawings)
     .leftJoin(users, eq(users.id, drawings.userId))
     .where(eq(drawings.id, id))
     .limit(1);
   if (!row) return null;
-  return { ...row, data: normalizeDrawing(row.data), presentation: normalizePresentation(row.presentation), user, role };
+  const data = normalizeDrawing(row.data);
+  // Viewers don't get teacher notes, or answers kept from them (src/lib/canvas/layers.ts).
+  const elements = forAudience(data.elements, { canEdit: canEdit(role), answersHidden: row.answersHidden });
+  return { ...row, data: { ...data, elements }, presentation: normalizePresentation(row.presentation), user, role };
 });
