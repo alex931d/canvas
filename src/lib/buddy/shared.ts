@@ -1,12 +1,12 @@
 import { z } from "zod";
 
 /**
- * Study buddies: small pandas that float over the app, can be dragged
+ * Study buddies: small cats that float over the app, can be dragged
  * around or hidden, and keep track of how studying is going.
  *
  * Progress comes from study events: a flashcard answered is 1 point, a
  * to-do card moved into a board's last column is 5. Points add up to levels,
- * and levels unlock things for the pandas to wear.
+ * and levels unlock things for the cats to wear.
  */
 
 export const BUDDY_COLORS = ["#277c78", "#c94736", "#3f82b2", "#826cb0", "#cab361", "#be6c49"] as const;
@@ -46,7 +46,7 @@ export const buddySchema = z.object({
   x: z.number().min(0).max(1).nullable(),
   y: z.number().min(0).max(1).nullable(),
   /**
-   * A panda you caught (its buddy_collection row), which keeps its rarity and
+   * A cat you caught (its buddy_collection row), which keeps its rarity and
    * trick; missing for one you made yourself (common, see starterAbility).
    */
   catchId: z.uuid().optional(),
@@ -60,7 +60,7 @@ export const settingsSchema = z.object({
   roam: z.boolean().default(false),
   /** Do their tricks now and then (sprint across the screen, nap, dance…). */
   tricks: z.boolean().default(true),
-  /** Wild pandas may turn up on your drawings, to battle and catch. */
+  /** Stray cats may turn up on your drawings, to battle and catch. */
   wild: z.boolean().default(true),
   /** Flashcards a day; 0 turns the goal off. */
   dailyGoal: z.number().int().min(0).max(500),

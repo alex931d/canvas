@@ -981,7 +981,7 @@ export const buddySettings = pgTable("buddy_settings", {
 }).enableRLS();
 
 /**
- * Pandas caught in battles: yours for good. The server decided their rarity
+ * Cats caught in battles: yours for good. The server decided their rarity
  * and trick when they turned up (src/lib/buddy/wild.ts), so nobody can make
  * themselves a super rare one by editing their settings.
  */
@@ -1003,7 +1003,7 @@ export const buddyCollection = pgTable(
 ).enableRLS();
 
 /**
- * Wild pandas: at most one around per person at a time, gone after a few
+ * Wild cats: at most one around per person at a time, gone after a few
  * minutes. A battle's state (BattleState in src/lib/buddy/battle.ts) lives
  * here while it lasts, and stays with how it ended.
  */
@@ -1029,7 +1029,7 @@ export const buddyEncounters = pgTable(
   (t) => [index("buddy_encounters_user_id_idx").on(t.userId, t.createdAt)],
 ).enableRLS();
 
-/** Per person: bamboo offered so far, battles, and when a wild panda last had a chance to turn up. */
+/** Per person: bamboo offered so far, battles, and when a stray cat last had a chance to turn up. */
 export const buddyStats = pgTable("buddy_stats", {
   userId: uuid("user_id")
     .primaryKey()

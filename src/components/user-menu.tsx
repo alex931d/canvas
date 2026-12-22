@@ -56,7 +56,7 @@ function AccountMenuContent({
         <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
       </MenuLabel>
       <MenuSeparator />
-      {/* Buddy settings where the pandas are out; elsewhere, the buddies page. */}
+      {/* Buddy settings where the cats are out; elsewhere, the buddies page. */}
       <MenuItem onSelect={() => (emitBuddy({ kind: "open-settings" }) ? undefined : router.push("/buddies"))}>
         <PawPrint /> Study buddies
       </MenuItem>

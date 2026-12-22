@@ -259,8 +259,8 @@ export type WildActionState = {
   saved?: WildRules;
 };
 
-/** How wild pandas turn up and battle, for everyone (src/lib/buddy/rules.ts); or back to the defaults. */
-export async function saveWildPandas(_prev: WildActionState, formData: FormData): Promise<WildActionState> {
+/** How stray cats turn up and battle, for everyone (src/lib/buddy/rules.ts); or back to the defaults. */
+export async function saveWildCats(_prev: WildActionState, formData: FormData): Promise<WildActionState> {
   const actor = await staff("site:settings");
   if (!actor) return NO_ACCESS;
   if (formData.get("intent") === "defaults") {
@@ -280,8 +280,8 @@ export async function saveWildPandas(_prev: WildActionState, formData: FormData)
   refresh();
   return {
     ok: result.rules.on
-      ? `Saved. With a drawing open, wild pandas now turn up ${apartText(result.rules)}.`
-      : "Saved. No new wild pandas will turn up until they're switched back on.",
+      ? `Saved. With a drawing open, stray cats now turn up ${apartText(result.rules)}.`
+      : "Saved. No new stray cats will turn up until they're switched back on.",
     saved: result.rules,
   };
 }

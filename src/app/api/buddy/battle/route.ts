@@ -6,8 +6,8 @@ import { membershipRequiredResponse } from "@/lib/billing/membership";
 import { beginBattle, GameError, playTurn } from "@/lib/buddy/wild";
 
 /**
- * POST: a battle with a wild panda. `{ id, action: "start", first? }` starts
- * one; `{ id, turn, action }` plays a turn (the move, bamboo, a switch or
+ * POST: a battle with a stray cat. `{ id, action: "start", first? }` starts
+ * one; `{ id, turn, action }` plays a turn (the move, yarn, a switch or
  * running away). The server plays it out and answers with the battle and the
  * steps to show.
  */

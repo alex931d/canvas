@@ -1896,7 +1896,7 @@ export function CanvasEditor({
           </div>
         ) : null}
 
-        {/* data-buddy-area: where study buddies may roam and wild pandas turn up. */}
+        {/* data-buddy-area: where study buddies may roam and stray cats turn up. */}
         <div data-buddy-area className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-card">
           <Board
             ref={boardRef}

@@ -5,14 +5,14 @@ import { membershipRequiredResponse } from "@/lib/billing/membership";
 import { lookForWild } from "@/lib/buddy/wild";
 
 /**
- * POST: is a wild panda around? The drawing page asks every minute or so;
+ * POST: is a stray cat around? The drawing page asks every minute or so;
  * this answers with the one that's around (wandering, or mid-battle), may
  * let a new one turn up (src/lib/buddy/wild.ts), or says there's none.
  */
 export async function POST() {
   await connection();
   const { user } = await getCurrentSession();
-  if (!user) return Response.json({ error: "Sign in to meet wild pandas" }, { status: 401 });
+  if (!user) return Response.json({ error: "Sign in to meet stray cats" }, { status: 401 });
   const notMember = await membershipRequiredResponse(user.id, "Study buddies");
   if (notMember) return notMember;
   if (!(await limiters.wildByUser.consume(user.id)).ok) {

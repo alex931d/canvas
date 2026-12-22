@@ -26,7 +26,7 @@ async function HeaderUser() {
   return <HeaderUserMenu user={user} className="md:hidden" />;
 }
 
-/** Your study buddies: who's out with you, the pandas you've caught, and how catching works. */
+/** Your study buddies: who's out with you, the cats you've caught, and how catching works. */
 export default function BuddiesPage() {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">

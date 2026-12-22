@@ -10,9 +10,9 @@ import { getWildRules } from "@/lib/site/settings";
 
 /**
  * Study buddies. GET: settings, progress (?tz= is the browser's time zone,
- * for what counts as today), the pandas you've caught, your bamboo, and
- * whether wild pandas turn up (and from which level each kind does).
- * PUT: replace the settings (caught pandas in them must be yours).
+ * for what counts as today), the cats you've caught, your yarn, and
+ * whether stray cats turn up (and from which level each kind does).
+ * PUT: replace the settings (caught cats in them must be yours).
  */
 
 async function member() {

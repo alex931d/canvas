@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { saveWildPandas, type WildActionState } from "@/app/admin/actions";
+import { saveWildCats, type WildActionState } from "@/app/admin/actions";
 import { FormError, FormNotice } from "@/components/auth/form-parts";
 import { RarityBadge } from "@/components/buddy/rarity-badge";
 import { Button, Input, Label, Switch } from "@/components/kit";
@@ -23,7 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /**
- * Admins set how wild pandas turn up and battle, for everyone
+ * Admins set how stray cats turn up and battle, for everyone
  * (src/lib/buddy/rules.ts). The numbers are typed as whole numbers (percents
  * for chances); what they add up to is shown as they're typed, and the
  * server checks them again.
@@ -73,12 +73,12 @@ const HINTS: Record<KindField, string> = {
   weight: `Against the other kinds someone can meet; the share is at level ${TOP_LEVEL}. 0: never.`,
   minLevel: "Members' study level before these turn up.",
   levelBonus: "How far above the member's level they come.",
-  catchRate: "Chance bamboo is taken at its last breath.",
+  catchRate: "Chance the yarn is taken at its last breath.",
   flee: "Each turn from the second.",
 };
 
 export function WildRulesForm({ rules, changed }: { rules: WildRules; changed: React.ReactNode }) {
-  const [state, action, pending] = useActionState<WildActionState, FormData>(saveWildPandas, {});
+  const [state, action, pending] = useActionState<WildActionState, FormData>(saveWildCats, {});
   const [base, setBase] = useState(() => valuesOf(rules));
   const [values, setValues] = useState(base);
   // A save (or reset) went through: what was saved is the new starting point.
@@ -150,7 +150,7 @@ export function WildRulesForm({ rules, changed }: { rules: WildRules; changed: R
       <div className="flex items-start justify-between gap-6 rounded-lg bg-beige-100 px-4 py-3.5">
         <div>
           <p id="wild-on-label" className="text-sm font-bold">
-            Wild pandas turn up
+            Stray cats turn up
           </p>
           <p className="mt-0.5 text-xs text-grey-500">
             Off: no new ones for anyone. Any already out stay until their time is up, and battles finish.
@@ -186,7 +186,7 @@ export function WildRulesForm({ rules, changed }: { rules: WildRules; changed: R
           {!live
             ? "Fix the numbers to see what they add up to."
             : values.on !== "on"
-              ? "Switched off: no new wild pandas turn up."
+              ? "Switched off: no new stray cats turn up."
               : from === null
                 ? "No kind is set to turn up."
                 : `With a drawing open, ${apartText(live)}, staying ${minutes(live.stayMinutes)}${
@@ -237,7 +237,7 @@ export function WildRulesForm({ rules, changed }: { rules: WildRules; changed: R
           </table>
         </div>
         <p className="mt-3 max-w-[46rem] text-xs leading-relaxed text-grey-500">
-          New wild pandas follow the new numbers straight away. A battle keeps the bamboo and running-off chances it
+          New stray cats follow the new numbers straight away. A battle keeps the yarn and running-off chances it
           started with.
         </p>
       </fieldset>
@@ -247,7 +247,7 @@ export function WildRulesForm({ rules, changed }: { rules: WildRules; changed: R
         {/* Save comes first, so Enter in a field saves (it's shown on the right). */}
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <Button type="submit" size="lg" loading={pending} disabled={unchanged} className="sm:w-56">
-            Save wild pandas
+            Save stray cats
           </Button>
           {/* Not name="reset": that would hide the form's reset(), which React calls after an action. */}
           <Button type="submit" name="intent" value="defaults" variant="secondary" size="lg" disabled={pending || atDefaults}>

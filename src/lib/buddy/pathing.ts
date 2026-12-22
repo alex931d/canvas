@@ -2,18 +2,18 @@ import { elementBounds } from "@/lib/canvas/geometry";
 import type { CanvasElement } from "@/lib/canvas/schema";
 
 /**
- * Keeping pandas off what's drawn. Everything is in world coordinates.
+ * Keeping cats off what's drawn. Everything is in world coordinates.
  *
  * - `obstaclesOf` turns the drawing into boxes to keep off. Shapes, text,
  *   pictures, graphs and to-do boards are their whole box; pen strokes and
  *   lines are cut into short pieces, so the empty space a scribble curls
  *   around stays walkable.
  * - `buildGrid` lays a grid of spots over the part of the drawing in view and
- *   marks the ones where a panda standing there would touch something.
+ *   marks the ones where a cat standing there would touch something.
  * - `findPath` finds a way between two spots that only crosses free spots
  *   (A*, eight directions, no cutting corners), then straightens it.
  *
- * A panda stands at its feet and its body rises above them, so a spot is
+ * A cat stands at its feet and its body rises above them, so a spot is
  * blocked if the body box over it would overlap an obstacle.
  */
 
@@ -94,10 +94,10 @@ export function obstaclesOf(elements: readonly CanvasElement[]): Rect[] {
   return out;
 }
 
-/** A panda's body over its feet: half its width, and its height. */
+/** A cat's body over its feet: half its width, and its height. */
 export type Body = { hw: number; h: number };
 
-/** The box a panda standing at `feet` covers. */
+/** The box a cat standing at `feet` covers. */
 export const bodyAt = (feet: Point, body: Body): Rect => ({
   x: feet.x - body.hw,
   y: feet.y - body.h,
@@ -107,7 +107,7 @@ export const bodyAt = (feet: Point, body: Body): Rect => ({
 
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-/** Would a panda standing at `feet` touch anything? (Exact, for one spot.) */
+/** Would a cat standing at `feet` touch anything? (Exact, for one spot.) */
 export function touchesDrawing(feet: Point, body: Body, obstacles: readonly Rect[], pad = 0): boolean {
   const box = bodyAt(feet, { hw: body.hw + pad, h: body.h + pad });
   box.h += pad;
@@ -123,13 +123,13 @@ export type Grid = {
   cell: number;
   cols: number;
   rows: number;
-  /** 1 where a panda would touch something. */
+  /** 1 where a cat would touch something. */
   blocked: Uint8Array;
 };
 
 /**
  * Spots `cell` apart over `room` (where feet may go). A spot is blocked if a
- * panda anywhere in its cell would come within `pad` of an obstacle, so
+ * cat anywhere in its cell would come within `pad` of an obstacle, so
  * anything inside a free cell is free.
  */
 export function buildGrid(room: Rect, obstacles: readonly Rect[], body: Body, cell: number, pad: number): Grid {
@@ -193,7 +193,7 @@ export function nearestFree(g: Grid, p: Point): Point | null {
   return best;
 }
 
-/** Can a panda walk straight from `a` to `b` without touching anything? */
+/** Can a cat walk straight from `a` to `b` without touching anything? */
 export function clearLine(g: Grid, a: Point, b: Point): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (g.cell / 2)));
   for (let i = 0; i <= steps; i++) {

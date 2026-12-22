@@ -12,7 +12,7 @@ import { Button, Kbd } from "@/components/kit";
 import { FREE_INCLUDES, MEMBERSHIP, MEMBERSHIP_INCLUDES } from "@/lib/billing/plan";
 import { Reveal } from "@/components/motion/reveal";
 import { cn } from "@/lib/utils";
-import { Panda } from "@/components/buddy/panda";
+import { Cat } from "@/components/buddy/cat";
 import { JsonLd, ORGANIZATION, siteUrl } from "@/components/seo/json-ld";
 import { PixelScene } from "@/components/landing/pixel/pixel-scene";
 import {
@@ -120,7 +120,7 @@ const TOGETHER = [
   },
   {
     title: "Study buddies",
-    text: "Little pandas keep you company and keep count. They cheer when you reach your daily goal or finish a to-do card, nap when you stop, and dress up as you level up. Study enough and wild pandas, some of them rare, wander onto your drawings: battle one and offer bamboo to keep it.",
+    text: "Little ink cats keep you company and keep count. They cheer when you reach your daily goal or finish a to-do card, nap when you stop, and dress up as you level up. Study enough and stray cats, some of them rare, wander onto your drawings: battle one and offer yarn to keep it.",
   },
 ];
 
@@ -238,7 +238,7 @@ function TogetherScene() {
         <span className="absolute bottom-[calc(100%+6px)] left-1/2 w-max -translate-x-1/2 rounded-full border bg-card px-3 py-1.5 font-mono text-[12px] text-grey-900 shadow-float">
           4 days in a row!
         </span>
-        <Panda color="#c94736" accessories={["scarf", "glasses"]} />
+        <Cat color="#c94736" accessories={["scarf", "glasses"]} />
       </div>
       <div className="relative mt-8 flex max-w-[260px] flex-col gap-1.5 sm:absolute sm:top-8 sm:right-8 sm:mt-0">
         <p className="self-start rounded-2xl rounded-bl-md bg-beige-100 px-3.5 py-2 text-sm">

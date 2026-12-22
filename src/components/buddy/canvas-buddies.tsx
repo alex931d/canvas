@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import type { BuddyKind, WildEncounter } from "@/lib/buddy/game";
-import { aPanda, MOVING_TRICKS, RARITY } from "@/lib/buddy/kinds";
+import { aCat, MOVING_TRICKS, RARITY } from "@/lib/buddy/kinds";
 import {
   buildGrid,
   clearLine,
@@ -46,10 +46,10 @@ import {
   type Point,
   type Rect,
 } from "./movement";
-import { Panda, type Pose } from "./panda";
+import { Cat, type Pose } from "./cat";
 
 /**
- * Pandas that live on the drawing itself, as part of it: positioned in the
+ * Cats that live on the drawing itself, as part of it: positioned in the
  * drawing's own coordinates inside the board (src/components/editor/board.tsx
  * marks it with data-buddy-stage), so they move with it when you scroll or
  * pan, are exactly as much bigger or smaller as everything else when you zoom,
@@ -69,13 +69,13 @@ import { Panda, type Pose } from "./panda";
 export type Box = { x: number; y: number; w: number; h: number };
 
 const FAR_VIEW: View = { x: 0, y: 0, z: 1 };
-/** A panda's body (a little inside its 64×72 box), in drawing units: always this size, like anything drawn. */
+/** A cat's body (a little inside its 64×72 box), in drawing units: always this size, like anything drawn. */
 const BODY: Body = { hw: (W / 2) * 0.78, h: H * 0.92 };
 /** Kept this far off anything drawn. */
 const PAD = 6;
 /** Spots on the planning grid are this far apart. */
 const CELL = 22;
-/** How big a panda's patch of the drawing is (about a screenful when it climbs on, within these). */
+/** How big a cat's patch of the drawing is (about a screenful when it climbs on, within these). */
 const PATCH = { minW: 700, maxW: 1600, minH: 450, maxH: 1000 };
 
 /** The camera layer: everything inside is in world coordinates. */
@@ -123,10 +123,10 @@ function patchOfView(v: View, stage: HTMLElement): Rect {
   return { x: v.x + vw / 2 - pw / 2, y: v.y + vh / 2 - ph / 2, w: pw, h: ph };
 }
 
-/** A patch the same size as `patch`, centred on `p` (where a panda was put down). */
+/** A patch the same size as `patch`, centred on `p` (where a cat was put down). */
 const patchAround = (p: Point, patch: Rect): Rect => ({ x: p.x - patch.w / 2, y: p.y - patch.h / 2, w: patch.w, h: patch.h });
 
-/** Where feet may go in a patch: all of the panda inside it. */
+/** Where feet may go in a patch: all of the cat inside it. */
 const roomOf = (patch: Rect): Rect => ({
   x: patch.x + BODY.hw,
   y: patch.y + BODY.h,
@@ -198,7 +198,7 @@ function useSceneChanged(changed: () => void) {
 type Travel = { mode: Mode; ms: number; steady: boolean };
 
 /**
- * Where a panda on the canvas is and how it gets about: `walk` takes its feet
+ * Where a cat on the canvas is and how it gets about: `walk` takes its feet
  * along a path on the drawing (one straight leg after another, at an even
  * pace), `go` straight to a point, `halt` stops it where it is, `jump` puts
  * it somewhere at once. `plan` is the walk under way (for checking it's
@@ -272,7 +272,7 @@ function useFeet(start: () => Point, reduceMotion: boolean) {
         jump(last);
         return 0;
       }
-      // At a panda's pace on the drawing (so faster on screen when zoomed in, like everything), even all the way.
+      // At a cat's pace on the drawing (so faster on screen when zoomed in, like everything), even all the way.
       const ms = travelMs(mode, total);
       const steady = legs.length > 1;
       plan.current = { points, next: 1, mode };
@@ -328,7 +328,7 @@ function useFeet(start: () => Point, reduceMotion: boolean) {
 }
 
 /**
- * Finding a way about a panda's patch of the drawing without stepping on
+ * Finding a way about a cat's patch of the drawing without stepping on
  * anything: a planning grid over the patch, and the obstacles it came from.
  * All in drawing units, so where you're looking (and how close) changes nothing.
  */
@@ -361,7 +361,7 @@ const pickRandom = <T,>(items: readonly T[], n: number) => {
 };
 
 /**
- * The walking decisions both kinds of panda make, on their patch and kept off
+ * The walking decisions both kinds of cat make, on their patch and kept off
  * the drawing: a stroll to a free spot, a sprint across, a roll, stepping off
  * something drawn over it, finding another way when its path gets drawn
  * across, getting (back) onto its patch, and leaving it.
@@ -462,7 +462,7 @@ function useWalker(f: ReturnType<typeof useFeet>, patch: { current: Rect }) {
     }
   }, [jump, map, plan, remaining, stepOff, walk]);
 
-  /** In from just past one side of its patch, onto clear paper (wild pandas arriving). */
+  /** In from just past one side of its patch, onto clear paper (stray cats arriving). */
   const arrive = useCallback(
     (side: Side) => {
       const m = map();
@@ -477,7 +477,7 @@ function useWalker(f: ReturnType<typeof useFeet>, patch: { current: Rect }) {
     [map, now, walk],
   );
 
-  /** Off past the nearer side of its patch, the way round (wild pandas leaving); the time it takes. */
+  /** Off past the nearer side of its patch, the way round (stray cats leaving); the time it takes. */
   const leave = useCallback((): number => {
     const here = now();
     const p = patch.current;
@@ -496,7 +496,7 @@ function useWalker(f: ReturnType<typeof useFeet>, patch: { current: Rect }) {
   );
 }
 
-/** The transform and transition for a panda standing (or on its way) at `feet`. */
+/** The transform and transition for a cat standing (or on its way) at `feet`. */
 const placeAt = (feet: Point, travel: Travel | null, still: boolean) => ({
   transform: `translate(${(feet.x - W / 2).toFixed(2)}px, ${(feet.y - H).toFixed(2)}px)`,
   transition: travel && !still ? transitionFor(travel.mode, travel.ms, travel.steady) : undefined,
@@ -798,17 +798,17 @@ export function CanvasBuddy({
       onKeyDown={onKeyDown}
     >
       <span ref={fitRef} className="buddy-fit">
-        <Panda pose={shownPose} color={buddy.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
+        <Cat pose={shownPose} color={buddy.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
         {speech ? <Bubble text={speech} feet={feet} stage={stage} /> : null}
       </span>
     </button>
   );
 }
 
-// ------------------------------------------------------------ a wild panda
+// ------------------------------------------------------------ a stray cat
 
 /**
- * A wild panda on the drawing. It walks in from one side of the view, ambles
+ * A stray cat on the drawing. It walks in from one side of the view, ambles
  * about the clear paper (a sprinter dashes now and then, a roller rolls: a
  * hint of what it does in a battle), comes back into view if you pan away,
  * and walks off the nearest side when its time is up. Like your buddies, it
@@ -899,14 +899,14 @@ export function CanvasWild({
 
   const pose: Pose = travel ? MODE_POSE[travel.mode] : "idle";
   const { label, badge } = RARITY[wild.rarity];
-  const what = aPanda(wild.rarity);
+  const what = aCat(wild.rarity);
 
   return (
     <button
       ref={ref}
       type="button"
       className={cn("buddy buddy-wild", hidden && "invisible")}
-      data-testid="wild-panda"
+      data-testid="wild-cat"
       data-rarity={wild.rarity}
       data-pose={pose}
       data-facing={facing}
@@ -919,7 +919,7 @@ export function CanvasWild({
       disabled={leaving}
     >
       <span className="buddy-fit">
-        <Panda pose={pose} coat={RARITY[wild.rarity].coat} />
+        <Cat pose={pose} coat={RARITY[wild.rarity].coat} />
         <span
           className={cn("buddy-alert", wild.rarity === "superRare" && "buddy-shimmer")}
           style={{ backgroundColor: wild.rarity === "common" ? "#2b2a30" : badge.fg, color: "#fff" }}
@@ -929,7 +929,7 @@ export function CanvasWild({
         </span>
         <span className="buddy-unfit" data-at="feet" aria-hidden>
           <span className="buddy-tip">
-            {wild.rarity === "common" ? "A wild panda" : `${label} panda`}: press to battle
+            {wild.rarity === "common" ? "A stray cat" : `${label} cat`}: press to battle
           </span>
         </span>
       </span>

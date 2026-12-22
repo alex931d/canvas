@@ -218,7 +218,7 @@ await openBuddySettings();
 const labels = await page.$$eval("[role=dialog] label", (ls) => ls.map((l) => l.innerText.split("\n")[0].trim()));
 check(
   "buddy settings: show, wander, walk on drawings, tricks, wild pandas, then the goal",
-  labels.slice(0, 6).join(" / ") === "Show study buddies / Let them wander about / Walk on drawings / Do their tricks / Wild pandas on drawings / Daily goal",
+  labels.slice(0, 6).join(" / ") === "Show study buddies / Let them wander about / Walk on drawings / Do their tricks / Stray cats on drawings / Daily goal",
   labels.join(" / "),
 );
 check("walking on drawings needs wandering", await (await switchByLabel("Walk on drawings")).evaluate((s) => s.disabled));
@@ -505,19 +505,19 @@ await api(`/api/drawings/${drawingId}/changes`, {
 const tofu = newEncounter(me.id, { name: "Tofu", rarity: "common", ability: "nap", level: 6 });
 await page.reload({ waitUntil: "load" });
 await page.waitForSelector("[data-testid=board]");
-const wildEl = await page.waitForSelector("[data-testid=wild-panda]", { timeout: 10_000 }).catch(() => null);
+const wildEl = await page.waitForSelector("[data-testid=wild-cat]", { timeout: 10_000 }).catch(() => null);
 check("a wild panda turns up on the drawing", !!wildEl);
 check(
   "it says what it is, not who",
-  (await attr("[data-testid=wild-panda]", "aria-label")) === "A panda is wandering on your drawing (level 6). Press to battle it.",
-  await attr("[data-testid=wild-panda]", "aria-label"),
+  (await attr("[data-testid=wild-cat]", "aria-label")) === "A cat is wandering on your drawing (level 6). Press to battle it.",
+  await attr("[data-testid=wild-cat]", "aria-label"),
 );
-check("a buddy points it out", !!(await waitFor(async () => /wild panda|visitor|wandered onto/i.test(await bubble()), 4000)), await bubble());
+check("a buddy points it out", !!(await waitFor(async () => /stray cat|visitor|wandered onto/i.test(await bubble()), 4000)), await bubble());
 await sleep(2500);
-check("it's on the canvas too, wandering about the part in view", !!(await page.$("[data-buddy-stage] [data-testid=wild-panda]")) && inside(await boxOf("[data-testid=wild-panda] .buddy-fit"), await boxOf("[data-buddy-stage]"), 2));
+check("it's on the canvas too, wandering about the part in view", !!(await page.$("[data-buddy-stage] [data-testid=wild-cat]")) && inside(await boxOf("[data-testid=wild-cat] .buddy-fit"), await boxOf("[data-buddy-stage]"), 2));
 
 // ------------------------------------------------------------ the battle
-await page.$eval("[data-testid=wild-panda]", (b) => b.click());
+await page.$eval("[data-testid=wild-cat]", (b) => b.click());
 await page.waitForSelector("[data-testid=battle]", { timeout: 5000 });
 check("pressing it starts a battle", !!(await waitFor(async () => /wanders up: it's Tofu!/.test(await message()), 4000)), await message());
 check("the server keeps the battle", encounterRow(tofu)[0] === "battle");
@@ -548,9 +548,9 @@ let offers = 0;
 let outcome = "menu";
 for (let i = 0; i < 12 && outcome !== "over"; i++) {
   wearDown(tofu);
-  await clickButton("[data-testid=battle]", "Bamboo");
+  await clickButton("[data-testid=battle]", "Yarn");
   offers++;
-  if (i === 0) check("offering bamboo", !!(await waitFor(async () => /You offer Tofu some bamboo/.test(await message()), 4000)), await message());
+  if (i === 0) check("offering bamboo", !!(await waitFor(async () => /You offer Tofu some yarn/.test(await message()), 4000)), await message());
   outcome = await settle();
 }
 const result = await attr("[data-testid=battle-over]", "data-outcome");
@@ -566,16 +566,16 @@ check("caught counted", sql(`select caught from buddy_stats where user_id='${me.
 check("the encounter is over", encounterRow(tofu)[0] === "caught");
 await clickButton("[data-testid=battle-over]", "Done");
 check("Done closes the battle", !!(await waitFor(async () => !(await page.$("[data-testid=battle]")), 3000)));
-check("the wild panda is gone from the drawing", !(await page.$("[data-testid=wild-panda]")));
+check("the wild panda is gone from the drawing", !(await page.$("[data-testid=wild-cat]")));
 check("Tofu walks with you now", !!(await waitFor(() => page.$(`[data-buddy=${tofuBuddy.id}][data-rarity=common]`), 4000)));
 check("and says hello", !!(await waitFor(async () => /Hi, I'm Tofu!/.test(await bubble()), 4000)), await bubble());
 
 // ------------------------------------------------------------ running away
 const pip = newEncounter(me.id, { name: "Pip", rarity: "rare", ability: "roll", level: 7 });
 await page.reload({ waitUntil: "load" });
-await page.waitForSelector("[data-testid=wild-panda][data-rarity=rare]", { timeout: 10_000 });
-check("a rare one says so", /^A rare panda is wandering/.test(await attr("[data-testid=wild-panda]", "aria-label")));
-await page.$eval("[data-testid=wild-panda]", (b) => b.click());
+await page.waitForSelector("[data-testid=wild-cat][data-rarity=rare]", { timeout: 10_000 });
+check("a rare one says so", /^A rare cat is wandering/.test(await attr("[data-testid=wild-cat]", "aria-label")));
+await page.$eval("[data-testid=wild-cat]", (b) => b.click());
 await page.waitForSelector("[data-testid=battle]", { timeout: 5000 });
 check("its card says Rare", !!(await waitFor(async () => /Rare/.test(await page.$eval("[data-testid=wild-status]", (e) => e.innerText).catch(() => "")), 3000)));
 await settle();
@@ -583,13 +583,13 @@ await clickButton("[data-testid=battle]", "Run");
 await settle();
 check("Run: you slip away", (await attr("[data-testid=battle-over]", "data-outcome")) === "ran" && (await message()) === "You slipped away.");
 await clickButton("[data-testid=battle-over]", "Done");
-check("…and it wanders off the drawing", !!(await waitFor(async () => !(await page.$("[data-testid=wild-panda]")), 14_000)));
+check("…and it wanders off the drawing", !!(await waitFor(async () => !(await page.$("[data-testid=wild-cat]")), 14_000)));
 check("the server agrees", encounterRow(pip)[0] === "ran");
 
 const maple = newEncounter(me.id, { name: "Maple", rarity: "uncommon", ability: "cheer", level: 6 });
 await page.reload({ waitUntil: "load" });
-await page.waitForSelector("[data-testid=wild-panda][data-rarity=uncommon]", { timeout: 10_000 });
-await page.$eval("[data-testid=wild-panda]", (b) => b.click());
+await page.waitForSelector("[data-testid=wild-cat][data-rarity=uncommon]", { timeout: 10_000 });
+await page.$eval("[data-testid=wild-cat]", (b) => b.click());
 await page.waitForSelector("[data-testid=battle]", { timeout: 5000 });
 await settle();
 await page.keyboard.press("Escape");
@@ -598,8 +598,8 @@ check("closing a battle part-way is running away", !!(await waitFor(() => encoun
 // ------------------------------------------------------------ wandering off
 const fig = newEncounter(me.id, { name: "Fig", stay: "7 seconds" });
 await page.reload({ waitUntil: "load" });
-check("one that isn't battled…", !!(await page.waitForSelector("[data-testid=wild-panda]", { timeout: 8000 }).catch(() => null)));
-check("…wanders off when its time is up", !!(await waitFor(async () => !(await page.$("[data-testid=wild-panda]")), 20_000)));
+check("one that isn't battled…", !!(await page.waitForSelector("[data-testid=wild-cat]", { timeout: 8000 }).catch(() => null)));
+check("…wanders off when its time is up", !!(await waitFor(async () => !(await page.$("[data-testid=wild-cat]")), 20_000)));
 r = await post("/api/buddy/wild", {});
 check("and the server tidies it away", r.status === 200 && r.body.wild === null && encounterRow(fig)[0] === "gone", `${r.status} ${JSON.stringify(r.body)} ${encounterRow(fig)[0]}`);
 
@@ -728,7 +728,7 @@ await post("/api/buddy/battle", { id: fresh, action: "start" });
 const spent = sql(`select bamboo_spent from buddy_stats where user_id='${me.id}'`);
 sql(`update buddy_stats set bamboo_spent = 100000 where user_id='${me.id}'`);
 r = await post("/api/buddy/battle", { id: fresh, turn: 0, action: { type: "bamboo" } });
-check("no bamboo left: 422", r.status === 422 && /out of bamboo/.test(r.body.error), `${r.status} ${r.body?.error}`);
+check("no bamboo left: 422", r.status === 422 && /out of yarn/.test(r.body.error), `${r.status} ${r.body?.error}`);
 sql(`update buddy_stats set bamboo_spent = ${spent} where user_id='${me.id}'`);
 await post("/api/buddy/battle", { id: fresh, turn: 0, action: { type: "run" } });
 const current = (await api("/api/buddy")).body.settings;

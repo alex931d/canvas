@@ -579,7 +579,7 @@ eq("which rarities turn up at each level", [1, 2, 3, 5, 7].map((l) => raritiesAt
 eq("Bao sprints; other made-up buddies get a common trick", [starterAbility("bao"), ABILITY_POOL.common.includes(starterAbility("b1x9")), starterAbility("b1x9") === starterAbility("b1x9")], ["sprint", true, true]);
 eq("bamboo: 5 to start and one per 10 points, less what's been offered", [bambooFor(0, 0), bambooFor(37, 2), bambooFor(5, 9)], [5, 6, 0]);
 eq("old buddy settings get the new switches", (({ roam, tricks, wild }) => ({ roam, tricks, wild }))(settingsSchema.parse({ visible: true, wander: true, dailyGoal: 20, buddies: [{ id: "bao", name: "Bao", color: "#277c78", x: null, y: null }] })), { roam: false, tricks: true, wild: true });
-eq("levelling up mentions what can turn up now", [levelUp(2), levelUp(5), levelUp(9)], ["Level 2! I got a scarf.", "Level 5! Rare pandas can turn up now.", "Level 9!"]);
+eq("levelling up mentions what can turn up now", [levelUp(2), levelUp(5), levelUp(9)], ["Level 2! I got a scarf.", "Level 5! Rare cats can turn up now.", "Level 9!"]);
 
 const mochi = { id: "mochi", name: "Mochi", rarity: "common" as const, ability: "sprint" as const, color: "#277c78" };
 const bao = { id: "bao", name: "Bao", rarity: "common" as const, ability: "nap" as const, color: "#c94736" };
@@ -587,7 +587,7 @@ const pip = { id: "wild", name: "Pip", rarity: "rare" as const, ability: "roll" 
 eq("a level 3 common panda: energy, strength, speed (sprinters are quick)", (({ maxHp, attack, speed }) => ({ maxHp, attack, speed }))(makeFighter({ ...mochi, level: 3 })), { maxHp: 42, attack: 12, speed: 24 });
 eq("a rare one is tougher", makeFighter({ ...pip }).maxHp, 51);
 const opened = startBattle({ team: [mochi, bao], wild: pip, yourLevel: 3, bamboo: 4 });
-eq("a battle starts with the wild panda and your first buddy", opened.steps.map((s) => s.text), ["A rare panda wanders up: it's Pip!", "Go, Mochi!"]);
+eq("a battle starts with the wild panda and your first buddy", opened.steps.map((s) => s.text), ["A rare cat wanders up: it's Pip!", "Go, Mochi!"]);
 const fresh = opened.state;
 eq("…your buddies fight at your level", fresh.you.map((b) => b.level), [3, 3]);
 eq("the weaker it is, the likelier bamboo works; rarer is harder", [
@@ -611,7 +611,7 @@ eq("the weaker it is, the likelier bamboo works; rarer is harder", [
   } catch (e) {
     threw = e instanceof BattleError ? e.message : "";
   }
-  eq("no bamboo left: refused", threw, "You're out of bamboo. Study a little to earn more.");
+  eq("no bamboo left: refused", threw, "You're out of yarn. Study a little to earn more.");
 }
 {
   const nearlyOut: BattleState = { ...fresh, you: fresh.you.map((b, i) => (i === 0 ? { ...b, hp: 1 } : b)) };
@@ -721,7 +721,7 @@ eq(
 eq(
   "…and so is every kind set to never",
   rulesFromForm(ruleForm({ "common.weight": "0", "uncommon.weight": "0", "rare.weight": "0", "superRare.weight": "0" })).errors,
-  { form: "Give at least one kind a chance to turn up, or switch wild pandas off instead." },
+  { form: "Give at least one kind a chance to turn up, or switch stray cats off instead." },
 );
 eq("shares at the top level: 58/28/11/3 %", Object.values(sharesAt(10, DEFAULT_KINDS)).map((s) => Math.round(s * 100)), [58, 28, 11, 3]);
 eq("…at level 1, all common", Object.values(sharesAt(1, DEFAULT_KINDS)), [1, 0, 0, 0]);
@@ -734,7 +734,7 @@ eq("what browsers are told", openingsOf({ ...DEFAULT_RULES, on: false, kinds: go
 eq(
   "levelling up follows the rules: the first level they meet one, and new kinds",
   [levelUp(3, { common: 3, uncommon: 3, rare: 5, superRare: null }), levelUp(5, { common: 1, uncommon: 3, rare: null, superRare: 5 }), levelUp(7, { common: 1, uncommon: 3, rare: 5, superRare: null })],
-  ["Level 3! Wild pandas can find your drawings now.", "Level 5! Super rare pandas can turn up now.", "Level 7!"],
+  ["Level 3! Stray cats can find your drawings now.", "Level 5! Super rare cats can turn up now.", "Level 7!"],
 );
 {
   const easy = startBattle({ team: [mochi, bao], wild: pip, yourLevel: 3, bamboo: 4, rates: { catchRate: 0.9, flee: 0 } });

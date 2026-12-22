@@ -40,7 +40,7 @@ export function BuddiesSection({ initial, wildOn }: { initial: BuddySettings; wi
   };
 
   const rows: { key: Toggle; label: string; hint: string; disabled?: boolean }[] = [
-    { key: "visible", label: "Show study buddies", hint: "Pandas that keep you company while you draw and study." },
+    { key: "visible", label: "Show study buddies", hint: "Cats that keep you company while you draw and study." },
     { key: "wander", label: "Let them wander about", hint: "Off: they stay exactly where you put them." },
     {
       key: "roam",
@@ -53,7 +53,7 @@ export function BuddiesSection({ initial, wildOn }: { initial: BuddySettings; wi
     { key: "tricks", label: "Do their tricks", hint: "Now and then: a sprint across the screen, a nap, a little dance." },
     {
       key: "wild",
-      label: "Wild pandas on drawings",
+      label: "Stray cats on drawings",
       hint: wildOn
         ? "They turn up on your drawings now and then, to battle and catch."
         : "Taking a break for everyone just now. This switch is kept for when they're back.",
@@ -64,7 +64,7 @@ export function BuddiesSection({ initial, wildOn }: { initial: BuddySettings; wi
     <div className="grid gap-6">
       <div className="flex items-baseline justify-between gap-4">
         <p className="text-sm text-grey-500">
-          Names, scarves and the pandas you&apos;ve caught are on{" "}
+          Names, scarves and the cats you&apos;ve caught are on{" "}
           <Link href="/buddies" className="font-semibold text-green underline-offset-4 hover:underline">
             your buddies page
           </Link>

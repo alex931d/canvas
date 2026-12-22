@@ -54,7 +54,7 @@ import {
   type Progress,
 } from "@/lib/buddy/shared";
 import { cn } from "@/lib/utils";
-import { PandaBattle, type BattleResult } from "./battle-screen";
+import { CatBattle, type BattleResult } from "./battle-screen";
 import { CanvasBuddy, CanvasWild, WorldLayer, type Box } from "./canvas-buddies";
 import {
   clamp,
@@ -72,11 +72,11 @@ import {
   type Mode,
   type Point,
 } from "./movement";
-import { Panda, type Pose } from "./panda";
+import { Cat, PRINT_LABEL, ScarfSwatch, scarfPrint, type Pose } from "./cat";
 import { RarityBadge } from "./rarity-badge";
 
 /**
- * Study buddies: pandas over the app. They drift about near their spot, do
+ * Study buddies: cats over the app. They drift about near their spot, do
  * their trick now and then, can be dragged anywhere (or moved with the arrow
  * keys), nap when nothing happens for a while, and react to flashcards
  * answered and to-do cards finished (src/lib/buddy/events.ts). Click one for
@@ -86,8 +86,8 @@ import { RarityBadge } from "./rarity-badge";
  * itself (canvas-buddies.tsx): they walk about in the drawing's coordinates,
  * pan and zoom with it, and stay under its tool bars.
  *
- * Wild pandas turn up on drawings now and then (on the canvas
- * too): press one to battle it (battle-screen.tsx), and offer bamboo to have
+ * Stray cats turn up on drawings now and then (on the canvas
+ * too): press one to battle it (battle-screen.tsx), and offer yarn to have
  * it join you.
  */
 
@@ -105,7 +105,7 @@ type Loaded = {
   firstName: string;
   collection: CaughtBuddy[];
   bamboo: number;
-  /** Whether wild pandas turn up, as admins have set it (src/lib/buddy/rules.ts). */
+  /** Whether stray cats turn up, as admins have set it (src/lib/buddy/rules.ts). */
   wild: WildOpenings;
 };
 type Wild = { encounter: WildEncounter; leaving: boolean };
@@ -129,7 +129,7 @@ export function StudyBuddies() {
   const router = useRouter();
   const [data, setData] = useState<Loaded | null>(null);
   const [size, setSize] = useState<Point>({ x: 0, y: 0 });
-  /** The board, on a drawing's page (where pandas can walk on the canvas and wild ones turn up). */
+  /** The board, on a drawing's page (where cats can walk on the canvas and wild ones turn up). */
   const [stage, setStage] = useState<HTMLElement | null>(null);
   const [reactions, setReactions] = useState<Record<string, Pose>>({});
   const [speech, setSpeech] = useState<{ id: string; text: string; key: number } | null>(null);
@@ -149,7 +149,7 @@ export function StudyBuddies() {
   const said = useRef(0);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** Each panda's "do your trick now", for the progress card's Show me. */
+  /** Each cat's "do your trick now", for the progress card's Show me. */
   const tricks = useRef(new Map<string, () => void>());
 
   // ---------------------------------------------------------------- data
@@ -369,13 +369,13 @@ export function StudyBuddies() {
     [react, refreshAfter, say],
   );
 
-  // ---------------------------------------------------------- wild pandas
+  // ---------------------------------------------------------- stray cats
 
   const canMeet = !!data && data.settings.visible && data.settings.wild && data.wild.on;
   const onDrawing = stage !== null;
   const wildAround = wild !== null;
 
-  // On a drawing, ask now and then whether a wild panda has turned up (the server decides).
+  // On a drawing, ask now and then whether a stray cat has turned up (the server decides).
   useEffect(() => {
     if (!canMeet || !onDrawing || wildAround) return;
     let stopped = false;
@@ -409,7 +409,7 @@ export function StudyBuddies() {
     };
   }, [canMeet, onDrawing, wildAround, react, say]);
 
-  // A wild panda that isn't being battled wanders off when its time is up.
+  // A stray cat that isn't being battled wanders off when its time is up.
   useEffect(() => {
     if (!wild || wild.leaving || battle || wild.encounter.status !== "wild") return;
     const id = wild.encounter.id;
@@ -501,7 +501,7 @@ export function StudyBuddies() {
     expanded: open?.id === b.id,
   });
 
-  // Portals, so a transformed ancestor can't become the fixed layer's frame, and so pandas on the
+  // Portals, so a transformed ancestor can't become the fixed layer's frame, and so cats on the
   // drawing live inside its board.
   return (
     <>
@@ -552,7 +552,7 @@ export function StudyBuddies() {
           ) : null}
           <BuddySettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} data={data} save={save} />
           {battle ? (
-            <PandaBattle
+            <CatBattle
               key={battle.id}
               encounter={battle}
               bamboo={data.bamboo}
@@ -599,7 +599,7 @@ export function StudyBuddies() {
   );
 }
 
-// ------------------------------------------------------------------ one panda (in its corner)
+// ------------------------------------------------------------------ one cat (in its corner)
 
 /**
  * A buddy over the app, near its spot (when it isn't out on a drawing, see
@@ -652,7 +652,7 @@ function BuddyFigure({
   const [facing, setFacing] = useState<"left" | "right">("left");
   const [drag, setDrag] = useState<Point | null>(null);
   const [trickPose, setTrickPose] = useState<Pose | null>(null);
-  /** A trick is under way (it may take the panda away from its spot even when it doesn't wander). */
+  /** A trick is under way (it may take the cat away from its spot even when it doesn't wander). */
   const [acting, setActing] = useState(false);
   const [round, setRound] = useState(0);
   /** The press in progress; `to` is the latest drag position (state can lag a pointer event behind). */
@@ -800,7 +800,7 @@ function BuddyFigure({
     return () => cancelAnimationFrame(f);
   }, [pose, halt]);
 
-  // A panda that's saying something stays put until it's done (so the bubble stays on screen).
+  // A cat that's saying something stays put until it's done (so the bubble stays on screen).
   const speaking = speech !== null;
 
   // Its trick every so often.
@@ -922,7 +922,7 @@ function BuddyFigure({
       }}
       onKeyDown={onKeyDown}
     >
-      <Panda pose={shownPose} color={buddy.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
+      <Cat pose={shownPose} color={buddy.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
       {speech ? (
         <span
           className="buddy-bubble"
@@ -956,7 +956,7 @@ function BuddyCard({
 }: {
   buddy: Buddy;
   kind: BuddyKind;
-  /** The panda, on screen. */
+  /** The cat, on screen. */
   box: Box;
   /** It's out on a drawing: moving the drawing moves it out from under the card, so the card goes. */
   closeOnPan: boolean;
@@ -964,7 +964,7 @@ function BuddyCard({
   progress: Progress;
   bamboo: number;
   goal: number;
-  /** `refocus`: hand focus back to the panda (closed from the keyboard). */
+  /** `refocus`: hand focus back to the cat (closed from the keyboard). */
   onClose: (refocus: boolean) => void;
   onHide: () => void;
   onTrick: () => void;
@@ -1022,8 +1022,8 @@ function BuddyCard({
       <div>
         <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
           <div
-            className="h-full rounded-full"
-            style={{ width: `${Math.round((progress.nextLevel === null ? 1 : into / span) * 100)}%`, backgroundColor: buddy.color }}
+            className="h-full rounded-full bg-foreground"
+            style={{ width: `${Math.round((progress.nextLevel === null ? 1 : into / span) * 100)}%` }}
           />
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground">
@@ -1059,14 +1059,14 @@ function BuddyCard({
           {progress.streak > 0 ? <Flame className="size-4 text-orange" aria-hidden /> : null}
           {progress.streak === 1 ? "1 day" : `${progress.streak} days`}
         </dd>
-        <dt className="text-muted-foreground">Bamboo</dt>
+        <dt className="text-muted-foreground">Yarn</dt>
         <dd className="font-semibold" data-testid="buddy-bamboo">
           {bamboo}
         </dd>
       </dl>
       <p className="text-xs text-muted-foreground">
         A flashcard answered is 1 point; a to-do card moved to Done is 5. Every 10 points is one more bamboo, for
-        catching wild pandas.
+        catching stray cats.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={onHide}>
@@ -1154,7 +1154,7 @@ function BuddySettingsDialog({
         title="Study buddies"
         description={
           <>
-            Pandas that keep you company and keep count: level {progress.level}, {progress.points} points
+            Cats that keep you company and keep count: level {progress.level}, {progress.points} points
             {progress.streak > 1 ? `, ${progress.streak} days in a row` : ""}.
           </>
         }
@@ -1180,7 +1180,7 @@ function BuddySettingsDialog({
             onChange={(tricks) => set({ tricks })}
           />
           <SwitchRow
-            label="Wild pandas on drawings"
+            label="Stray cats on drawings"
             hint={
               data.wild.on
                 ? "They turn up on your drawings now and then, to battle and catch."
@@ -1213,7 +1213,7 @@ function BuddySettingsDialog({
               return (
                 <div key={b.id} className="flex items-start gap-3" data-testid="party-buddy">
                   <span className="mt-0.5 size-11 shrink-0" aria-hidden>
-                    <Panda color={b.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
+                    <Cat color={b.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
                   </span>
                   <div className="grid min-w-0 flex-1 gap-1.5">
                     <div className="flex items-center gap-1">
@@ -1237,21 +1237,23 @@ function BuddySettingsDialog({
                       </Button>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                      <div role="radiogroup" aria-label={`${b.name}'s scarf colour`} className="flex gap-1">
+                      <div role="radiogroup" aria-label={`${b.name}'s scarf print`} className="flex gap-1">
                         {BUDDY_COLORS.map((c) => (
                           <button
                             key={c}
                             type="button"
                             role="radio"
                             aria-checked={b.color === c}
-                            aria-label={`Colour ${c}`}
+                            aria-label={PRINT_LABEL[scarfPrint(c)]}
+                            title={PRINT_LABEL[scarfPrint(c)]}
                             onClick={() => setBuddy(b.id, { color: c })}
                             className={cn(
                               "size-5 rounded-full outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-ring",
                               b.color === c && "ring-2 ring-foreground",
                             )}
-                            style={{ backgroundColor: c }}
-                          />
+                          >
+                            <ScarfSwatch color={c} className="size-5" />
+                          </button>
                         ))}
                       </div>
                       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -1280,14 +1282,14 @@ function BuddySettingsDialog({
                   </MenuTrigger>
                   <MenuContent className="max-h-80 overflow-y-auto">
                     <MenuItem onSelect={addNew}>
-                      <Plus /> A new panda
+                      <Plus /> A new cat
                     </MenuItem>
                     <MenuSeparator />
                     <MenuLabel className="text-xs text-grey-500">Waiting at home</MenuLabel>
                     {atHome.map((c) => (
                       <MenuItem key={c.id} onSelect={() => bring(c)} className="h-10">
                         <span className="size-7 shrink-0" aria-hidden>
-                          <Panda coat={RARITY[c.rarity].coat} />
+                          <Cat coat={RARITY[c.rarity].coat} />
                         </span>
                         <span className="truncate">{c.name}</span>
                         <RarityBadge rarity={c.rarity} className="ml-auto" />

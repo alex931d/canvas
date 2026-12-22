@@ -3,7 +3,7 @@ import { starterAbility, type Ability, type Rarity } from "./kinds";
 import type { Buddy } from "./shared";
 
 /**
- * The buddy game as the browser sees it: pandas you've caught, wild pandas,
+ * The buddy game as the browser sees it: cats you've caught, stray cats,
  * and what a battle turn sends back. Shared by the API routes and the client.
  */
 
@@ -33,18 +33,18 @@ export type WildEncounter = {
 export type BattleReply = {
   battle: BattleView;
   steps: Step[];
-  /** Bamboo left. */
+  /** Yarn left. */
   bamboo: number;
-  /** The panda that just joined you, and whether it's out walking with you already. */
+  /** The cat that just joined you, and whether it's out walking with you already. */
   caught: (CaughtBuddy & { walking: boolean }) | null;
 };
 
 export type BuddyKind = { rarity: Rarity; ability: Ability };
 
-/** The id a caught panda goes by while it walks with you. */
+/** The id a caught cat goes by while it walks with you. */
 export const partyIdFor = (catchId: string) => `c${catchId.slice(0, 8)}`;
 
-/** What kind of panda one of your buddies is: caught ones keep theirs, ones you made are common. */
+/** What kind of cat one of your buddies is: caught ones keep theirs, ones you made are common. */
 export function kindOf(b: Pick<Buddy, "id" | "catchId">, collection: readonly CaughtBuddy[]): BuddyKind {
   const caught = b.catchId ? collection.find((c) => c.id === b.catchId) : undefined;
   return caught ? { rarity: caught.rarity, ability: caught.ability } : { rarity: "common", ability: starterAbility(b.id) };

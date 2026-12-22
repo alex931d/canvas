@@ -149,7 +149,7 @@ const selectAll = async () => {
 await names[1].click();
 await selectAll();
 await page.keyboard.type("Dumpling Jr");
-await page.click("[role=dialog] [aria-label=\"Dumpling Jr's scarf colour\"] [aria-label='Colour #826cb0']");
+await page.click("[role=dialog] [aria-label=\"Dumpling Jr's scarf print\"] [aria-label='Zigzag']");
 const goal = await page.$("[role=dialog] input[type=number]");
 await goal.click();
 await selectAll();

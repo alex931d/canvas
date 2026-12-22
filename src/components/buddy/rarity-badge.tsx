@@ -1,7 +1,7 @@
 import { RARITY, type Rarity } from "@/lib/buddy/kinds";
 import { cn } from "@/lib/utils";
 
-/** How rare a panda is, as a small pill in its rarity's colours (super rare gets a shimmer). */
+/** How rare a cat is, as a small pill in its rarity's colours (super rare gets a shimmer). */
 export function RarityBadge({ rarity, className }: { rarity: Rarity; className?: string }) {
   const { label, badge } = RARITY[rarity];
   return (

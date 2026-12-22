@@ -96,7 +96,7 @@ function makeLimiters() {
     uploadsByUser: bucket("uploadsByUser", 100, 6),
     /** Study buddy settings saved: 60, then one a second, per user. */
     buddyByUser: bucket("buddyByUser", 60, 1),
-    /** Looking for wild pandas: 20, then one every 10 s, per user. */
+    /** Looking for stray cats: 20, then one every 10 s, per user. */
     wildByUser: bucket("wildByUser", 20, 10),
     /** Battle turns: 120, then two a second, per user. */
     battleByUser: bucket("battleByUser", 120, 0.5),

@@ -466,7 +466,7 @@ check(
   await wildSummary(),
 );
 check("…with each kind's share at the top level", (await wildShares()) === "58 % of them, 28 % of them, 11 % of them, 3 % of them", await wildShares());
-check("Save is off until something changes", await admin.$eval(wildButton("Save wild pandas"), (b) => b.disabled));
+check("Save is off until something changes", await admin.$eval(wildButton("Save stray cats"), (b) => b.disabled));
 await retype(admin, "#wild-chance", "100");
 await retype(admin, "#wild-gapMinutes", "2");
 check("the summary follows what's typed", (await wildSummary()) === "With a drawing open, about one every 2 minutes, staying 3 minutes.", await wildSummary());
@@ -476,7 +476,7 @@ check(
   (await wildShares()) === "never, 67 % of them, 26 % of them, 7 % of them" && /for members from level 3\.$/.test(await wildSummary()),
   `${await wildShares()} | ${await wildSummary()}`,
 );
-await act(admin, wildButton("Save wild pandas"));
+await act(admin, wildButton("Save stray cats"));
 let wildSaved = storedWild();
 check(
   "saving stores them for everyone",
@@ -489,12 +489,12 @@ check(
 );
 check(
   "…and says what they add up to, and who changed them",
-  /Saved\. With a drawing open, wild pandas now turn up about one every 2 minutes\./.test(await wildText()) &&
+  /Saved\. With a drawing open, stray cats now turn up about one every 2 minutes\./.test(await wildText()) &&
     /Last changed by Ada Admin/.test(await wildText()),
   await wildText(),
 );
 await retype(admin, "#wild-superRare-flee", "80");
-await act(admin, wildButton("Save wild pandas"));
+await act(admin, wildButton("Save stray cats"));
 check(
   "a number out of range is refused, by name",
   /One number needs fixing\./.test(await wildText()) &&
@@ -504,18 +504,18 @@ check(
 );
 await retype(admin, "#wild-superRare-flee", "10");
 for (const r of ["uncommon", "rare", "superRare"]) await retype(admin, `#wild-${r}-weight`, "0");
-await act(admin, wildButton("Save wild pandas"));
+await act(admin, wildButton("Save stray cats"));
 check(
   "every kind set to never is refused",
   /Give at least one kind a chance to turn up/.test(await wildText()) && storedWild().kinds.uncommon.weight === 28,
 );
 await retype(admin, "#wild-uncommon-weight", "28");
 await admin.click(`${wildForm} [role=switch]`);
-await act(admin, wildButton("Save wild pandas"));
+await act(admin, wildButton("Save stray cats"));
 wildSaved = storedWild();
 check(
   "switching them off for everyone",
-  wildSaved.on === false && wildSaved.kinds.uncommon.weight === 28 && /No new wild pandas will turn up/.test(await wildText()),
+  wildSaved.on === false && wildSaved.kinds.uncommon.weight === 28 && /No new stray cats will turn up/.test(await wildText()),
   JSON.stringify(wildSaved),
 );
 await act(admin, wildButton("Reset to defaults"));

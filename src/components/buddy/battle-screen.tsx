@@ -22,11 +22,11 @@ import type { BattleReply, WildEncounter } from "@/lib/buddy/game";
 import { ABILITY, RARITY, type Ability } from "@/lib/buddy/kinds";
 import type { Accessory } from "@/lib/buddy/shared";
 import { cn } from "@/lib/utils";
-import { Panda, type Pose } from "./panda";
+import { Cat, type Pose } from "./cat";
 import { RarityBadge } from "./rarity-badge";
 
 /**
- * A battle with a wild panda: a page of a sketchbook with the wild panda at
+ * A battle with a stray cat: a page of a sketchbook with the stray cat at
  * the top, your buddy (from behind) at the bottom, and what's happening
  * written underneath. The server plays every turn (POST /api/buddy/battle);
  * this only shows the steps it sends back, one after another, with Motion.
@@ -61,7 +61,7 @@ async function send(body: unknown): Promise<BattleReply> {
   return json as BattleReply;
 }
 
-export function PandaBattle({
+export function CatBattle({
   encounter,
   bamboo: startBamboo,
   accessories,
@@ -187,7 +187,7 @@ export function PandaBattle({
       case "bamboo": {
         setToss({ key: Date.now(), wobbles: fx.wobbles, caught: fx.caught });
         setBamboo((b) => Math.max(0, b - 1));
-        // The wild panda thinks it over: a nibble for each wobble.
+        // The stray cat thinks it over: a nibble for each wobble.
         const flight = 700 * scale;
         for (let i = 0; i < fx.wobbles; i++) {
           setTimeout(
@@ -323,14 +323,14 @@ export function PandaBattle({
           className="relative h-[min(54vh,400px)] min-h-[300px] overflow-hidden border-b border-[#e6dfd7] select-none"
           style={{
             backgroundImage:
-              "radial-gradient(circle, #ddd5cc 1px, transparent 1.3px), linear-gradient(#f8f4f0 55%, #eef0e4 55%)",
+              "radial-gradient(circle, #ddd5cc 1px, transparent 1.3px), linear-gradient(#f8f6f3 55%, #efedea 55%)",
             backgroundSize: "18px 18px, 100% 100%",
           }}
           aria-hidden
         >
           <Scenery />
 
-          {/* the wild panda's side */}
+          {/* the stray cat's side */}
           <div className="absolute top-[30%] right-[6%] h-[16%] w-[38%]">
             <Platform />
           </div>
@@ -343,7 +343,7 @@ export function PandaBattle({
           >
             {wild ? (
               <div data-pose={poses.wild} className="relative" data-testid="battle-wild">
-                <Panda coat={RARITY[wild.rarity].coat} pose={poses.wild} view="front" />
+                <Cat coat={RARITY[wild.rarity].coat} pose={poses.wild} view="front" />
                 <Floaters items={floaters.filter((f) => f.side === "wild")} />
                 <Hearts burst={hearts} />
               </div>
@@ -362,7 +362,7 @@ export function PandaBattle({
           >
             {you ? (
               <div className="relative">
-                <Panda
+                <Cat
                   coat={RARITY[you.rarity].coat}
                   pose={poses.you}
                   view="back"
@@ -374,7 +374,7 @@ export function PandaBattle({
             ) : null}
           </div>
 
-          {/* bamboo, offered */}
+          {/* yarn, rolled over */}
           <AnimatePresence>
             {toss ? (
               <motion.div
@@ -398,12 +398,12 @@ export function PandaBattle({
                   setTimeout(() => setToss(null), toss.wobbles * 620 + 300);
                 }}
               >
-                <BambooStalk />
+                <YarnBall />
               </motion.div>
             ) : null}
           </AnimatePresence>
 
-          {/* the wild panda's card */}
+          {/* the stray cat's card */}
           {wild ? (
             <StatusCard
               className="top-[6%] left-[4%] -rotate-1"
@@ -468,7 +468,7 @@ export function PandaBattle({
                 <Command
                   tone="#277c78"
                   icon={<Sparkles />}
-                  label="Bamboo"
+                  label="Yarn"
                   detail={bamboo > 0 ? `${bamboo} left, ${Math.round(battle.chance * 100)}% chance` : "None left"}
                   disabled={bamboo <= 0}
                   onClick={() => void take({ type: "bamboo" })}
@@ -514,7 +514,7 @@ export function PandaBattle({
                       className="flex items-center gap-3 rounded-xl bg-white px-3 py-1.5 text-left text-sm ring-1 ring-[#e6dfd7] outline-none hover:ring-grey-900/30 focus-visible:ring-[3px] focus-visible:ring-green disabled:opacity-50"
                     >
                       <span className="size-9 shrink-0">
-                        <Panda
+                        <Cat
                           coat={RARITY[f.rarity].coat}
                           color={f.color}
                           accessories={accessories}
@@ -540,7 +540,7 @@ export function PandaBattle({
                 {result?.caught ? (
                   <div className="flex items-center gap-3 rounded-xl bg-white p-3 ring-1 ring-[#e6dfd7]">
                     <span className="size-12 shrink-0">
-                      <Panda coat={RARITY[result.caught.rarity].coat} pose="happy" />
+                      <Cat coat={RARITY[result.caught.rarity].coat} pose="happy" />
                     </span>
                     <span className="grid gap-0.5 text-sm">
                       <span className="flex items-center gap-2 font-bold">
@@ -668,7 +668,7 @@ function Floaters({ items }: { items: Floater[] }) {
   );
 }
 
-/** Hearts bursting out when a panda joins you. */
+/** Hearts bursting out when a cat joins you. */
 function Hearts({ burst }: { burst: number }) {
   if (burst === 0) return null;
   return (
@@ -761,45 +761,55 @@ function MoveButton({
 function Platform() {
   return (
     <svg viewBox="0 0 200 60" className="h-full w-full" preserveAspectRatio="none" aria-hidden>
-      <ellipse cx="100" cy="32" rx="96" ry="24" fill="#dfe7cf" stroke="#9fb38a" strokeWidth="1.5" />
-      <ellipse cx="100" cy="30" rx="80" ry="15" fill="#e9efdc" />
-      <g stroke="#7f9a68" strokeWidth="1.4" strokeLinecap="round" fill="none">
-        <path d="M30 34 l-3 -8 M33 34 l1 -9 M36 34 l4 -7" />
-        <path d="M160 38 l-3 -7 M163 38 l1 -8 M166 38 l4 -6" />
-        <path d="M96 50 l-2 -6 M99 50 l1 -7" />
+      {/* a round rug, inked */}
+      <ellipse cx="100" cy="32" rx="96" ry="24" fill="#fff" stroke="#1b1a1f" strokeWidth="2.2" />
+      <ellipse cx="100" cy="31" rx="80" ry="16" fill="none" stroke="#1b1a1f" strokeWidth="1.2" strokeDasharray="3 4" />
+      <g stroke="#1b1a1f" strokeWidth="1.3" strokeLinecap="round" fill="none">
+        <path d="M30 50 l-4 5 M40 53 l-3 5 M160 53 l3 5 M170 50 l4 5" />
       </g>
     </svg>
   );
 }
 
-/** Bamboo sketched at the edges of the page. */
+/** A garden fence and a moon, sketched in ink at the edges of the page. */
 function Scenery() {
-  const stalk = (x: number, h: number, lean: number) => (
+  const picket = (x: number, h: number, lean: number) => (
     <g key={x} transform={`translate(${x} 0) rotate(${lean} 0 300)`}>
-      <rect x="-5" y={300 - h} width="10" height={h} rx="4" fill="#cfe0bd" stroke="#8aa776" strokeWidth="1.5" />
-      {Array.from({ length: Math.floor(h / 46) }, (_, i) => (
-        <path key={i} d={`M-5 ${300 - 40 - i * 46} h10`} stroke="#8aa776" strokeWidth="1.5" />
-      ))}
-      <path d={`M5 ${310 - h} q16 -10 26 -4 q-14 4 -26 10 Z`} fill="#b9d3a2" stroke="#8aa776" strokeWidth="1.2" />
+      <path d={`M-9 300 V${312 - h} L0 ${300 - h} L9 ${312 - h} V300 Z`} fill="#fff" stroke="#1b1a1f" strokeWidth="2" strokeLinejoin="round" />
+      <path d={`M-4 ${330 - h} v18 M3 ${350 - h} v10`} stroke="#1b1a1f" strokeWidth="1.2" strokeLinecap="round" />
     </g>
   );
   return (
     <svg viewBox="0 0 880 300" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full" aria-hidden>
-      <path d="M0 166 Q220 158 440 166 T880 162" fill="none" stroke="#d9cfc4" strokeWidth="1.5" strokeDasharray="2 6" />
-      {stalk(26, 250, -3)}
-      {stalk(50, 190, 2)}
-      {stalk(842, 260, 3)}
-      {stalk(818, 170, -2)}
+      <path d="M0 166 Q220 158 440 166 T880 162" fill="none" stroke="#c9c6c2" strokeWidth="1.5" strokeDasharray="2 6" />
+      {/* the moon and a few stars */}
+      <path d="M454 40 a22 22 0 1 0 26 26 a18 18 0 1 1 -26 -26 Z" fill="#fff" stroke="#1b1a1f" strokeWidth="2" strokeLinejoin="round" />
+      <g fill="#1b1a1f">
+        <path d="M520 30 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 Z" />
+        <path d="M390 58 l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5 Z" />
+      </g>
+      <path d="M0 236 H76 M804 236 H880 M0 276 H76 M804 276 H880" stroke="#1b1a1f" strokeWidth="2" />
+      {picket(14, 120, -2)}
+      {picket(38, 104, 1)}
+      {picket(62, 114, -1)}
+      {picket(818, 116, 1)}
+      {picket(842, 100, -2)}
+      {picket(866, 122, 2)}
     </svg>
   );
 }
 
-function BambooStalk() {
+function YarnBall() {
   return (
-    <svg viewBox="0 0 24 60" className="h-auto w-full drop-shadow" aria-hidden>
-      <rect x="8" y="4" width="8" height="52" rx="3.5" fill="#7fae5a" stroke="#3f6b2c" strokeWidth="1.5" />
-      <path d="M8 22 h8 M8 40 h8" stroke="#3f6b2c" strokeWidth="1.5" />
-      <path d="M16 10 q10 -8 16 -3 q-9 3 -16 8 Z" fill="#9cc56f" stroke="#3f6b2c" strokeWidth="1.2" />
+    <svg viewBox="0 0 40 40" className="h-auto w-full drop-shadow" aria-hidden>
+      <path d="M8 30 q-6 4 -4 9" fill="none" stroke="#1b1a1f" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="20" cy="20" r="15" fill="#fff" stroke="#1b1a1f" strokeWidth="2.4" />
+      <g fill="none" stroke="#1b1a1f" strokeWidth="1.6" strokeLinecap="round">
+        <path d="M6.5 15 q13 -5 26 6" />
+        <path d="M7 24 q13 -8 26 3" />
+        <path d="M13 6.5 q-4 13 3 27" />
+        <path d="M24 5.5 q4 14 -3 29" />
+      </g>
     </svg>
   );
 }

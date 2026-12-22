@@ -1,13 +1,13 @@
 import type { Ability } from "@/lib/buddy/kinds";
-import type { Pose } from "./panda";
+import type { Pose } from "./cat";
 
 /**
- * How pandas get about on screen: a CSS transform transition per move, with
+ * How cats get about on screen: a CSS transform transition per move, with
  * a duration that follows the distance (so walking looks like walking and a
  * sprint looks like a sprint), and the pose to show on the way.
  */
 
-/** A panda's size on screen. */
+/** A cat's size on screen. */
 export const W = 64;
 export const H = 72;
 /** Kept this far from the edges. */
@@ -46,7 +46,7 @@ export function travelMs(mode: Mode, distance: number): number {
 export const transitionFor = (mode: Mode, ms: number, steady = false) =>
   `transform ${Math.round(ms)}ms ${steady ? "linear" : EASE[mode]}`;
 
-/** Where a panda's top-left corner may go so all of it stays inside `r` (less the edge). */
+/** Where a cat's top-left corner may go so all of it stays inside `r` (less the edge). */
 export function room(r: Rect): Rect {
   return {
     x: r.x + EDGE,

@@ -47,23 +47,23 @@ export function taskDone(progress: Progress, count: number, n = 0): string {
   return pick(["Task done!", "Off the list!", "One less thing."], n);
 }
 
-/** `from`: the level each kind of wild panda turns up from (null: not at all), as the rules are now. */
+/** `from`: the level each kind of stray cat turns up from (null: not at all), as the rules are now. */
 export function levelUp(level: number, from: Record<Rarity, number | null> = DEFAULT_OPENINGS.from): string {
   const unlock = UNLOCKS.find((u) => u.level === level);
   const said = unlock ? `Level ${level}! I got ${unlock.label}.` : `Level ${level}!`;
   const opening = RARITIES.filter((r) => from[r] !== null);
   if (opening.length && level > 1 && Math.min(...opening.map((r) => from[r]!)) === level) {
-    return `${said} Wild pandas can find your drawings now.`;
+    return `${said} Stray cats can find your drawings now.`;
   }
   const rarity = RARITIES.find((r) => r !== "common" && from[r] === level);
-  return rarity ? `${said} ${RARITY[rarity].label} pandas can turn up now.` : said;
+  return rarity ? `${said} ${RARITY[rarity].label} cats can turn up now.` : said;
 }
 
-/** A buddy spotting a wild panda on the drawing. */
+/** A buddy spotting a stray cat on the drawing. */
 export function wildSpotted(rarity: Rarity, n = 0): string {
-  if (rarity === "superRare") return "A golden panda! Gently now…";
-  if (rarity === "rare") return pick(["A rare panda! Don't scare it off.", "Look, a moonlit panda!"], n);
-  return pick(["A wild panda! Over there.", "Someone's wandered onto your drawing.", "Ooh, a visitor!"], n);
+  if (rarity === "superRare") return "A starry cat! Gently now…";
+  if (rarity === "rare") return pick(["A rare cat! Don't scare it off.", "Look, a moonlit cat!"], n);
+  return pick(["A stray cat! Over there.", "Someone's wandered onto your drawing.", "Ooh, a visitor!"], n);
 }
 
 /** After a battle: what your buddies say (null: nothing to say). */
@@ -81,7 +81,7 @@ export function afterBattle(outcome: Outcome, wildName: string, n = 0): string |
   }
 }
 
-/** A panda you just caught, saying hello. */
+/** A cat you just caught, saying hello. */
 export function newcomer(name: string, n = 0): string {
   return `Hi, I'm ${name}! ${pick(["Thanks for the bamboo.", "Nice to meet you.", "I'll help you study."], n)}`;
 }

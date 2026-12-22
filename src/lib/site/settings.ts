@@ -7,7 +7,7 @@ import { rulesFrom, type WildRules } from "@/lib/buddy/rules";
 import { isThemeMode, type ThemeMode } from "@/lib/seasons";
 
 const SEASONAL_THEME = "seasonal_theme";
-const WILD_PANDAS = "wild_pandas";
+const WILD_CATS = "wild_pandas";
 
 /**
  * The seasonal theme mode, for GET /api/site/theme (which browsers cache for
@@ -40,11 +40,11 @@ export async function saveSeasonalMode(mode: ThemeMode, actorId: string) {
     .onConflictDoUpdate({ target: siteSettings.key, set: { value: mode, updatedBy: actorId, updatedAt: new Date() } });
 }
 
-// ------------------------------------------------------------ wild pandas
+// ------------------------------------------------------------ stray cats
 
-/** The rules wild pandas follow (src/lib/buddy/rules.ts): the defaults until an admin changes them. */
+/** The rules stray cats follow (src/lib/buddy/rules.ts): the defaults until an admin changes them. */
 export async function getWildRules(): Promise<WildRules> {
-  const [row] = await db.select({ value: siteSettings.value }).from(siteSettings).where(eq(siteSettings.key, WILD_PANDAS));
+  const [row] = await db.select({ value: siteSettings.value }).from(siteSettings).where(eq(siteSettings.key, WILD_CATS));
   return rulesFrom(row?.value);
 }
 
@@ -54,7 +54,7 @@ export async function readWildSetting() {
     .select({ value: siteSettings.value, updatedAt: siteSettings.updatedAt, updatedByName: users.name })
     .from(siteSettings)
     .leftJoin(users, eq(users.id, siteSettings.updatedBy))
-    .where(eq(siteSettings.key, WILD_PANDAS));
+    .where(eq(siteSettings.key, WILD_CATS));
   return {
     rules: rulesFrom(row?.value),
     updatedAt: row?.updatedAt ?? null,
@@ -65,6 +65,6 @@ export async function readWildSetting() {
 export async function saveWildRules(rules: WildRules, actorId: string) {
   await db
     .insert(siteSettings)
-    .values({ key: WILD_PANDAS, value: rules, updatedBy: actorId })
+    .values({ key: WILD_CATS, value: rules, updatedBy: actorId })
     .onConflictDoUpdate({ target: siteSettings.key, set: { value: rules, updatedBy: actorId, updatedAt: new Date() } });
 }

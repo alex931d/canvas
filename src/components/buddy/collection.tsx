@@ -9,23 +9,23 @@ import { ABILITY, BAMBOO, RARITIES, RARITY, type Rarity } from "@/lib/buddy/kind
 import type { WildOpenings } from "@/lib/buddy/rules";
 import { accessoriesFor, BUDDY_COLORS, MAX_BUDDIES, type BuddySettings } from "@/lib/buddy/shared";
 import { cn } from "@/lib/utils";
-import { Panda } from "./panda";
+import { Cat } from "./cat";
 import { RarityBadge } from "./rarity-badge";
 
 /**
- * The buddies page: who's walking with you, every panda you've caught (each
+ * The buddies page: who's walking with you, every cat you've caught (each
  * can come along, three at a time), and a field guide to the rarities and how
  * catching works.
  */
 
-/** The canvas's dotted paper, behind each panda. */
+/** The canvas's dotted paper, behind each cat. */
 const PAPER = {
   backgroundImage: "radial-gradient(circle, #d8d1ca 1px, transparent 1.2px)",
   backgroundSize: "14px 14px",
 };
 
 const ABOUT: Record<Rarity, string> = {
-  common: "The pandas you'll meet most. Easy to catch.",
+  common: "The cats you'll meet most. Easy to catch.",
   uncommon: "A little tougher, and now and then they slip away.",
   rare: "Stronger than you'd expect, and harder to catch.",
   superRare: "Strongest of all, and the hardest to catch.",
@@ -47,7 +47,7 @@ export function BuddyCollection({
   level: number;
   bamboo: number;
   stats: { caught: number; won: number };
-  /** Whether wild pandas turn up, and from which level each kind does (src/lib/buddy/rules.ts). */
+  /** Whether stray cats turn up, and from which level each kind does (src/lib/buddy/rules.ts). */
   wild: WildOpenings;
 }) {
   const [settings, setSettings] = useState(initial);
@@ -118,7 +118,7 @@ export function BuddyCollection({
               <li key={b.id} className="flex items-center gap-4 rounded-xl bg-beige-100 p-3" data-testid="party-slot">
                 <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-white" style={PAPER}>
                   <span className="size-16">
-                    <Panda color={b.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
+                    <Cat color={b.color} accessories={accessories} coat={RARITY[kind.rarity].coat} />
                   </span>
                 </span>
                 <span className="grid min-w-0 flex-1 gap-1">
@@ -163,20 +163,20 @@ export function BuddyCollection({
           </h2>
           <p className="text-sm text-grey-500" data-testid="buddy-stats">
             {stats.caught === 0 && stats.won === 0
-              ? "Pandas you catch stay with you for good."
-              : `You've caught ${stats.caught} ${stats.caught === 1 ? "panda" : "pandas"} and won ${stats.won} ${stats.won === 1 ? "battle" : "battles"}.`}
+              ? "Cats you catch stay with you for good."
+              : `You've caught ${stats.caught} ${stats.caught === 1 ? "cat" : "cats"} and won ${stats.won} ${stats.won === 1 ? "battle" : "battles"}.`}
           </p>
         </div>
         {collection.length === 0 ? (
           <div className="grid justify-items-center gap-3 rounded-xl px-6 py-12 text-center" style={PAPER}>
             <span className="size-20 opacity-60" aria-hidden>
-              <Panda pose="sleep" />
+              <Cat pose="sleep" />
             </span>
-            <h3 className="text-lg font-bold">No pandas caught yet</h3>
+            <h3 className="text-lg font-bold">No cats caught yet</h3>
             <p className="max-w-md text-sm leading-relaxed text-grey-500">
               {wild.on
-                ? "Keep a drawing open and one will wander onto it before long. Press it to battle, then offer bamboo."
-                : "Wild pandas are taking a break just now. When they're back, keep a drawing open and one will wander onto it."}
+                ? "Keep a drawing open and one will wander onto it before long. Press it to battle, then roll it some yarn."
+                : "Stray cats are taking a break just now. When they're back, keep a drawing open and one will wander onto it."}
             </p>
             <Button asChild variant="secondary" size="sm">
               <Link href="/">Open your drawings</Link>
@@ -196,7 +196,7 @@ export function BuddyCollection({
                 >
                   <div className="relative grid h-32 place-items-center" style={PAPER}>
                     <span className="size-24">
-                      <Panda
+                      <Cat
                         coat={RARITY[c.rarity].coat}
                         pose={walking ? "happy" : "idle"}
                         color={settings.buddies.find((b) => b.catchId === c.id)?.color}
@@ -252,7 +252,7 @@ export function BuddyCollection({
           Field guide
         </h2>
         <p className="mb-6 text-sm text-grey-500">
-          You&apos;re level {level}. Rarer pandas start turning up as you study more.
+          You&apos;re level {level}. Rarer cats start turning up as you study more.
         </p>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {RARITIES.map((r) => {
@@ -263,7 +263,7 @@ export function BuddyCollection({
               <li key={r} className="grid gap-3 rounded-xl bg-beige-100 p-4" data-testid="guide-rarity" data-open={open}>
                 <span className="grid h-28 place-items-center rounded-lg bg-white" style={PAPER}>
                   <span className={cn("size-20", !open && "opacity-35 grayscale")}>
-                    <Panda coat={info.coat} />
+                    <Cat coat={info.coat} />
                   </span>
                 </span>
                 <span className="flex items-center justify-between gap-2">
@@ -285,10 +285,10 @@ export function BuddyCollection({
             <h3 className="mb-3 font-bold">How catching works</h3>
             <ol className="grid gap-3 text-sm leading-relaxed">
               {[
-                `Now and then a wild panda wanders onto the drawing you have open. It stays ${wild.stayMinutes === 1 ? "a minute" : `${wild.stayMinutes} minutes`}; press it to battle.`,
+                `Now and then a stray cat wanders onto the drawing you have open. It stays ${wild.stayMinutes === 1 ? "a minute" : `${wild.stayMinutes} minutes`}; press it to battle.`,
                 "Your buddies take turns: bump, swipe, stare it down, or use their own trick as a special move.",
-                "Offer bamboo once it's tired. The more worn out it is, the likelier it takes it. Wear it out completely and it wanders off instead.",
-                `A panda that takes the bamboo stays for good. Up to ${MAX_BUDDIES} walk with you; the rest wait here.`,
+                "Roll it some yarn once it's tired. The more worn out it is, the likelier it takes it. Wear it out completely and it wanders off instead.",
+                `A cat that takes the yarn stays for good. Up to ${MAX_BUDDIES} walk with you; the rest wait here.`,
               ].map((text, i) => (
                 <li key={i} className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2">
                   <span className="grid size-6 place-items-center rounded-full bg-grey-900 text-xs font-bold text-white">
@@ -300,7 +300,7 @@ export function BuddyCollection({
             </ol>
           </div>
           <div className="self-start rounded-xl bg-grey-900 p-5 text-white" data-testid="bamboo">
-            <h3 className="font-bold">Bamboo</h3>
+            <h3 className="font-bold">Yarn</h3>
             <p className="mt-2 text-sm leading-relaxed text-grey-300">
               You have <span className="font-bold text-white">{bamboo}</span>. You started with {BAMBOO.start}, and
               every {BAMBOO.perPoints} points of studying earns one more: a flashcard answered is 1 point, a to-do card

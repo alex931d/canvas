@@ -173,10 +173,10 @@ async function Dashboard({ searchParams }: { searchParams: PageProps<"/admin">["
           {wild ? (
             <section aria-labelledby="wild-title" className="mt-8 rounded-xl bg-white p-4 sm:p-6">
               <h2 id="wild-title" className="text-xl font-bold">
-                Wild pandas
+                Stray cats
               </h2>
               <p className="mt-2 mb-5 max-w-[46rem] text-sm leading-relaxed text-grey-500">
-                How often wild pandas wander onto members&apos; drawings, which kinds turn up at which study level, and
+                How often stray cats wander onto members&apos; drawings, which kinds turn up at which study level, and
                 how hard they are to catch. Members can still switch them off for themselves in their buddy settings.
               </p>
               <WildRulesForm

@@ -1,8 +1,8 @@
-import { ABILITY, aPanda, RARITY, type Ability, type Rarity } from "./kinds";
+import { ABILITY, aCat, RARITY, type Ability, type Rarity } from "./kinds";
 
 /**
- * Panda battles: turn based, one of your buddies against a wild panda.
- * Wear it down, then offer bamboo: the weaker it is, the likelier it stays.
+ * Cat battles: turn based, one of your buddies against a stray cat.
+ * Wear it down, then offer yarn: the weaker it is, the likelier it stays.
  * Wear it out completely and it wanders off instead.
  *
  * Pure functions with the randomness passed in, so the server can run every
@@ -43,12 +43,12 @@ export type BattleState = {
   wild: Fighter;
   /** Your study level (your buddies fight at it). */
   yourLevel: number;
-  /** Bamboo you have, kept up to date by the server before each turn. */
+  /** Yarn you have, kept up to date by the server before each turn. */
   bamboo: number;
   bambooUsed: number;
   over: Outcome | null;
   /**
-   * The wild panda's catch rate and chance of running off, as the rules were
+   * The stray cat's catch rate and chance of running off, as the rules were
    * when the battle began (src/lib/buddy/rules.ts). Missing in battles from
    * before admins could change them: then its rarity's defaults.
    */
@@ -67,7 +67,7 @@ export type MoveId = (typeof BASIC_MOVES)[number] | "special";
 export const MOVE: Record<(typeof BASIC_MOVES)[number], { name: string; text: string }> = {
   bump: { name: "Bump", text: "A friendly shove that always lands." },
   swipe: { name: "Paw swipe", text: "Stronger, but misses now and then." },
-  stare: { name: "Stare", text: "A long look that makes the other panda hit softer." },
+  stare: { name: "Stare", text: "A long look that makes the other cat hit softer." },
 };
 
 export const moveName = (move: MoveId, ability: Ability) =>
@@ -124,7 +124,7 @@ export function startBattle(opts: {
   wild: FighterBase;
   yourLevel: number;
   bamboo: number;
-  /** The wild panda's catch rate and run-off chance (default: its rarity's). */
+  /** The stray cat's catch rate and run-off chance (default: its rarity's). */
   rates?: Rates;
 }): { state: BattleState; steps: Step[] } {
   if (opts.team.length === 0) throw new BattleError("You need a buddy to battle with.");
@@ -142,7 +142,7 @@ export function startBattle(opts: {
     over: null,
     rates: opts.rates ?? ratesOf({ wild: makeFighter(opts.wild) }),
   };
-  const article = aPanda(opts.wild.rarity);
+  const article = aCat(opts.wild.rarity);
   return {
     state,
     steps: [
@@ -157,7 +157,7 @@ export function startBattle(opts: {
 const powerMult = (stage: number) => (stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage));
 const aimMult = (stage: number) => (stage >= 0 ? 1 : 3 / (3 - stage));
 
-/** The chance a bamboo offered now is taken (`catchRate`: at its last breath, by a panda of your level). */
+/** The chance a yarn offered now is taken (`catchRate`: at its last breath, by a cat of your level). */
 export function catchChance(wild: Fighter, yourLevel: number, catchRate = RARITY[wild.rarity].catchRate) {
   const health = wild.hp / wild.maxHp;
   const levels = clamp(1 + (yourLevel - wild.level) * 0.1, 0.6, 1.4);
@@ -264,7 +264,7 @@ function boost(c: Ctx, side: Side, stat: "power", by: number) {
   });
 }
 
-/** What the wild panda does: mostly hits, rests when it's low and can. */
+/** What the stray cat does: mostly hits, rests when it's low and can. */
 function wildChoice(c: Ctx): MoveId {
   const w = c.s.wild;
   const you = fighter(c.s, "you");
@@ -311,12 +311,12 @@ function wildTurn(c: Ctx) {
   settle(c);
 }
 
-/** Rarer wild pandas may run off once the battle has gone on a bit. */
+/** Rarer stray cats may run off once the battle has gone on a bit. */
 function maybeFlee(c: Ctx) {
   const s = c.s;
   if (s.over || s.mustSwitch || s.turn < 2) return;
   if (c.rng() < ratesOf(s).flee) {
-    c.steps.push({ text: `${s.wild.name} ran off into the bamboo!`, fx: { kind: "end", outcome: "fled" } });
+    c.steps.push({ text: `${s.wild.name} dashed off after a moth!`, fx: { kind: "end", outcome: "fled" } });
     s.over = "fled";
   }
 }
@@ -351,7 +351,7 @@ export function act(state: BattleState, action: Action, rng: Rng): { state: Batt
     }
 
     case "bamboo": {
-      if (s.bamboo <= 0) throw new BattleError("You're out of bamboo. Study a little to earn more.");
+      if (s.bamboo <= 0) throw new BattleError("You're out of yarn. Study a little to earn more.");
       s.bamboo -= 1;
       s.bambooUsed += 1;
       const chance = catchChance(s.wild, s.yourLevel, ratesOf(s).catchRate);
@@ -360,9 +360,9 @@ export function act(state: BattleState, action: Action, rng: Rng): { state: Batt
       let wobbles = 0;
       while (wobbles < 3 && rng() < each) wobbles++;
       const caught = wobbles === 3;
-      c.steps.push({ text: `You offer ${s.wild.name} some bamboo…`, fx: { kind: "bamboo", wobbles: wobbles as 0 | 1 | 2 | 3, caught } });
+      c.steps.push({ text: `You offer ${s.wild.name} some yarn…`, fx: { kind: "bamboo", wobbles: wobbles as 0 | 1 | 2 | 3, caught } });
       if (caught) {
-        c.steps.push({ text: `${s.wild.name} took the bamboo and joined your buddies!`, fx: { kind: "end", outcome: "caught" } });
+        c.steps.push({ text: `${s.wild.name} took the yarn and joined your buddies!`, fx: { kind: "end", outcome: "caught" } });
         s.over = "caught";
       } else {
         c.steps.push({

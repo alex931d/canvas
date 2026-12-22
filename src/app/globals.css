@@ -299,7 +299,7 @@
 
 /* ------------------------------------------------------------------
  * Study buddies (src/components/buddy). CSS modules don't work with this
- * Turbopack setup, so the pandas' animations live here, under .buddy-*.
+ * Turbopack setup, so the cats' animations live here, under .buddy-*.
  * ------------------------------------------------------------------ */
 
 .buddy-layer {
@@ -333,14 +333,19 @@
   width: 100%;
   height: 100%;
   overflow: visible;
-  filter: drop-shadow(0 2px 3px rgb(32 31 36 / 0.12));
+  /* a white sticker edge, so an ink cat still shows on a chalkboard */
+  filter: drop-shadow(0 0 0.8px #fff) drop-shadow(0 0 0.8px #fff) drop-shadow(0 2px 3px rgb(20 19 24 / 0.16));
 }
 .buddy[data-facing="left"] .buddy-svg {
   transform: scaleX(-1);
 }
 
-.buddy-svg :is(.buddy-body, .buddy-head, .buddy-arm, .buddy-leg, .buddy-eyes, .buddy-sparkles, .buddy-zzz, .buddy-tassel, .buddy-dust circle, .buddy-speed, .buddy-bamboo, .buddy-glow) {
+.buddy-svg :is(.buddy-body, .buddy-head, .buddy-arm, .buddy-leg, .buddy-eyes, .buddy-sparkles, .buddy-zzz, .buddy-tassel, .buddy-dust circle, .buddy-speed, .buddy-yarn, .buddy-glow, .buddy-tail) {
   transform-box: fill-box;
+}
+/* cut to a few drawings a second, like a hand-drawn gif, rather than smooth tweening */
+.buddy-svg * {
+  animation-timing-function: steps(3, jump-end) !important;
 }
 .buddy-body {
   transform-origin: 50% 100%;
@@ -367,15 +372,23 @@
 .buddy-zzz,
 .buddy-dust,
 .buddy-speed,
-.buddy-bamboo {
+.buddy-yarn {
   opacity: 0;
 }
-/* the golden coat: a soft glow, and a glint now and then */
+/* the starry coat: a slowly turning ring of ink dots, and a glint now and then */
 .buddy-glow {
-  opacity: 0.32;
-  filter: blur(7px);
   transform-origin: 50% 50%;
   animation: buddy-glow 3.4s ease-in-out infinite;
+}
+.buddy-tail {
+  transform-origin: 0% 90%;
+  animation: buddy-swish 2.6s ease-in-out infinite;
+}
+[data-pose="run"] .buddy-tail {
+  animation-duration: 0.5s;
+}
+[data-pose="sleep"] .buddy-tail {
+  animation: none;
 }
 .buddy-svg:has(.buddy-glow) .buddy-sparkles {
   animation: buddy-glint 3.4s ease-in-out infinite;
@@ -444,14 +457,17 @@
 [data-pose="roll"] .buddy-arm-r {
   transform: rotate(-60deg);
 }
-/* a bamboo break: holding a stalk up and munching */
-[data-pose="snack"] .buddy-bamboo {
+/* a yarn break: batting a ball of yarn about */
+[data-pose="snack"] .buddy-yarn {
   opacity: 1;
   transform-origin: 50% 100%;
   animation: buddy-munch 0.5s ease-in-out infinite;
 }
+[data-pose="snack"] .buddy-arm-l {
+  transform: rotate(-48deg);
+}
 [data-pose="snack"] .buddy-arm-r {
-  transform: rotate(-125deg);
+  transform: rotate(52deg);
 }
 [data-pose="snack"] .buddy-head {
   animation: buddy-chew 0.5s ease-in-out infinite;
@@ -594,8 +610,8 @@
   to { transform: rotate(360deg); }
 }
 @keyframes buddy-munch {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(2px) rotate(-3deg); }
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(1.5px) rotate(-14deg); }
 }
 @keyframes buddy-chew {
   0%, 100% { transform: rotate(0); }
@@ -620,8 +636,12 @@
   50% { opacity: 1; transform: scale(1.1) rotate(12deg); }
 }
 @keyframes buddy-glow {
-  0%, 100% { opacity: 0.22; transform: scale(0.94); }
-  50% { opacity: 0.4; transform: scale(1.04); }
+  0%, 100% { opacity: 0.55; transform: scale(0.97) rotate(0deg); }
+  50% { opacity: 0.9; transform: scale(1.02) rotate(14deg); }
+}
+@keyframes buddy-swish {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-9deg); }
 }
 @keyframes buddy-glint {
   0%, 70%, 100% { opacity: 0; }
@@ -702,8 +722,8 @@
   to { opacity: 1; transform: none; }
 }
 
-/* pandas out on a drawing (canvas-buddies.tsx): a layer in the drawing's coordinates, inside the
- * board, under its tool bars, zooming with the drawing like anything drawn. Each panda's box is placed
+/* cats out on a drawing (canvas-buddies.tsx): a layer in the drawing's coordinates, inside the
+ * board, under its tool bars, zooming with the drawing like anything drawn. Each cat's box is placed
  * at its feet; .buddy-unfit keeps words the same size on screen. Moves bring their own transition. */
 .buddy-world {
   position: absolute;
@@ -749,7 +769,7 @@
   left: -26px;
 }
 
-/* a wild panda on a drawing: fades in, a bobbing "!" over its head, a hint on hover */
+/* a stray cat on a drawing: fades in, a bobbing "!" over its head, a hint on hover */
 .buddy-wild {
   animation: buddy-wild-in 0.6s ease-out;
 }

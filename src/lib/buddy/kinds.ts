@@ -1,11 +1,11 @@
 /**
- * Kinds of study buddy: how rare a panda is, what it looks like, and the
+ * Kinds of study buddy: how rare a cat is, what it looks like, and the
  * trick it does (on screen, and as its special move in a battle). Shared by
  * the browser and the server.
  *
- * Wild pandas turn up on your drawings from your first day (level 1); rarer
+ * Stray cats turn up on your drawings from your first day (level 1); rarer
  * ones only once you've studied more (each rarity's `minLevel`). You catch
- * them with bamboo, which you earn by studying (BAMBOO).
+ * them with yarn, which you earn by studying (BAMBOO).
  */
 
 export const RARITIES = ["common", "uncommon", "rare", "superRare"] as const;
@@ -14,27 +14,23 @@ export type Rarity = (typeof RARITIES)[number];
 export type Coat = {
   /** What this coat is called ("Moonlit"). */
   name: string;
-  fur: string;
-  belly: string;
-  /** Ears, eye patches, arms and legs. */
-  patch: string;
-  /** Outlines. */
-  line: string;
-  /** A small mark on the forehead. */
+  /** White markings over the black ink: tabby stripes, or a coat of stars. */
+  pattern?: "stripes" | "stars";
+  /** A small white mark on the forehead. */
   mark?: "crescent" | "star";
-  /** A soft glow around it, for the rarest. */
-  glow?: string;
+  /** An inked halo and sparkles, for the rarest. */
+  halo?: boolean;
 };
 
 export type RarityInfo = {
   label: string;
-  /** Your level before pandas of this rarity can turn up. */
+  /** Your level before cats of this rarity can turn up. */
   minLevel: number;
   /** How often, among the rarities you can meet. */
   weight: number;
-  /** A bamboo's chance with a worn-out panda of your level; less while it's fresh. */
+  /** A yarn's chance with a worn-out cat of your level; less while it's fresh. */
   catchRate: number;
-  /** Energy and strength, against a common panda's. */
+  /** Energy and strength, against a common cat's. */
   stat: number;
   /** Wild ones are about this many levels above you. */
   levelBonus: number;
@@ -54,8 +50,8 @@ export const RARITY: Record<Rarity, RarityInfo> = {
     stat: 1,
     levelBonus: 0,
     flee: 0,
-    coat: { name: "Classic", fur: "#ffffff", belly: "#f3eee8", patch: "#2b2a30", line: "#2b2a30" },
-    badge: { bg: "#ece8e3", fg: "#57534e" },
+    coat: { name: "Inky" },
+    badge: { bg: "#ffffff", fg: "#1b1a1f" },
   },
   uncommon: {
     label: "Uncommon",
@@ -65,8 +61,8 @@ export const RARITY: Record<Rarity, RarityInfo> = {
     stat: 1.1,
     levelBonus: 0,
     flee: 0.03,
-    coat: { name: "Cocoa", fur: "#fdf6ee", belly: "#f2e3d1", patch: "#6e4535", line: "#4d2f24" },
-    badge: { bg: "#dcefe9", fg: "#1f6965" },
+    coat: { name: "Tabby", pattern: "stripes" },
+    badge: { bg: "#e4e2e0", fg: "#1b1a1f" },
   },
   rare: {
     label: "Rare",
@@ -76,8 +72,8 @@ export const RARITY: Record<Rarity, RarityInfo> = {
     stat: 1.22,
     levelBonus: 1,
     flee: 0.06,
-    coat: { name: "Moonlit", fur: "#f1f4fb", belly: "#dfe5f4", patch: "#2e3d70", line: "#232f58", mark: "crescent" },
-    badge: { bg: "#dfe7f6", fg: "#2e4a8a" },
+    coat: { name: "Moonlit", mark: "crescent" },
+    badge: { bg: "#1b1a1f", fg: "#ffffff" },
   },
   superRare: {
     label: "Super rare",
@@ -87,24 +83,16 @@ export const RARITY: Record<Rarity, RarityInfo> = {
     stat: 1.38,
     levelBonus: 2,
     flee: 0.1,
-    coat: {
-      name: "Golden",
-      fur: "#fffaf0",
-      belly: "#f9e9c2",
-      patch: "#b5832a",
-      line: "#6f4f16",
-      mark: "star",
-      glow: "#f2c95b",
-    },
-    badge: { bg: "#f6e7bf", fg: "#7a5717" },
+    coat: { name: "Starry", pattern: "stars", mark: "star", halo: true },
+    badge: { bg: "#1b1a1f", fg: "#ffffff" },
   },
 };
 
-/** "a rare panda", "an uncommon panda", "a panda". */
-export function aPanda(rarity: Rarity) {
-  if (rarity === "common") return "a panda";
+/** "a rare cat", "an uncommon cat", "a cat". */
+export function aCat(rarity: Rarity) {
+  if (rarity === "common") return "a cat";
   const label = RARITY[rarity].label.toLowerCase();
-  return `${/^[aeiou]/.test(label) ? "an" : "a"} ${label} panda`;
+  return `${/^[aeiou]/.test(label) ? "an" : "a"} ${label} cat`;
 }
 
 // ------------------------------------------------------------ tricks
@@ -142,8 +130,8 @@ export const ABILITY: Record<Ability, AbilityInfo> = {
     moveText: "Gets back almost half its energy.",
   },
   snack: {
-    trick: "Bamboo break",
-    text: "Stops for a bamboo snack.",
+    trick: "Yarn break",
+    text: "Stops to bat a ball of yarn about.",
     move: "Snack",
     moveText: "A little energy back, and its hits get stronger.",
   },
@@ -157,7 +145,7 @@ export const ABILITY: Record<Ability, AbilityInfo> = {
     trick: "Dance",
     text: "Breaks into a little spinning dance.",
     move: "Dizzy dance",
-    moveText: "Makes the other panda miss more.",
+    moveText: "Makes the other cat miss more.",
   },
   stardust: {
     trick: "Stardust",
@@ -167,7 +155,7 @@ export const ABILITY: Record<Ability, AbilityInfo> = {
   },
 };
 
-/** The tricks a panda of each rarity can have. */
+/** The tricks a cat of each rarity can have. */
 export const ABILITY_POOL: Record<Rarity, readonly Ability[]> = {
   common: ["sprint", "nap", "snack"],
   uncommon: ["sprint", "roll", "snack", "cheer"],
@@ -175,7 +163,7 @@ export const ABILITY_POOL: Record<Rarity, readonly Ability[]> = {
   superRare: ["stardust", "dance"],
 };
 
-/** Tricks that move a panda from where it stands (only when it may wander). */
+/** Tricks that move a cat from where it stands (only when it may wander). */
 export const MOVING_TRICKS: ReadonlySet<Ability> = new Set(["sprint", "roll"]);
 
 const hash = (s: string) => {
@@ -185,7 +173,7 @@ const hash = (s: string) => {
 };
 
 /**
- * A panda you made yourself (not caught) is common, with a trick that
+ * A cat you made yourself (not caught) is common, with a trick that
  * follows from its id. The first one everybody gets, Bao, sprints.
  */
 export function starterAbility(id: string): Ability {
@@ -194,9 +182,9 @@ export function starterAbility(id: string): Ability {
   return pool[hash(id) % pool.length];
 }
 
-// ------------------------------------------------------------ wild pandas and bamboo
+// ------------------------------------------------------------ stray cats and yarn
 
-/** Bamboo: some to start with, and one more for every 10 points of studying. */
+/** Yarn: some to start with, and one more for every 10 points of studying. */
 export const BAMBOO = { start: 5, perPoints: 10 } as const;
 
 export const bambooFor = (points: number, spent: number) =>
@@ -257,15 +245,15 @@ export function pickRarity(level: number, rng: () => number, kinds: Kinds = DEFA
   return open[open.length - 1];
 }
 
-export type WildPanda = {
+export type WildCat = {
   name: string;
   rarity: Rarity;
   ability: Ability;
   level: number;
 };
 
-/** A wild panda for someone at `level` (null if no rarity is open to them). */
-export function rollWild(level: number, rng: () => number, kinds: Kinds = DEFAULT_KINDS): WildPanda | null {
+/** A stray cat for someone at `level` (null if no rarity is open to them). */
+export function rollWild(level: number, rng: () => number, kinds: Kinds = DEFAULT_KINDS): WildCat | null {
   const rarity = pickRarity(level, rng, kinds);
   if (!rarity) return null;
   const pool = ABILITY_POOL[rarity];

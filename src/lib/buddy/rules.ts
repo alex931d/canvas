@@ -3,7 +3,7 @@ import { DEFAULT_KINDS, RARITIES, RARITY, raritiesAt, type KindRules, type Kinds
 import { LEVELS } from "./shared";
 
 /**
- * How wild pandas turn up, for everyone: whether they do at all, how often,
+ * How stray cats turn up, for everyone: whether they do at all, how often,
  * how long they stay, and for each rarity how often it's picked, from which
  * level, how far above you and how it behaves in a battle.
  *
@@ -14,7 +14,7 @@ import { LEVELS } from "./shared";
  */
 
 export type WildRules = {
-  /** Wild pandas turn up at all. Off: no new ones (ones already about stay out their time). */
+  /** Stray cats turn up at all. Off: no new ones (ones already about stay out their time). */
   on: boolean;
   /** The chance one turns up each time it may (0–1). */
   chance: number;
@@ -79,7 +79,7 @@ const rulesSchema = z.object({
 
 /**
  * Rules from what's stored: anything missing or out of range falls back to
- * its default, one value at a time, so a bad value can't stop pandas working.
+ * its default, one value at a time, so a bad value can't stop cats working.
  */
 export function rulesFrom(value: unknown): WildRules {
   const parsed = rulesSchema.safeParse(value ?? {});
@@ -95,7 +95,7 @@ export const RULE_LABELS = {
   weight: "How often",
   minLevel: "From level",
   levelBonus: "Levels above yours",
-  catchRate: "Bamboo taken",
+  catchRate: "Yarn taken",
   flee: "Runs off a turn",
 } as const satisfies Record<keyof typeof LIMITS, string>;
 
@@ -146,7 +146,7 @@ export function rulesFromForm(form: FormData): FormResult {
     ) as Kinds,
   };
   if (Object.keys(errors).length === 0 && RARITIES.every((r) => rules.kinds[r].weight === 0)) {
-    errors.form = "Give at least one kind a chance to turn up, or switch wild pandas off instead.";
+    errors.form = "Give at least one kind a chance to turn up, or switch stray cats off instead.";
   }
   return Object.keys(errors).length ? { errors } : { rules };
 }
@@ -155,7 +155,7 @@ export const sameRules = (a: WildRules, b: WildRules) => JSON.stringify(rulesFro
 
 // ------------------------------------------------------------ what they add up to
 
-/** Each kind's share (0–1) of the wild pandas someone at `level` meets; 0 for ones they can't. */
+/** Each kind's share (0–1) of the stray cats someone at `level` meets; 0 for ones they can't. */
 export function sharesAt(level: number, kinds: Kinds): Record<Rarity, number> {
   const open = raritiesAt(level, kinds);
   const total = open.reduce((n, r) => n + kinds[r].weight, 0);
@@ -165,7 +165,7 @@ export function sharesAt(level: number, kinds: Kinds): Record<Rarity, number> {
   >;
 }
 
-/** The lowest level that meets any wild panda at all (null: none ever turn up). */
+/** The lowest level that meets any stray cat at all (null: none ever turn up). */
 export function firstLevel(kinds: Kinds): number | null {
   const levels = RARITIES.filter((r) => kinds[r].weight > 0).map((r) => kinds[r].minLevel);
   return levels.length ? Math.min(...levels) : null;

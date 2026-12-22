@@ -11,9 +11,9 @@ import { getSettings, levelOf, saveSettings } from "./progress";
 import { BUDDY_COLORS, MAX_BUDDIES, POINTS, type BuddySettings } from "./shared";
 
 /**
- * The buddy game on the server: wild pandas turning up, battles (every turn
+ * The buddy game on the server: stray cats turning up, battles (every turn
  * is played here, so the outcome can't be made up in the browser), and the
- * pandas you catch, kept for good. How often they turn up, how long they
+ * cats you catch, kept for good. How often they turn up, how long they
  * stay, which kinds and how they battle follow the rules admins set
  * (src/lib/buddy/rules.ts, read with getWildRules).
  */
@@ -71,18 +71,18 @@ export async function bambooLeft(userId: string, points?: number) {
 }
 
 /**
- * Settings from the browser may bring caught pandas along: each must be one
+ * Settings from the browser may bring caught cats along: each must be one
  * of yours, and only once. Their names follow what's typed in the settings.
  */
 export async function checkParty(userId: string, settings: BuddySettings): Promise<string | null> {
   const ids = settings.buddies.flatMap((b) => (b.catchId ? [b.catchId] : []));
-  if (new Set(ids).size !== ids.length) return "The same panda can only come along once.";
+  if (new Set(ids).size !== ids.length) return "The same cat can only come along once.";
   if (ids.length === 0) return null;
   const owned = await db
     .select({ id: buddyCollection.id, name: buddyCollection.name })
     .from(buddyCollection)
     .where(and(eq(buddyCollection.userId, userId), inArray(buddyCollection.id, ids)));
-  if (owned.length !== ids.length) return "That panda isn't one of yours.";
+  if (owned.length !== ids.length) return "That cat isn't one of yours.";
   const renamed = settings.buddies.filter((b) => b.catchId && owned.find((o) => o.id === b.catchId)?.name !== b.name);
   for (const b of renamed) {
     await db
@@ -93,7 +93,7 @@ export async function checkParty(userId: string, settings: BuddySettings): Promi
   return null;
 }
 
-// ------------------------------------------------------------ wild pandas
+// ------------------------------------------------------------ stray cats
 
 type EncounterRow = typeof buddyEncounters.$inferSelect;
 
@@ -108,7 +108,7 @@ const toWild = (r: EncounterRow): WildEncounter => ({
   battle: r.status === "battle" && r.state ? viewOf(r.state as BattleState) : null,
 });
 
-/** The wild panda around right now (wandering, or in a battle), tidying away ones that left. */
+/** The stray cat around right now (wandering, or in a battle), tidying away ones that left. */
 async function current(userId: string): Promise<EncounterRow | null> {
   const [row] = await db
     .select()
@@ -132,8 +132,8 @@ async function current(userId: string): Promise<EncounterRow | null> {
 }
 
 /**
- * Is a wild panda around? Called by the browser every minute or so while a
- * drawing is open. With wild pandas turned off (by you, or for everyone),
+ * Is a stray cat around? Called by the browser every minute or so while a
+ * drawing is open. With stray cats turned off (by you, or for everyone),
  * no new ones. Otherwise at most one chance every `gapMinutes` (the very
  * first only after a full wait), each a `chance` coin flip, with the level
  * on your record picking which kinds can turn up.
@@ -175,14 +175,14 @@ async function encounterFor(userId: string, id: string): Promise<EncounterRow> {
     .select()
     .from(buddyEncounters)
     .where(and(eq(buddyEncounters.id, id), eq(buddyEncounters.userId, userId)));
-  if (!row) throw new GameError("That panda isn't here.", 404);
+  if (!row) throw new GameError("That cat isn't here.", 404);
   return row;
 }
 
-/** Start a battle with a wild panda, sending out your buddy number `first`. */
+/** Start a battle with a stray cat, sending out your buddy number `first`. */
 export async function beginBattle(userId: string, id: string, first = 0): Promise<BattleReply> {
   const row = await encounterFor(userId, id);
-  if (row.status === "battle") throw new GameError("You're already battling this panda.", 409);
+  if (row.status === "battle") throw new GameError("You're already battling this cat.", 409);
   if (row.status !== "wild" || row.expiresAt.getTime() <= Date.now()) {
     throw new GameError(`${row.name} has wandered off.`, 410);
   }
@@ -210,13 +210,13 @@ export async function beginBattle(userId: string, id: string, first = 0): Promis
     .set({ status: "battle", state, createdAt: new Date() })
     .where(and(eq(buddyEncounters.id, id), eq(buddyEncounters.status, "wild")))
     .returning({ id: buddyEncounters.id });
-  if (started.length === 0) throw new GameError("You're already battling this panda.", 409);
+  if (started.length === 0) throw new GameError("You're already battling this cat.", 409);
   return { battle: viewOf(state), steps, bamboo, caught: null };
 }
 
 /**
  * Play your turn. `turn` is the turn you saw, so two tabs can't both play the
- * same one. Bamboo comes off what you have when it's offered; a panda that
+ * same one. Yarn comes off what you have when it's offered; a cat that
  * takes it joins your collection, and walks with you if there's room.
  */
 export async function playTurn(
@@ -269,7 +269,7 @@ export async function playTurn(
         bambooSpent: sql`${buddyStats.bambooSpent} + ${spent}`,
         caught: sql`${buddyStats.caught} + ${state.over === "caught" ? 1 : 0}`,
         won: sql`${buddyStats.won} + ${state.over === "won" ? 1 : 0}`,
-        // Once it's over, the next wild panda waits a full gap from now (not straight after the battle).
+        // Once it's over, the next stray cat waits a full gap from now (not straight after the battle).
         ...(state.over ? { lastWildAt: new Date() } : {}),
       })
       .where(eq(buddyStats.userId, userId));
