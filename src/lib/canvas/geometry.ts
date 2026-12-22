@@ -58,6 +58,22 @@ export function pointInRect(p: Point, r: Rect) {
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
+/** Inside a fill's outlines, counted even-odd (a hole's inside is outside). */
+export function insideRings(points: readonly number[], rings: readonly number[] | undefined, p: Point): boolean {
+  const starts = [0, ...(rings ?? []), points.length / 2];
+  let inside = false;
+  for (let k = 0; k < starts.length - 1; k++) {
+    const a = starts[k];
+    const b = starts[k + 1];
+    for (let i = a, j = b - 1; i < b; j = i++) {
+      const xi = points[2 * i], yi = points[2 * i + 1];
+      const xj = points[2 * j], yj = points[2 * j + 1];
+      if (yi > p.y !== yj > p.y && p.x < ((xj - xi) * (p.y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
 export function pointInPolygon(p: Point, poly: readonly Point[]) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -204,6 +220,8 @@ export function hitTest(el: CanvasElement, p: Point, tol: number): boolean {
     case "eraser":
       return false;
     case "stroke": {
+      // A paint fill is picked anywhere inside it (not in its holes).
+      if (el.fill) return insideRings(el.points, el.rings, p);
       const r = el.size / 2 + tol;
       const pts = el.points;
       if (pts.length === 2) return (pts[0] - p.x) ** 2 + (pts[1] - p.y) ** 2 <= r * r;

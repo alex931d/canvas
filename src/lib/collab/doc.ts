@@ -22,7 +22,8 @@ import { applyOps, type Batch, type DocOp } from "./ops";
  */
 
 export type HistoryAction =
-  | { type: "add"; elements: CanvasElement[] }
+  /** New elements on top, or (with `after`) just above that element (null: at the bottom). */
+  | { type: "add"; elements: CanvasElement[]; after?: string | null }
   | { type: "update"; elements: CanvasElement[] }
   | { type: "remove"; ids: string[] }
   | { type: "replace"; elements: CanvasElement[] }
@@ -198,7 +199,7 @@ export class CollabDoc {
     switch (action.type) {
       case "add":
         for (const el of action.elements) {
-          ops.push({ t: "add", el });
+          ops.push(action.after !== undefined ? { t: "add", el, after: action.after } : { t: "add", el });
           entry.push({ id: el.id, before: null, after: el });
         }
         break;

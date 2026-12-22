@@ -140,7 +140,7 @@ const MAX_REGIONS = 30;
 /** Patches of handwriting (with the lines and shapes drawn among it), biggest first. */
 export function inkRegions(elements: readonly CanvasElement[]): InkRegion[] {
   const items = elements
-    .filter((e) => INKY.has(e.type) && !(e.type === "stroke" && e.brush === "highlighter"))
+    .filter((e) => INKY.has(e.type) && !(e.type === "stroke" && (e.brush === "highlighter" || e.fill)))
     .map((e) => ({ el: e, box: roughBounds(e)!, layer: layerOf(e) }))
     .filter((i) => i.box && Number.isFinite(i.box.x));
   // Union-find over things whose boxes (grown by GAP) touch, on the same layer.

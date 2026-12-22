@@ -114,6 +114,8 @@ class Hub {
           cur: msg.cur,
           sel: msg.sel,
           dr: msg.dr,
+          lz: msg.lz,
+          sp: msg.sp,
           hello: msg.hello,
           bye: msg.bye,
         };

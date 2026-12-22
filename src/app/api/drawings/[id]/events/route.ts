@@ -10,7 +10,7 @@ import { authorizeDrawing, clientIdSchema } from "@/lib/collab/route-auth";
  * Live updates for one drawing, as Server-Sent Events:
  *
  *   change    {v, b, c, u, ops}  a change, in version order (SSE id = version)
- *   presence  {c, u, n, cur, sel, hello?, bye?}  someone else's cursor
+ *   presence  {c, u, n, cur, sel, lz?, sp?, hello?, bye?}  someone else's cursor, laser and spotlight
  *   meta      {title?, presentation?}  renamed, or a new presentation style
  *   role      {role}             your access changed (e.g. to view-only)
  *   revoked / deleted            access removed / drawing deleted; stream ends

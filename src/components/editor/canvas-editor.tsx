@@ -95,7 +95,7 @@ import type { Role } from "@/lib/collab/access-types";
 import { CollabDoc, type HistoryAction } from "@/lib/collab/doc";
 import { LAYER_NAMES, LAYER_ORDER, layerOf, withLayer, type Layer, forAudience, viewer } from "@/lib/canvas/layers";
 import { LayersButton } from "./layers-button";
-import { peerColor, type Peer } from "@/lib/collab/peers";
+import { peerColor, type Peer, type Spot } from "@/lib/collab/peers";
 import { PeerDrafts } from "@/lib/collab/peer-drafts";
 import { DrawingSync, type PresenceMessage, type SyncStatus } from "@/lib/collab/sync-client";
 import { BrowserDrawingSession, type BrowserSaveState } from "@/lib/local-store/browser-session";
@@ -732,6 +732,8 @@ export function CanvasEditor({
         color: peerColor(p.u),
         cursor: p.cur,
         selection: p.sel,
+        laser: !!p.lz,
+        spot: p.sp ?? null,
         seenAt: Date.now(),
       };
       const i = prev.findIndex((x) => x.clientId === p.c);
@@ -986,6 +988,11 @@ export function CanvasEditor({
     const { active } = layersRef.current;
     const kept = active === "notes" || (active === "answers" && answersHiddenRef.current);
     syncRef.current?.setDraft(kept ? null : draft);
+  }, []);
+
+  // The laser and spotlight go to everyone looking.
+  const onPointerFx = useCallback((laser: boolean, spot: Spot | null) => {
+    syncRef.current?.setPointerFx(laser, spot);
   }, []);
 
   // Presence: where this tab's pointer is and what it has selected.
@@ -2015,6 +2022,7 @@ export function CanvasEditor({
             studyLocked={studyLocked}
             onSaveFlashcard={(card) => void saveCardToDeck(card)}
             onDraft={onDraft}
+            onPointerFx={onPointerFx}
             peerDrafts={peerDrafts}
           />
           {readOnly ? null : <StyleBar tool={tool} style={style} onChange={updateStyle} />}

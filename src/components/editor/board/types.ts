@@ -8,6 +8,7 @@ import type { CanvasElement, CodeLang, LabSim, MathElement, TextElement, LineEle
 import type { FigurePart } from "@/lib/math/figures";
 import type { Camera } from "./camera";
 import type { DraftSession } from "./drafts";
+import type { Spot } from "@/lib/collab/peers";
 
 /** Part of the canvas captured for a flashcard. */
 export type FlashcardCapture = {
@@ -131,6 +132,8 @@ export type Interaction =
   | { kind: "lineEnd"; line: LineElement; end: "start" | "end"; target: string | null }
   | { kind: "marquee"; start: Point; current: Point; base: string[] }
   | { kind: "lasso"; points: Point[]; checkAfter: boolean }
+  /** Placing a spotlight (dragging out its size) or moving one. */
+  | { kind: "spot"; mode: "new" | "move"; start: Point; s0: Spot }
   /** Exploring a graph: dragging moves its window. */
   | { kind: "graphPan"; id: string; start: Point; g0: GraphElement };
 

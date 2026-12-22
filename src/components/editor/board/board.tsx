@@ -45,7 +45,7 @@ import {
 import { useReducedMotion } from "motion/react";
 import { ElementEffects } from "@/lib/canvas/effects";
 import { KanbanEffects } from "@/lib/canvas/kanban-fx";
-import type { RenderEnv } from "@/lib/canvas/render";
+import { drawScene, type RenderEnv } from "@/lib/canvas/render";
 import {
   isLocked,
   TEXT_LINE_HEIGHT,
@@ -103,7 +103,7 @@ import { isPdf, MAX_PDF_PAGES, openPdf, pagePicture, pdfTitle, PdfError } from "
 import { isStencil, STENCILS, type StencilKind } from "@/lib/canvas/stencils";
 import { STENCIL_MIME } from "../stencil-panel";
 import { attachEnds, attachTarget, connectorFixes, detachMoved } from "@/lib/canvas/connectors";
-import { toast } from "@/components/kit";
+import { Button, Tip, toast } from "@/components/kit";
 import {
   edgeAt,
   hasGuides,
@@ -153,11 +153,24 @@ import { PenModeButton } from "./pen-mode-button";
 import { chatImage, mathCheckImage, mathNote, regionBlob, selectionScene, textOf } from "./capture";
 import { cardMoveResult, cardTargetAt, kanbanById, newBoardAt } from "./kanban-drag";
 import { MediaImporter, isMediaFile, tracedStrokes } from "./media";
+import { LaserTrails } from "./pointer-fx";
+import { BoardMap } from "./board-map";
+import { AlignMenu } from "./align-menu";
+import type { Spot } from "@/lib/collab/peers";
+import { alignOffsets, distributeOffsets, snapBox, type Align, type GapMark, type SnapLine } from "@/lib/canvas/align";
+import { fillArea, ringsToWorld } from "@/lib/canvas/fill";
+import { mirrorCopies, SYMMETRY_LABELS } from "@/lib/canvas/symmetry";
+import { Map as MapIcon } from "lucide-react";
 import { clamp, isEditableTarget, KEEP_ASPECT, newId, randomSeed, round1, UNERASABLE } from "./util";
 
 // ------------------------------------------------------------------ board
 
 /** A search result's spot and how far through its pulse it is, read when a frame is painted. */
+/** The time for a painted frame (laser trails fade by it). */
+function frameNow() {
+  return performance.now();
+}
+
 function foundNow(found: { rect: Rect; start: number } | null) {
   return found ? { rect: found.rect, t: Math.min(1, (performance.now() - found.start) / 2600) } : null;
 }
@@ -267,6 +280,7 @@ export function Board({
   onSaveFlashcard,
   onDraft,
   peerDrafts,
+  onPointerFx,
   ref,
 }: {
   drawingId: string;
@@ -329,6 +343,8 @@ export function Board({
   onStencils?: () => void;
   /** Start a voice note (the editor asks where it goes). */
   onVoice?: () => void;
+  /** Pointing with the laser, and this tab's spotlight: sent to everyone on the board. */
+  onPointerFx?: (laser: boolean, spot: Spot | null) => void;
   /** What the placing layer (commentMode) says to screen readers. */
   placeLabel?: string;
   /** Pinning comments: a click anywhere on the board calls onCommentAt there instead of using the tool. */
@@ -435,6 +451,18 @@ export function Board({
     };
   }, []);
   const overridesRef = useRef<Map<string, CanvasElement> | null>(null);
+  /** Laser trails (yours and other people's) and this tab's spotlight (pointer-fx.ts). */
+  const [laser] = useState(() => new LaserTrails());
+  const [spot, setSpotState] = useState<Spot | null>(null);
+  const spotRef = useRef<Spot | null>(null);
+  const setSpot = (s: Spot | null) => {
+    spotRef.current = s;
+    setSpotState(s);
+  };
+  /** Smart guides while dragging (src/lib/canvas/align.ts). */
+  const snapLinesRef = useRef<{ lines: SnapLine[]; gaps: GapMark[] } | null>(null);
+  /** Where the mirror pen copies round; set to the middle of the view when it's turned on. */
+  const symCenterRef = useRef<Point | null>(null);
   /** A search result's spot, pulsing (src/components/editor/board/overlays.ts). */
   const foundRef = useRef<{ rect: Rect; start: number } | null>(null);
   const hiddenRef = useRef(new Set<string>());
@@ -648,7 +676,8 @@ export function Board({
       skip: p.editingId ? new Set([...hidden, p.editingId]) : hidden,
       // A fresh copy each frame, so render caches never hold a half-finished shape.
       draft: inter.kind === "draw" ? inter.session.snapshot() : null,
-      peerDrafts: drawnPeerDrafts(),
+      // With the mirror pen, its copies are drawn as it grows.
+      peerDrafts: [...drawnPeerDrafts(), ...mirroredDrafts(inter)],
       fx: fxRef.current,
       overlay: {
         interaction: inter,
@@ -661,9 +690,28 @@ export function Board({
         peers: p.peers,
         avatar: (peer) => (peer.avatarUrl ? AvatarImages.shared.get(peer.avatarUrl, schedulePaint) : null),
         found: foundNow(foundRef.current),
+        view: camRef.current.view(canvasSize()),
+        now: frameNow(),
+        spots: [...(spotRef.current ? [spotRef.current] : []), ...p.peers.flatMap((peer) => (peer.spot ? [peer.spot] : []))],
+        laser,
+        symmetry:
+          p.tool === "pen" && p.style.symmetry !== "off" && symCenterRef.current && !p.readOnly
+            ? { mode: p.style.symmetry, center: symCenterRef.current }
+            : null,
+        snap: inter.kind === "move" ? snapLinesRef.current : null,
       },
     };
   };
+
+  /** The mirror pen's copies of a stroke being drawn (or finished: `el`). */
+  const mirrored = (el: CanvasElement): CanvasElement[] => {
+    const p = propsRef.current;
+    const c = symCenterRef.current;
+    if (el.type !== "stroke" || p.tool !== "pen" || p.style.symmetry === "off" || !c) return [];
+    return mirrorCopies(el.points, p.style.symmetry, c).map((points) => ({ ...el, id: newId(), points }));
+  };
+  const mirroredDrafts = (inter: Interaction): CanvasElement[] =>
+    inter.kind === "draw" && inter.session.freehand ? mirrored(inter.session.snapshot()) : [];
 
   /** Ids on the board now, for telling which peers' drafts have landed. */
   const elementIdsRef = useRef<Set<string>>(new Set());
@@ -1917,6 +1965,164 @@ export function Board({
     return "move";
   };
 
+  // ------------------------------------------------------- pointing, snapping, fill
+
+  /** Keep painting while a laser trail fades (yours or someone else's). */
+  const fxRafRef = useRef(0);
+  const runFx = () => {
+    if (fxRafRef.current) return;
+    const tick = () => {
+      schedulePaint();
+      const busy = laser.busy(performance.now()) || propsRef.current.peers.some((p) => p.laser);
+      fxRafRef.current = busy ? requestAnimationFrame(tick) : 0;
+    };
+    fxRafRef.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => () => cancelAnimationFrame(fxRafRef.current), []);
+  // Someone else pointing with the laser: follow their trail.
+  useEffect(() => {
+    if (peers.some((p) => p.laser)) runFx();
+    else schedulePaint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [peers]);
+  // Everyone sees your laser and spotlight.
+  useEffect(() => {
+    onPointerFx?.(tool === "laser", spot);
+  }, [tool, spot, onPointerFx]);
+  // The mirror pen copies round the middle of the view, from when it's turned on.
+  const symmetryOn = tool === "pen" && style.symmetry !== "off";
+  useEffect(() => {
+    if (!symmetryOn) return;
+    if (!symCenterRef.current) symCenterRef.current = camRef.current.toWorld(viewport.w / 2, viewport.h / 2);
+    schedulePaint();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symmetryOn, style.symmetry]);
+  // The board map: open or shut is remembered on this device.
+  const [mapOpen, setMapOpen] = useState(false);
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (localStorage.getItem("board-map") === "1") setMapOpen(true);
+    } catch {
+      /* storage blocked: shut */
+    }
+  }, []);
+  const toggleMap = (open: boolean) => {
+    setMapOpen(open);
+    try {
+      localStorage.setItem("board-map", open ? "1" : "0");
+    } catch {
+      /* not remembered */
+    }
+  };
+  const centreSymmetry = () => {
+    symCenterRef.current = camRef.current.toWorld(viewport.w / 2, viewport.h / 2);
+    schedulePaint();
+  };
+
+  /**
+   * Smart guides for a move by (dx, dy): what's moving lines up with the edges
+   * and middles of other things in view, within a few pixels.
+   */
+  const snapMove = (moving: readonly CanvasElement[], dx: number, dy: number) => {
+    const box = unionRects(moving.map(elementBounds));
+    if (!box) return null;
+    const ids = new Set(moving.map((el) => el.id));
+    const view = padRect(viewRect(), 200 / camRef.current.z);
+    const others: Rect[] = [];
+    for (const el of showing(elementsRef.current)) {
+      if (ids.has(el.id) || el.type === "eraser") continue;
+      const b = elementBounds(el);
+      if (rectsIntersect(b, view)) others.push(b);
+      if (others.length > 400) break;
+    }
+    const at = { ...box, x: box.x + dx, y: box.y + dy };
+    const r = snapBox(at, others, 6 / camRef.current.z);
+    if (!r.lines.length && !r.gaps.length) return null;
+    return { dx: dx + r.dx, dy: dy + r.dy, lines: r.lines, gaps: r.gaps };
+  };
+
+  /** Line up or space out what's selected (frames take what's in them along). */
+  const arrange = (how: Align | "spread-x" | "spread-y") => {
+    if (readOnly || selected.length < 2) return;
+    const set = new Set(selected);
+    const chosen = elementsRef.current.filter((el) => set.has(el.id) && !isLocked(el));
+    const boxes = chosen.map(elementBounds);
+    const offsets = how === "spread-x" ? distributeOffsets(boxes, "x") : how === "spread-y" ? distributeOffsets(boxes, "y") : alignOffsets(boxes, how);
+    const moved: CanvasElement[] = [];
+    chosen.forEach((el, i) => {
+      const { dx, dy } = offsets[i];
+      if (Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) return;
+      const group = el.type === "frame" ? carried(new Set([el.id])) : [el];
+      for (const g of group) if (!moved.some((m) => m.id === g.id)) moved.push(translateElement(g, dx, dy));
+    });
+    if (moved.length) dispatch({ type: "update", elements: moved });
+  };
+
+  /** What a paint fill stops at: lines drawn in ink (not highlighter, text or pictures). */
+  const isWall = (el: CanvasElement) =>
+    (el.type === "stroke" && !el.fill && el.brush !== "highlighter") || el.type === "eraser" || el.type === "line" || el.type === "rect" || el.type === "ellipse";
+
+  /** Fill the area around `p` that's closed in by ink, under that ink; or recolour a fill clicked on. */
+  const paintFill = (p: Point) => {
+    if (readOnly) return;
+    const color = style.color;
+    const shown = showing(elementsRef.current);
+    const tol = hitTolerance();
+    // The topmost thing under the click: a fill is recoloured; ink can't be filled.
+    for (let i = shown.length - 1; i >= 0; i--) {
+      const el = shown[i];
+      if (!hitTest(el, p, el.type === "stroke" && el.fill ? 0 : tol)) continue;
+      if (el.type === "stroke" && el.fill) {
+        if (el.fill !== color) dispatch({ type: "update", elements: [{ ...el, fill: color, color }] });
+        return;
+      }
+      if (isWall(el)) {
+        toast.info("Click inside an area outlined in ink to fill it.", { id: "fill" });
+        return;
+      }
+      break;
+    }
+    const view = viewRect();
+    const scale = Math.min(camRef.current.z * 1.5, 1600 / Math.max(view.w, view.h));
+    const w = Math.max(1, Math.round(view.w * scale));
+    const h = Math.max(1, Math.round(view.h * scale));
+    const pic = document.createElement("canvas");
+    pic.width = w;
+    pic.height = h;
+    const ctx = pic.getContext("2d", { willReadFrequently: true })!;
+    ctx.setTransform(scale, 0, 0, scale, -view.x * scale, -view.y * scale);
+    const walls = shown.filter(isWall);
+    drawScene(ctx, walls, env, view);
+    const data = ctx.getImageData(0, 0, w, h).data;
+    const mask = new Uint8Array(w * h);
+    for (let i = 0; i < mask.length; i++) mask[i] = data[i * 4 + 3] >= 64 ? 1 : 0;
+    const got = fillArea(mask, w, h, (p.x - view.x) * scale, (p.y - view.y) * scale, 2, 2);
+    if (!got.ok) {
+      toast.info(
+        got.reason === "open"
+          ? "That area isn't closed in. Join up the gap in the outline (or zoom out to see all of it) and try again."
+          : "Click inside an area outlined in ink to fill it.",
+        { id: "fill" },
+      );
+      return;
+    }
+    const { points, rings } = ringsToWorld(got.rings, view, scale);
+    if (points.length / 2 > 20_000) {
+      toast.info("That area's outline is too detailed to fill. Try a smaller area.", { id: "fill" });
+      return;
+    }
+    const el: CanvasElement = { id: newId(), type: "stroke", color, size: 1, fill: color, points, ...(rings.length > 1 ? { rings: rings.slice(1) } : {}) };
+    // Under the ink round it: just below the lowest outline it touches, but never under a frame it's in.
+    const fb = elementBounds(el);
+    const all = elementsRef.current;
+    let at = all.findIndex((x) => isWall(x) && rectsIntersect(elementBounds(x), fb));
+    if (at < 0) at = all.length;
+    for (let i = 0; i < at; i++) if (all[i].type === "frame" && rectContainsRect(elementBounds(all[i]), fb)) at = Math.max(at, i + 1);
+    ownAddsRef.current.add(el.id);
+    dispatch({ type: "add", elements: [el], after: at >= all.length ? undefined : at === 0 ? null : all[at - 1].id });
+  };
+
   const toolCursor = () => {
     if (spaceRef.current || tool === "hand") return interRef.current.kind === "pan" ? "grabbing" : "grab";
     switch (tool) {
@@ -1926,6 +2132,8 @@ export function Board({
         return "text";
       case "eraser":
         return "none";
+      case "fill":
+        return "cell";
       default:
         return "crosshair";
     }
@@ -2112,7 +2320,7 @@ export function Board({
       }
     }
     // View-only: anything but selecting and lassoing pans.
-    const viewOnlyPan = readOnly && tool !== "select" && tool !== "lasso";
+    const viewOnlyPan = readOnly && tool !== "select" && tool !== "lasso" && tool !== "laser" && tool !== "spotlight";
     const pan = e.button === 1 || tool === "hand" || spaceRef.current || viewOnlyPan || pen.verdict === "pan";
     if (pan) {
       interRef.current = { kind: "pan", sx, sy, cam0: camRef.current };
@@ -2195,6 +2403,26 @@ export function Board({
         }
         break;
       }
+      case "laser":
+        laser.addOwn(p, performance.now());
+        runFx();
+        return;
+      case "spotlight": {
+        // Press in the spotlight to move it; elsewhere, a new one (drag out its size).
+        const s = spotRef.current;
+        if (s && Math.hypot(p.x - s.x, p.y - s.y) <= s.r) {
+          interRef.current = { kind: "spot", mode: "move", start: p, s0: s };
+        } else {
+          const fresh = { x: round1(p.x), y: round1(p.y), r: round1(150 / camRef.current.z) };
+          setSpot(fresh);
+          interRef.current = { kind: "spot", mode: "new", start: p, s0: fresh };
+        }
+        schedulePaint();
+        return;
+      }
+      case "fill":
+        paintFill(p);
+        return;
       case "lasso":
         setSelected([]);
         setLassoRegion(null);
@@ -2257,6 +2485,10 @@ export function Board({
 
     switch (inter.kind) {
       case "none": {
+        if (tool === "laser") {
+          laser.addOwn(p, performance.now());
+          runFx();
+        }
         if (tool === "select" && !spaceRef.current) {
           const h = readOnly ? null : handleAt(sx, sy);
           if (h) setCursor(h === "nw" || h === "se" ? "nwse-resize" : "nesw-resize");
@@ -2374,12 +2606,36 @@ export function Board({
         }
         break;
       }
+      case "spot": {
+        const z = camRef.current.z;
+        const s0 = inter.s0;
+        const d = Math.hypot(p.x - inter.start.x, p.y - inter.start.y);
+        const next =
+          inter.mode === "move"
+            ? { ...s0, x: round1(s0.x + p.x - inter.start.x), y: round1(s0.y + p.y - inter.start.y) }
+            : d * z > 12
+              ? { ...s0, r: round1(Math.max(40 / z, d)) }
+              : s0;
+        setSpot(next);
+        schedulePaint();
+        return;
+      }
       case "move": {
-        const dx = p.x - inter.start.x;
-        const dy = p.y - inter.start.y;
+        let dx = p.x - inter.start.x;
+        let dy = p.y - inter.start.y;
         if (!inter.moved && Math.hypot(dx, dy) * camRef.current.z < 3) return;
         inter.moved = true;
         if (inter.originals.length === 0) return;
+        // Smart guides: the box catches on the edges and middles of things nearby (Alt drags freely).
+        snapLinesRef.current = null;
+        if (!e.altKey) {
+          const snapped = snapMove(inter.originals, dx, dy);
+          if (snapped) {
+            dx = snapped.dx;
+            dy = snapped.dy;
+            snapLinesRef.current = { lines: snapped.lines, gaps: snapped.gaps };
+          }
+        }
         overridesRef.current = new Map(inter.originals.map((el) => [el.id, translateElement(el, dx, dy)]));
         break;
       }
@@ -2470,6 +2726,7 @@ export function Board({
       return;
     }
     interRef.current = { kind: "none" };
+    snapLinesRef.current = null;
     clearHold();
     painter.release();
     if (inter.kind === "draw") onDraft?.(null);
@@ -2494,8 +2751,11 @@ export function Board({
             setSelected([el.id]);
             setTool("select");
           } else {
+            // The mirror pen's copies go on with the stroke, as one change.
+            const copies = mirrored(el);
             ownAddsRef.current.add(el.id);
-            dispatch({ type: "add", elements: [el] });
+            for (const c of copies) ownAddsRef.current.add(c.id);
+            dispatch({ type: "add", elements: [el, ...copies] });
           }
           break;
         }
@@ -2670,6 +2930,11 @@ export function Board({
         }
         break;
       case "escape":
+        if (spotRef.current) {
+          setSpot(null);
+          schedulePaint();
+          break;
+        }
         if (graphEdit) finishGraphEdit(false);
         setKanbanEdit(null);
         setCardEdit(null);
@@ -2878,6 +3143,7 @@ export function Board({
         role="img"
         aria-label={`Drawing with ${elements.length} items. Zoom ${Math.round(cam.z * 100)}%.`}
         data-testid="board"
+        data-cam={`${Math.round(cam.x * 100) / 100},${Math.round(cam.y * 100) / 100},${Math.round(cam.z * 1000) / 1000}`}
         className="absolute inset-0 h-full w-full touch-none select-none [-webkit-touch-callout:none]"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -2996,6 +3262,7 @@ export function Board({
               : undefined
           }
           onTidy={!readOnly && selected.length > 1 ? tidySelection : undefined}
+          align={!readOnly && selected.length > 1 ? <AlignMenu count={selected.length} onArrange={arrange} /> : undefined}
           pageLock={readOnly ? null : pageLockFor(elements, selected)}
           onReplay={
             onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))
@@ -3111,6 +3378,55 @@ export function Board({
         </p>
       ) : null}
 
+      {spot ? (
+        <div
+          className="absolute top-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full bg-foreground py-1 pr-1 pl-4 text-sm text-background shadow-float"
+          onPointerDown={(e) => e.stopPropagation()}
+          data-testid="spotlight-pill"
+        >
+          Spotlight on{tool === "spotlight" ? ": drag it to move it" : ""}
+          <button
+            type="button"
+            className="rounded-full bg-background/15 px-3 py-1 font-medium outline-none hover:bg-background/25 focus-visible:ring-2 focus-visible:ring-background"
+            onClick={() => {
+              setSpot(null);
+              schedulePaint();
+            }}
+            data-testid="spotlight-off"
+          >
+            Turn off
+          </button>
+        </div>
+      ) : symmetryOn && !readOnly ? (
+        <div
+          className="absolute top-[76px] left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-4 text-sm shadow-float"
+          onPointerDown={(e) => e.stopPropagation()}
+          data-testid="mirror-pill"
+        >
+          <span className="text-grey-700">Mirror pen: {SYMMETRY_LABELS[style.symmetry].toLowerCase()}</span>
+          <button
+            type="button"
+            className="rounded-full px-3 py-1 font-medium text-green outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-green"
+            onClick={centreSymmetry}
+            data-testid="mirror-centre"
+          >
+            Centre on view
+          </button>
+        </div>
+      ) : null}
+
+      {mapOpen ? (
+        <BoardMap
+          elements={hiddenLayers?.size ? elements.filter((e) => !hiddenLayers.has(layerOf(e))) : elements}
+          view={cam.view(viewport)}
+          env={env}
+          background={background}
+          onGo={(at) => lookAt({ x: at.x, y: at.y, z: camRef.current.z })}
+          onFit={(r) => zoomToRect(padRect(r, 40), 2)}
+          onClose={() => toggleMap(false)}
+        />
+      ) : null}
+
       {penUi.touch || penUi.seen ? (
         <PenModeButton
           mode={penUi.mode}
@@ -3138,6 +3454,18 @@ export function Board({
         onSnap={setSnapOn}
         extra={
           <>
+          <Tip content="Board map and outline">
+            <Button
+              variant={mapOpen ? "secondary" : "ghost"}
+              size="icon-sm"
+              aria-label="Board map"
+              aria-pressed={mapOpen}
+              onClick={() => toggleMap(!mapOpen)}
+              data-testid="map-button"
+            >
+              <MapIcon />
+            </Button>
+          </Tip>
           {layersButton}
           <GuideButtons
             guides={guides}

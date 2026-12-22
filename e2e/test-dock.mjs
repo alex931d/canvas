@@ -54,7 +54,7 @@ check(
   !(await page.evaluate(() => [...document.querySelectorAll("aside")].some((a) => a.checkVisibility()))),
 );
 const slots = await page.$$eval(`${DOCK} [data-items]`, (s) => s.map((n) => n.dataset.items));
-check("six slots hold every tool", slots.length === 6 && slots.join(",").split(",").length === 25, slots.join(" | "));
+check("six slots hold every tool", slots.length === 6 && slots.join(",").split(",").length === 28, slots.join(" | "));
 check("the pen is on to start with", (await active(page)) === "Pen");
 const box = await page.$eval(DOCK, (d) => {
   const r = d.getBoundingClientRect();
@@ -192,7 +192,7 @@ await viewer.goto(`${BASE}/drawings/${id}`, { waitUntil: "load" });
 await viewer.waitForSelector(DOCK);
 await sleep(600);
 const viewSlots = await viewer.$$eval(`${DOCK} button[data-tool]`, (bs) => bs.map((b) => b.dataset.tool));
-check("view-only members get select, lasso and pan", viewSlots.join(",") === "Select,Lasso,Pan", viewSlots.join(","));
+check("view-only members get select, lasso, pan, the laser and the spotlight", viewSlots.join(",") === "Select,Lasso,Pan,Laser pointer,Spotlight", viewSlots.join(","));
 check("and no undo", !(await viewer.$(`${DOCK} button[aria-label='Undo']`)));
 await viewer.keyboard.press("/");
 await viewer.waitForSelector("[data-testid=tool-search]");

@@ -34,6 +34,7 @@ export function SelectionToolbar({
   graphBusy = false,
   explore,
   onTidy,
+  align,
   pageLock,
   toMathsBusy = false,
   onAskAi,
@@ -80,6 +81,8 @@ export function SelectionToolbar({
   explore?: { on: boolean; toggle: () => void } | null;
   /** Line the selection up and space it evenly. */
   onTidy?: () => void;
+  /** The Align menu (two or more selected). */
+  align?: React.ReactNode;
   /** Lock a picture in place under the ink, or unlock a frame's pages. */
   pageLock?: { locked: boolean; toggle: () => void } | null;
   toMathsBusy?: boolean;
@@ -171,6 +174,7 @@ export function SelectionToolbar({
           <LayoutGrid /> Tidy
         </Button>
       ) : null}
+      {align}
       {onToMaths ? (
         <Button size="sm" variant="ghost" onClick={onToMaths} disabled={toMathsBusy} title="Type up this handwriting as neat, editable maths" data-testid="to-maths">
           <Sigma /> {toMathsBusy ? "Typing…" : "To maths"}
