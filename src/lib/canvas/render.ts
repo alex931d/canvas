@@ -290,7 +290,27 @@ export function drawElement(ctx: Ctx, el: CanvasElement, env: RenderEnv) {
   ElementRenderers.shared.draw(ctx, el, env);
 }
 
+/** A fill's outlines as one path: filled even-odd, holes stay empty. */
+export function fillPath(el: Pick<StrokeElement, "points" | "rings">): Path2D {
+  const path = new Path2D();
+  const starts = new Set(el.rings ?? []);
+  const pts = el.points;
+  for (let i = 0; i < pts.length; i += 2) {
+    if (i === 0 || starts.has(i / 2)) {
+      if (i > 0) path.closePath();
+      path.moveTo(pts[i], pts[i + 1]);
+    } else path.lineTo(pts[i], pts[i + 1]);
+  }
+  path.closePath();
+  return path;
+}
+
 function drawStrokeElement(ctx: Ctx, el: StrokeElement) {
+  if (el.fill) {
+    ctx.fillStyle = el.fill;
+    ctx.fill(fillPath(el), "evenodd");
+    return;
+  }
   const brush = el.brush ?? "marker";
   if (brush === "ink") {
     ctx.fillStyle = el.color;
@@ -620,6 +640,14 @@ export function drawElementFx(ctx: Ctx, el: CanvasElement, env: RenderEnv, fx: F
 function drawTraced(ctx: Ctx, el: CanvasElement, env: RenderEnv, t: number) {
   switch (el.type) {
     case "stroke": {
+      // A paint fill fades in whole rather than being traced.
+      if (el.fill) {
+        ctx.save();
+        ctx.globalAlpha *= clamp01(t);
+        drawElement(ctx, el, env);
+        ctx.restore();
+        return;
+      }
       const n = el.points.length / 2;
       const k = Math.max(1, Math.ceil(n * t));
       const part: StrokeElement = {

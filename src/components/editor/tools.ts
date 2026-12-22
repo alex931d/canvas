@@ -25,9 +25,13 @@ import {
   FileText,
   FlaskConical,
   Mic,
+  PaintBucket,
+  Pointer,
+  Spotlight,
 } from "lucide-react";
 import type { Brush, FontKind, Sketch } from "@/lib/canvas/schema";
 import type { ShapeKind } from "@/lib/canvas/shapes";
+import type { SymmetryMode } from "@/lib/canvas/symmetry";
 
 export type Tool =
   | "select"
@@ -46,7 +50,10 @@ export type Tool =
   | "numberline"
   | "coordgrid"
   | "kanban"
-  | "frame";
+  | "frame"
+  | "laser"
+  | "spotlight"
+  | "fill";
 
 /** A tool: its name, the key that picks it, its icon, and a few words for the tool search. */
 export type ToolDef = { id: Tool; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
@@ -55,7 +62,17 @@ export const TOOLS: ToolDef[] = [
   { id: "select", label: "Select", key: "v", Icon: MousePointer2, hint: "Pick things to move, resize or check", words: "move pointer" },
   { id: "lasso", label: "Lasso", key: "s", Icon: Lasso, hint: "Draw a loop around things to select them", words: "loop" },
   { id: "hand", label: "Pan", key: "h", Icon: Hand, hint: "Move around the board (or hold Space)", words: "hand scroll move" },
-  { id: "pen", label: "Pen", key: "p", Icon: Pen, hint: "Draw freehand: ink, marker or highlighter", words: "draw brush pencil highlighter" },
+  { id: "laser", label: "Laser pointer", key: "z", Icon: Pointer, hint: "Point things out with a fading trail everyone sees", words: "laser pointer present teach show trail" },
+  {
+    id: "spotlight",
+    label: "Spotlight",
+    key: ".",
+    Icon: Spotlight,
+    hint: "Dim the board around one spot, for everyone; Esc turns it off",
+    words: "spotlight focus dim highlight present teach",
+  },
+  { id: "pen", label: "Pen", key: "p", Icon: Pen, hint: "Draw freehand: ink, marker or highlighter", words: "draw brush pencil highlighter mirror symmetry kaleidoscope" },
+  { id: "fill", label: "Paint fill", key: ",", Icon: PaintBucket, hint: "Fill an area closed in by ink with colour", words: "bucket paint colour color flood fill" },
   { id: "eraser", label: "Eraser", key: "e", Icon: Eraser, hint: "Rub out whole strokes, or just pixels", words: "rubber delete" },
   { id: "line", label: "Line", key: "l", Icon: Minus, hint: "Straight lines; Shift for 45° steps", words: "shape" },
   { id: "arrow", label: "Arrow", key: "a", Icon: ArrowUpRight, hint: "Lines with a head", words: "shape pointer" },
@@ -78,7 +95,7 @@ export const TOOLS: ToolDef[] = [
   { id: "frame", label: "Frame", key: "f", Icon: Frame, hint: "Mark part of the board as a slide", words: "slide presentation present" },
 ];
 /** What view-only collaborators can use. */
-export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand"];
+export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand", "laser", "spotlight"];
 
 /** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
 export type ActionId = "media" | "pdf" | "trace" | "voice" | "mindmap" | "code" | "lab" | "stencils";
@@ -182,8 +199,8 @@ export class ToolRegistry {
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
-    { id: "pointer", label: "Select", items: ["select", "lasso", "hand"] },
-    { id: "pen", label: "Pen", items: ["pen"] },
+    { id: "pointer", label: "Select", items: ["select", "lasso", "hand", "laser", "spotlight"] },
+    { id: "pen", label: "Pen", items: ["pen", "fill"] },
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
@@ -275,6 +292,8 @@ export type Style = {
   font: FontKind;
   fontSize: number;
   frameAspect: FrameAspect;
+  /** Pen strokes mirrored or turned round a centre (src/lib/canvas/symmetry.ts). */
+  symmetry: SymmetryMode;
 };
 
 export const DEFAULT_STYLE: Style = {
@@ -293,6 +312,7 @@ export const DEFAULT_STYLE: Style = {
   font: "hand",
   fontSize: 36,
   frameAspect: "16:9",
+  symmetry: "off",
 };
 
 export const isShapeTool = (t: Tool) => t === "line" || t === "arrow" || t === "rect" || t === "ellipse" || t === "shape";

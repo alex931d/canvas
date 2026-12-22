@@ -1,6 +1,6 @@
 "use client";
 
-import { Brush, Highlighter, PenLine, Plus } from "lucide-react";
+import { Brush, Check, FlipHorizontal2, Highlighter, PenLine, Plus } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -13,6 +13,7 @@ import {
 } from "@/components/kit";
 import type { Brush as BrushKind, FontKind, Sketch } from "@/lib/canvas/schema";
 import { SHAPE_KINDS, SHAPE_LABELS, shapePath, type ShapeKind } from "@/lib/canvas/shapes";
+import { SYMMETRY_LABELS, SYMMETRY_MODES, type SymmetryMode } from "@/lib/canvas/symmetry";
 import { cn } from "@/lib/utils";
 import { FRAME_ASPECTS, SWATCHES, isShapeTool, type EraserMode, type FrameAspect, type Style, type Tool } from "./tools";
 
@@ -27,6 +28,7 @@ export function StyleBar({
   onChange: (patch: Partial<Style>) => void;
 }) {
   // The graph tool has its own editor.
+  if (tool === "laser" || tool === "spotlight") return null;
   if (tool === "select" || tool === "lasso" || tool === "hand" || tool === "graph" || tool === "numberline" || tool === "coordgrid" || tool === "kanban") return null;
   if (tool === "frame") {
     return (
@@ -68,7 +70,7 @@ export function StyleBar({
   const sizeRange: [number, number] =
     sizeKey === "eraserSize" ? [6, 120] : sizeKey === "highlighterSize" ? [8, 60] : sizeKey === "fontSize" ? [12, 120] : [1, 32];
   const showColors = tool !== "eraser";
-  const showSize = !(tool === "eraser" && style.eraserMode === "stroke");
+  const showSize = !(tool === "eraser" && style.eraserMode === "stroke") && tool !== "fill";
 
   return (
     <div
@@ -95,6 +97,7 @@ export function StyleBar({
               <Highlighter /> <span className="hidden sm:inline">Highlighter</span>
             </ToggleGroupItem>
           </ToggleGroup>
+          <MirrorPicker value={style.symmetry} onChange={(symmetry) => onChange({ symmetry })} />
           <Separator orientation="vertical" className="h-6!" />
         </>
       ) : null}
@@ -333,5 +336,62 @@ function ShapePicker({ value, onChange }: { value: ShapeKind; onChange: (k: Shap
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** The mirror pen: strokes copied across one or two lines, or turned round like a kaleidoscope. */
+function MirrorPicker({ value, onChange }: { value: SymmetryMode; onChange: (mode: SymmetryMode) => void }) {
+  const on = value !== "off";
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={on ? `Mirror: ${SYMMETRY_LABELS[value]}` : "Mirror"}
+          title="Mirror: copy each stroke across a line or round a centre"
+          data-testid="mirror-button"
+          className={cn(
+            "flex h-8 items-center gap-1.5 rounded-md px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-green [&_svg]:size-4",
+            on ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+          )}
+        >
+          <FlipHorizontal2 /> <span className="hidden sm:inline">Mirror</span>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-56 p-1" align="start">
+        <p className="px-2 py-1.5 text-xs text-grey-500">Copies each stroke as you draw, round the middle of the view.</p>
+        {SYMMETRY_MODES.map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onChange(m)}
+            data-testid={`mirror-${m}`}
+            aria-pressed={value === m}
+            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:bg-muted"
+          >
+            <MirrorIcon mode={m} />
+            <span className="flex-1">{SYMMETRY_LABELS[m]}</span>
+            {value === m ? <Check className="size-4 text-green" aria-hidden /> : null}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** A little picture of each mirror: its lines through a circle. */
+function MirrorIcon({ mode }: { mode: SymmetryMode }) {
+  const lines: Record<SymmetryMode, number[]> = { off: [], x: [90], y: [0], xy: [0, 90], r6: [0, 60, 120], r8: [0, 45, 90, 135] };
+  return (
+    <svg viewBox="0 0 20 20" className="size-4 shrink-0 text-grey-500" aria-hidden>
+      <circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" strokeWidth="1.2" />
+      {mode === "off" ? <path d="M5 15 L15 5" stroke="currentColor" strokeWidth="1.2" /> : null}
+      {lines[mode].map((a) => {
+        const r = (a * Math.PI) / 180;
+        const dx = Math.cos(r) * 8;
+        const dy = Math.sin(r) * 8;
+        return <path key={a} d={`M${10 - dx} ${10 - dy} L${10 + dx} ${10 + dy}`} stroke="currentColor" strokeWidth="1.2" strokeDasharray="2 1.5" />;
+      })}
+    </svg>
   );
 }

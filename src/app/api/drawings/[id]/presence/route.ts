@@ -30,6 +30,8 @@ const bodySchema = z.object({
   cursor: z.object({ x: coord, y: coord }).nullable(),
   selection: z.array(z.string().min(1).max(64)).max(50),
   draft: draftSchema.nullable().optional(),
+  laser: z.boolean().optional(),
+  spot: z.object({ x: coord, y: coord, r: z.number().finite().positive().max(1e6) }).nullable().optional(),
   hello: z.boolean().optional(),
 });
 
@@ -76,6 +78,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/drawings/[i
     cur: body.cursor,
     sel: body.selection,
     ...(body.draft !== undefined ? { dr: body.draft } : {}),
+    ...(body.laser ? { lz: true } : {}),
+    ...(body.spot ? { sp: body.spot } : {}),
     ...(body.hello ? { hello: true } : {}),
   });
   return new Response(null, { status: 204 });

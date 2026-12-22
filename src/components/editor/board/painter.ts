@@ -132,6 +132,7 @@ export class BoardPainter {
     if (f.draft) drawElement(ctx, ink(f.draft), f.env);
 
     const cursors = this.cursors.step(f.overlay.peers, c.z);
+    f.overlay.laser?.notePeers(f.overlay.peers, cursors, f.overlay.now ?? performance.now());
     drawOverlays(ctx, { ...f.overlay, px: 1 / c.z, cursors });
     if (hasGuides(f.guides)) drawGuides(ctx, f.guides, 1 / c.z, f.guidePointer, f.measure);
     if (f.gridReadout) drawGridReadout(ctx, f.gridReadout, 1 / c.z, f.paper === "chalkboard");

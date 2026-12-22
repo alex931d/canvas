@@ -34,6 +34,9 @@ export type HubMessage =
       sel: string[];
       /** A piece of what they're drawing, or null when they've stopped (see peer-drafts.ts). */
       dr?: DraftPiece | null;
+      /** Pointing with the laser, and their spotlight (see peers.ts). */
+      lz?: boolean;
+      sp?: { x: number; y: number; r: number } | null;
       hello?: boolean;
       bye?: boolean;
     }

@@ -2,7 +2,10 @@ import { elementBounds, padRect, rectFromPoints, unionRects, type Point, type Re
 import { findCard, kanbanLayout } from "@/lib/canvas/kanban";
 import { drawCard } from "@/lib/canvas/kanban-render";
 import type { CanvasElement } from "@/lib/canvas/schema";
-import type { Peer } from "@/lib/collab/peers";
+import type { Peer, Spot } from "@/lib/collab/peers";
+import type { GapMark, SnapLine } from "@/lib/canvas/align";
+import type { SymmetryMode } from "@/lib/canvas/symmetry";
+import { drawSnapGuides, drawSpotlights, drawSymmetry, type LaserTrails } from "./pointer-fx";
 import { initials } from "./avatars";
 import type { Interaction } from "./types";
 
@@ -51,11 +54,23 @@ export type OverlayInput = {
   avatar: (peer: Peer) => HTMLImageElement | null;
   /** A search result's spot, pulsing for a moment (t from 0 to 1). */
   found?: { rect: Rect; t: number } | null;
+  /** The world shown, and the time (for fading laser trails). */
+  view?: Rect;
+  now?: number;
+  /** Spotlights on (yours and other people's): the rest of the board is dimmed. */
+  spots?: readonly Spot[];
+  laser?: LaserTrails | null;
+  /** The mirror pen's lines, while it's on. */
+  symmetry?: { mode: SymmetryMode; center: Point } | null;
+  /** Smart guides while dragging. */
+  snap?: { lines: readonly SnapLine[]; gaps: readonly GapMark[] } | null;
 };
 
 export function drawOverlays(ctx: CanvasRenderingContext2D, o: OverlayInput) {
   const { px, interaction: inter } = o;
   ctx.save();
+  if (o.view && o.spots?.length) drawSpotlights(ctx, o.spots, o.view, px);
+  if (o.view && o.symmetry) drawSymmetry(ctx, o.symmetry.mode, o.symmetry.center, o.view, px);
   if (o.found) {
     const { rect: r, t } = o.found;
     const pad = 10 * px;
@@ -138,7 +153,9 @@ export function drawOverlays(ctx: CanvasRenderingContext2D, o: OverlayInput) {
     ctx.strokeStyle = "rgba(32,31,36,0.8)";
     ctx.stroke();
   }
+  if (o.snap) drawSnapGuides(ctx, o.snap.lines, o.snap.gaps, px);
   if (o.peers.length) drawPeers(ctx, o.peers, o.elements, o.cursors, o.avatar, px);
+  if (o.laser) o.laser.draw(ctx, px, o.now ?? performance.now());
   ctx.restore();
 }
 

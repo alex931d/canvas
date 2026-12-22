@@ -58,6 +58,13 @@ export const strokeElementSchema = z.object({
   /** When the stroke was started (ms since 1970) and how long it took (ms): for replaying how it was written. */
   ts: z.number().min(0).max(1e14).optional(),
   dur: z.number().min(0).max(3_600_000).optional(),
+  /**
+   * A paint fill (src/lib/canvas/fill.ts): the points are closed outlines,
+   * filled in this colour, not a line drawn along them.
+   */
+  fill: color.optional(),
+  /** For a fill: where each outline after the first starts (holes, or more pieces), as point indexes. */
+  rings: z.array(z.number().int().min(1).max(20_000)).max(400).optional(),
 });
 
 /** Pixel eraser: punches holes in everything drawn before it. */

@@ -5,6 +5,7 @@ import type { Role } from "./access-types";
 import type { CollabDoc } from "./doc";
 import { assetIdsIn, type DocOp } from "./ops";
 import { DraftOutbox, type DraftPiece } from "./peer-drafts";
+import type { Spot } from "./peers";
 
 /**
  * Keeps one browser tab and the server in step for one drawing:
@@ -43,6 +44,10 @@ export type PresenceMessage = {
   sel: string[];
   /** What they're drawing right now: a new piece, or null when they lifted the pointer (see peer-drafts.ts). */
   dr?: DraftPiece | null;
+  /** Pointing with the laser. */
+  lz?: boolean;
+  /** Their spotlight, if one is on. */
+  sp?: Spot | null;
   hello?: boolean;
   bye?: boolean;
 };
@@ -116,7 +121,12 @@ export class DrawingSync {
   private streamAbort: AbortController | null = null;
   private wake: AbortController | null = null;
 
-  private presenceState: { cursor: { x: number; y: number } | null; selection: string[] } = { cursor: null, selection: [] };
+  private presenceState: { cursor: { x: number; y: number } | null; selection: string[]; laser: boolean; spot: Spot | null } = {
+    cursor: null,
+    selection: [],
+    laser: false,
+    spot: null,
+  };
   private presenceTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private replyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -503,9 +513,17 @@ export class DrawingSync {
   /** This tab's cursor (world coordinates, null = off the canvas) and selection. */
   setPresence(cursor: { x: number; y: number } | null, selection: string[]) {
     this.presenceState = {
+      ...this.presenceState,
       cursor: cursor ? { x: Math.round(cursor.x * 10) / 10, y: Math.round(cursor.y * 10) / 10 } : null,
       selection: selection.slice(0, 50),
     };
+    this.schedulePresence();
+  }
+
+  /** Pointing with the laser, and this tab's spotlight (null = none). */
+  setPointerFx(laser: boolean, spot: Spot | null) {
+    const r = (v: number) => Math.round(v * 10) / 10;
+    this.presenceState = { ...this.presenceState, laser, spot: spot ? { x: r(spot.x), y: r(spot.y), r: r(spot.r) } : null };
     this.schedulePresence();
   }
 
@@ -569,7 +587,8 @@ export class DrawingSync {
       this.presenceAgain = true;
       return;
     }
-    const body = { clientId: this.opts.clientId, cursor: this.presenceState.cursor, selection: this.presenceState.selection };
+    const { cursor, selection, laser, spot } = this.presenceState;
+    const body = { clientId: this.opts.clientId, cursor, selection, ...(laser ? { laser } : {}), ...(spot ? { spot } : {}) };
     const key = JSON.stringify(body);
     const draft = this.hasCompany ? this.outbox.take() : undefined;
     if (kind === "move" && draft === undefined && (!this.hasCompany || key === this.lastPresenceKey)) return;
