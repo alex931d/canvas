@@ -64,7 +64,14 @@ const MAX_PAUSE_MS = 5000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 
-type UserContent = string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
+type UserContent =
+  | string
+  | (
+      | { type: "text"; text: string }
+      | { type: "image_url"; image_url: { url: string } }
+      /** A sound clip, for models that listen (Lecture to board's fallback transcription). */
+      | { type: "input_audio"; input_audio: { data: string; format: "wav" | "mp3" } }
+    )[];
 
 /** Earlier turns of a conversation, oldest first, sent before `user`. */
 export type ChatTurn = { role: "user" | "assistant"; content: string };

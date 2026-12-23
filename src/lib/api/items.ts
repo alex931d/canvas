@@ -608,7 +608,11 @@ export function describeElement(el: CanvasElement) {
     case "ellipse":
       return { ...base, color: el.color, fill: el.fill, ...(el.type === "rect" && el.shape ? { shape: el.shape } : {}) };
     case "stroke":
-      return { ...base, type: "pen", color: el.color, points: el.points.length / 2 };
+      return el.fill
+        ? { ...base, type: "fill", color: el.fill }
+        : { ...base, type: "pen", color: el.color, points: el.points.length / 2 };
+    case "sim":
+      return { ...base, type: "simulation", model: el.model };
     default:
       return base;
   }

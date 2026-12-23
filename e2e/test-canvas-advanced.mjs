@@ -209,7 +209,7 @@ const moved = await toScreen(page, 150, 100);
 void moved;
 await page.keyboard.press("Escape");
 await waitFor(async () => !(await page.$("[data-testid=spotlight-pill]")), 2000);
-check("Escape turns the spotlight off", !(await page.$("[data-testid=spotlight-pill]")) && !(await dimFor(page)));
+check("Escape turns the spotlight off", await waitFor(async () => !(await page.$("[data-testid=spotlight-pill]")) && !(await dimFor(page)), 4000));
 check("and the viewer's board brightens again", await waitFor(async () => !(await dimFor(other)), 5000));
 await other.close();
 

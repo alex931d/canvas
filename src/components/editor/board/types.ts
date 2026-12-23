@@ -9,6 +9,7 @@ import type { FigurePart } from "@/lib/math/figures";
 import type { Camera } from "./camera";
 import type { DraftSession } from "./drafts";
 import type { Spot } from "@/lib/collab/peers";
+import type { LecturePlan } from "@/lib/lecture/layout";
 
 /** Part of the canvas captured for a flashcard. */
 export type FlashcardCapture = {
@@ -40,7 +41,12 @@ export type TracedPicture = {
   naturalHeight: number;
 };
 
+/** A lecture's recording, to keep with its board (Lecture to board). */
+export type LectureRecording = { blob: Blob; duration: number; kind: "voice" | "video" };
+
 export type BoardHandle = {
+  /** Lay out a lecture's plan (with its recording, if it can be kept) in the view; how many frames went on. */
+  insertLecture: (plan: LecturePlan, recording: LectureRecording | null) => Promise<{ frames: number; kept: boolean } | null>;
   /**
    * Flashcards onto the board as one change: at `at` (world units), or in
    * the middle of the view left of `coveredRight` pixels. `edit` opens the
@@ -99,7 +105,11 @@ export type BoardHandle = {
 export type Handle = "nw" | "ne" | "sw" | "se";
 
 /** What a click (press and release without dragging) does. */
-export type ClickAction = { kind: "add-card"; boardId: string; columnId: string } | { kind: "media"; id: string };
+export type ClickAction =
+  | { kind: "add-card"; boardId: string; columnId: string }
+  | { kind: "media"; id: string }
+  /** A cued heading's play chip: play its recording from that moment. */
+  | { kind: "cue"; id: string };
 
 /** Where a dragged to-do card would land. */
 export type CardTarget = { boardId: string; columnId: string; index: number };

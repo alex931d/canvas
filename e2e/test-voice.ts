@@ -68,8 +68,12 @@ check(
   drawingDataSchema.safeParse({ version: 2, background: "#ffffff", elements: [voice] }).success,
 );
 check(
-  "a voice note can't be an hour long",
-  !drawingDataSchema.safeParse({ version: 2, background: "#ffffff", elements: [{ ...voice, duration: 3600 }] }).success,
+  "a lecture recording can be an hour long (Lecture to board)",
+  drawingDataSchema.safeParse({ version: 2, background: "#ffffff", elements: [{ ...voice, duration: 3600 }] }).success,
+);
+check(
+  "but not over three hours",
+  !drawingDataSchema.safeParse({ version: 2, background: "#ffffff", elements: [{ ...voice, duration: 4 * 3600 }] }).success,
 );
 check(
   "its recording is one of the drawing's files",

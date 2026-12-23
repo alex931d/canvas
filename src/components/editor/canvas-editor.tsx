@@ -86,6 +86,7 @@ import {
   type FrameElement,
   type CodeElement,
   type LabElement,
+  type SimElement,
   type MindmapElement,
   type Presentation,
 } from "@/lib/canvas/schema";
@@ -118,6 +119,9 @@ const TestModal = dynamic(() => import("./test-modal").then((m) => m.TestModal),
 const CODE_STARTER = 'def greet(name):\n    return f"Hello, {name}!"\n\nfor name in ["Ada", "Alan"]:\n    print(greet(name))\n';
 const CodeEditor = dynamic(() => import("@/components/code/code-editor").then((m) => m.CodeEditor), { ssr: false });
 const LabEditor = dynamic(() => import("@/components/lab/lab-editor").then((m) => m.LabEditor), { ssr: false });
+import { SimPanel } from "./sim-panel";
+import { LectureDialog } from "./lecture-dialog";
+import type { SimModel } from "@/lib/sim/model";
 const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor").then((m) => m.MindmapEditor), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
 import { ChemPanel } from "./chem-panel";
@@ -478,6 +482,9 @@ export function CanvasEditor({
   const codeEl = codeId ? elements.find((e): e is CodeElement => e.id === codeId && e.type === "code") : undefined;
   const [labId, setLabId] = useState<string | null>(null);
   const labEl = labId ? elements.find((e): e is LabElement => e.id === labId && e.type === "lab") : undefined;
+  const [simId, setSimId] = useState<string | null>(null);
+  const [lectureOpen, setLectureOpen] = useState(false);
+  const simEl = simId ? elements.find((e): e is SimElement => e.id === simId && e.type === "sim") : undefined;
   const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
   // An editor whose element is deleted (by you, someone else, or undo) closes.
   const [seenElements, setSeenElements] = useState(elements);
@@ -489,6 +496,7 @@ export function CanvasEditor({
     if (gone(codeId)) setCodeId(null);
     if (gone(mindmapId)) setMindmapId(null);
     if (gone(labId)) setLabId(null);
+    if (gone(simId)) setSimId(null);
     if (gone(theoremEditId)) setTheoremEditId(null);
   }
   const testKey = useRef(0);
@@ -1157,6 +1165,9 @@ export function CanvasEditor({
       setStencilsOpen(true);
     } else if (action === "voice") {
       startVoice();
+    } else if (action === "lecture") {
+      if (browser || locked("math-check")) return void setUpgrade("math-check");
+      setLectureOpen(true);
     } else if (action === "pdf") {
       boardRef.current?.pickPdf();
     } else if (action === "lab") {
@@ -1451,6 +1462,20 @@ export function CanvasEditor({
     if (!res.ok) throw new Error(json?.error ?? `Typing it up failed (${res.status}).`);
     noteAiCallsLeft(res);
     return (json?.lines ?? []) as { line: number; typed?: string | null; latex?: string | null }[];
+  }
+
+  /** Sketch to simulation: the AI reads the sketch as a circuit or force diagram (null: neither). */
+  async function simulate(imageDataUrl: string): Promise<SimModel | null> {
+    let res: Response;
+    try {
+      res = await fetch("/api/simulate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: imageDataUrl }) });
+    } catch {
+      throw new Error("Couldn't reach the server. Simulating needs a connection.");
+    }
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(json?.error ?? `Reading the diagram failed (${res.status}).`);
+    noteAiCallsLeft(res);
+    return (json?.model ?? null) as SimModel | null;
   }
 
   /** Photo to board, typed up: the AI reads the photo, the board lays it out. True once it's on. */
@@ -2012,6 +2037,9 @@ export function CanvasEditor({
             onOpenMindmap={setMindmapId}
             onOpenCode={setCodeId}
             onOpenLab={setLabId}
+            onOpenSim={setSimId}
+            onLecture={() => runAction("lecture")}
+            onSimulate={simulate}
             onOpenTheorem={(id) => {
               setTheoremEditId(id);
               openMathTab("theorem");
@@ -2191,6 +2219,18 @@ export function CanvasEditor({
         />
       ) : null}
 
+      {simEl ? (
+        <SimPanel
+          key={simEl.id}
+          element={simEl}
+          readOnly={readOnly}
+          onChange={(model) => {
+            if (!readOnly) dispatch({ type: "update", elements: [{ ...simEl, model }] });
+          }}
+          onClose={() => setSimId(null)}
+        />
+      ) : null}
+
       {labEl ? (
         <LabEditor
           key={labEl.id}
@@ -2279,6 +2319,24 @@ export function CanvasEditor({
           }}
         />
       ) : null}
+
+      <LectureDialog
+        open={lectureOpen}
+        onClose={() => setLectureOpen(false)}
+        onCallsUsed={noteAiCallsLeft}
+        onBuild={async (plan, recording) => {
+          const placed = (await boardRef.current?.insertLecture(plan, recording)) ?? null;
+          if (placed) {
+            toast.success(
+              placed.kept
+                ? `“${plan.title}” is on the board: ${placed.frames - 1} topics, a mind map and flashcards. Press a topic's ▶ to hear that part.`
+                : `“${plan.title}” is on the board. The recording was too big to keep, so times are written beside each topic.`,
+              { id: "lecture", duration: 8000 },
+            );
+          }
+          return placed;
+        }}
+      />
 
       <TracePictureDialog
         file={traceFile}

@@ -25,6 +25,7 @@ import {
   FileText,
   FlaskConical,
   Mic,
+  AudioLines,
   PaintBucket,
   Pointer,
   Spotlight,
@@ -98,7 +99,7 @@ export const TOOLS: ToolDef[] = [
 export const VIEW_TOOLS: Tool[] = ["select", "lasso", "hand", "laser", "spotlight"];
 
 /** Things to put on the board that open something (a file picker, an editor) rather than being a tool you draw with. */
-export type ActionId = "media" | "pdf" | "trace" | "voice" | "mindmap" | "code" | "lab" | "stencils";
+export type ActionId = "media" | "pdf" | "trace" | "voice" | "lecture" | "mindmap" | "code" | "lab" | "stencils";
 export type ActionDef = { id: ActionId; label: string; key: string; Icon: LucideIcon; hint: string; words?: string };
 
 export const IMAGE_ACTION: ActionDef = {
@@ -141,6 +142,16 @@ export const VOICE_ACTION: ActionDef = {
   Icon: Mic,
   hint: "Record an explanation at a spot; keep writing while you talk",
   words: "voice audio record microphone sound speak explain narrate lesson",
+};
+
+/** A lecture, recorded or picked, made into notes on the board (lecture-dialog.tsx). */
+export const LECTURE_ACTION: ActionDef = {
+  id: "lecture",
+  label: "Lecture to board",
+  key: ";",
+  Icon: AudioLines,
+  hint: "Record or pick a lecture: notes, equations, a mind map and flashcards",
+  words: "lecture class lesson recording record transcribe transcript audio video podcast notes summary whisper",
 };
 
 /** A mind map, written in Orbit with the map beside the code (src/components/mindmap). */
@@ -195,7 +206,7 @@ export class ToolRegistry {
   static readonly shared = new ToolRegistry();
 
   readonly tools: readonly ToolDef[] = TOOLS;
-  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, PDF_ACTION, TRACE_ACTION, VOICE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
+  readonly actions: readonly ActionDef[] = [IMAGE_ACTION, PDF_ACTION, TRACE_ACTION, VOICE_ACTION, LECTURE_ACTION, MINDMAP_ACTION, CODE_ACTION, LAB_ACTION, STENCIL_ACTION];
 
   /** The dock's slots, left to right. Groups remember the last one used. */
   readonly groups: readonly ToolGroup[] = [
@@ -204,7 +215,7 @@ export class ToolRegistry {
     { id: "eraser", label: "Eraser", items: ["eraser"] },
     { id: "shapes", label: "Shapes", items: ["rect", "ellipse", "shape", "line", "arrow"] },
     { id: "text", label: "Text", items: ["text"] },
-    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "pdf", "trace", "voice"] },
+    { id: "insert", label: "Insert", items: ["equation", "graph", "numberline", "coordgrid", "kanban", "mindmap", "code", "lab", "stencils", "frame", "media", "pdf", "trace", "voice", "lecture"] },
   ];
 
   private readonly byId = new Map(TOOLS.map((t) => [t.id, t] as const));

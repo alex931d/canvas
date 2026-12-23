@@ -1,4 +1,5 @@
 import { kanbanLayout, kanbanMinWidth, resetKanbanLayouts } from "./kanban";
+import { simBadge } from "@/lib/sim/draw";
 import { codeHeight } from "./code-render";
 import {
   FONT_FAMILIES,
@@ -163,6 +164,11 @@ export function elementBox(el: CanvasElement): Rect {
       return normalizeRect(el.x, el.y, el.w, el.h);
     case "text": {
       const m = measureText(el);
+      // A play chip for a moment in a recording sits to the left of the text.
+      if (el.cue) {
+        const left = el.x - el.fontSize * CUE_SPAN;
+        return { x: left, y: el.y, w: m.w + (el.x - left), h: m.h };
+      }
       return { x: el.x, y: el.y, w: m.w, h: m.h };
     }
     case "image":
@@ -178,6 +184,11 @@ export function elementBox(el: CanvasElement): Rect {
     case "code":
     case "lab":
       return { x: el.x, y: el.y, w: el.w, h: el.h };
+    case "sim": {
+      // The box and the badge above it.
+      const b = simBadge(el);
+      return { x: el.x, y: b.y, w: el.w, h: el.y + el.h - b.y };
+    }
     case "kanban": {
       const l = kanbanLayout(el);
       return { x: el.x, y: el.y, w: l.w, h: l.h };
@@ -185,9 +196,21 @@ export function elementBox(el: CanvasElement): Rect {
   }
 }
 
+/** How far left of a cued text its play chip reaches, per unit of font size. */
+const CUE_SPAN = 1.15;
+
+/** A cued text's play chip: a circle left of its first line (src/lib/lecture). */
+export function cueButton(el: Pick<TextElement, "x" | "y" | "fontSize">): { cx: number; cy: number; r: number } {
+  const lh = el.fontSize * TEXT_LINE_HEIGHT;
+  return { cx: el.x - el.fontSize * 0.62, cy: el.y + lh / 2, r: el.fontSize * 0.42 };
+}
+
 /** Elements drawn as a box: no stroke width around them. */
-const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "voice", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code", "lab"]);
-type Boxed = Extract<CanvasElement, { type: "text" | "image" | "gif" | "video" | "voice" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" | "lab" }>;
+const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "voice", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code", "lab", "sim"]);
+type Boxed = Extract<
+  CanvasElement,
+  { type: "text" | "image" | "gif" | "video" | "voice" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" | "lab" | "sim" }
+>;
 const isBoxed = (el: CanvasElement): el is Boxed => BOXED.has(el.type);
 
 /** Visual bounds including stroke width; used for culling and selection. */
@@ -265,6 +288,12 @@ export function hitTest(el: CanvasElement, p: Point, tol: number): boolean {
     case "code":
     case "lab":
       return pointInRect(p, padRect(elementBox(el), tol));
+    case "sim": {
+      // Its badge and its edge: the sketch under it stays clickable.
+      if (pointInRect(p, padRect(simBadge(el), tol))) return true;
+      const r = { x: el.x, y: el.y, w: el.w, h: el.h };
+      return pointInRect(p, padRect(r, tol)) && !pointInRect(p, padRect(r, -tol));
+    }
     case "frame": {
       // Only its edge: what's drawn inside a frame stays clickable. (Its title is hit in the board.)
       const r = elementBox(el);
@@ -395,6 +424,11 @@ export function scaleElement<T extends CanvasElement>(el: T, from: Rect, to: Rec
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(40, r1(el.w * sx)), h: Math.max(40, r1(el.h * sy)) };
     case "lab":
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(80, r1(el.w * sx)), h: Math.max(60, r1(el.h * sy)) };
+    case "sim": {
+      // The box is scaled from its own corner (its badge sits above it).
+      const r = normalizeRect(el.x, el.y, el.w, el.h);
+      return { ...el, x: mx(r.x), y: my(r.y), w: Math.max(20, r1(r.w * sx)), h: Math.max(20, r1(r.h * sy)) };
+    }
     case "flashcard":
     case "mindmap":
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(40, r1(el.w * sx)), h: Math.max(30, r1(el.h * sy)) };

@@ -59,6 +59,51 @@ let scripted = { answers: {}, extra: null };
 // (for that model, or any) are 503 "high demand", like an overloaded provider.
 let busy = { times: 0, model: null };
 
+// Sketch to simulation: the next diagram read (undefined: the default circuit; null: "neither").
+let simScript = { model: undefined };
+const DEFAULT_CIRCUIT = {
+  kind: "circuit",
+  parts: [
+    { id: "B1", kind: "battery", label: "", value: 6, a: "n1", b: "n2", x: 0.15, y: 0.5 },
+    { id: "S1", kind: "switch", label: "", closed: true, a: "n2", b: "n3", x: 0.5, y: 0.12 },
+    { id: "L1", kind: "bulb", label: "", value: 4, a: "n3", b: "n4", x: 0.85, y: 0.5 },
+    { id: "R1", kind: "resistor", label: "R1", value: 8, a: "n4", b: "n1", x: 0.5, y: 0.88 },
+  ],
+};
+// Lecture to board: what's "said", and the notes made from it.
+const LECTURE_LINES = [
+  "Today we're looking at waves and how they carry energy.",
+  "A wave carries energy from place to place, but not matter.",
+  "The amplitude is the biggest distance from the rest position.",
+  "Transverse waves wiggle across, longitudinal waves squash along.",
+  "Now the wave equation: speed equals frequency times wavelength.",
+  "So v equals f lambda, and we can rearrange it to find any one of them.",
+];
+let transcribed = 0;
+function lecturePlan(user) {
+  const times = [...user.matchAll(/^\[(\d+):(\d\d)\]/gm)].map((m) => Number(m[1]) * 60 + Number(m[2]));
+  const mid = times[Math.floor(times.length / 2)] ?? 0;
+  return {
+    title: /about: (.*)/.exec(user)?.[1]?.trim() || "Waves",
+    summary: "What waves are, how they're described, and the wave equation.",
+    topics: [
+      {
+        title: "What a wave is",
+        start: times[0] ?? 0,
+        points: ["A wave carries energy, not matter", "Transverse and longitudinal waves"],
+        equations: [],
+        terms: [{ term: "Amplitude", meaning: "The biggest distance from rest", at: times[2] ?? 0 }],
+      },
+      { title: "The wave equation", start: mid, points: ["Speed is frequency times wavelength", "Rearrange it to find any one of them"], equations: [{ latex: "v = f\\lambda", note: "the wave equation", at: mid }], terms: [] },
+    ],
+    cards: [
+      { front: "What does a wave carry?", back: "Energy, not matter", at: times[1] ?? 0 },
+      { front: "What is amplitude?", back: "The biggest distance from rest", at: times[2] ?? 0 },
+      { front: "Write the wave equation", back: "v = fλ", at: mid },
+    ],
+  };
+}
+
 // POST /__test/chat {"reply": "...", "delay": 2400}: what the AI chat answers,
 // for recording the feature videos. "{}" goes back to the test answer.
 let chatScript = { reply: null, delay: 1200 };
@@ -207,6 +252,38 @@ createServer((req, res) => {
     });
     return;
   }
+  // POST /__test/simulate {"model": {...} | null}: what Sketch to simulation reads next (default: a circuit).
+  if (req.method === "POST" && req.url === "/__test/simulate") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      simScript = { model: undefined, ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+    return;
+  }
+  // Speech to text (src/lib/ai/lecture.ts): a line every 15 s of the WAV piece, from the lecture script.
+  if (req.method === "POST" && req.url?.endsWith("/audio/transcriptions")) {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const buf = Buffer.concat(chunks);
+      const riff = buf.indexOf("RIFF");
+      const bytes = riff >= 0 ? buf.readUInt32LE(riff + 40) : 0;
+      const seconds = bytes / 32000;
+      const model = /name="model"\r\n\r\n([^\r]*)/.exec(buf.toString("latin1"))?.[1] ?? null;
+      appendFileSync("/tmp/mock-ai-transcribe.log", `${JSON.stringify({ at: Date.now(), seconds, model, auth: req.headers.authorization ?? null })}\n`);
+      const segments = [];
+      for (let t = 0; t < seconds; t += 15) {
+        segments.push({ start: t, end: Math.min(seconds, t + 14), text: LECTURE_LINES[transcribed++ % LECTURE_LINES.length] });
+      }
+      setTimeout(() => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ text: segments.map((x) => x.text).join(" "), segments }));
+      }, 300);
+    });
+    return;
+  }
   if (req.method !== "POST" || !req.url?.endsWith("/chat/completions")) {
     res.writeHead(404).end();
     return;
@@ -293,6 +370,32 @@ createServer((req, res) => {
       }
     } catch {
       /* not the chat */
+    }
+    // Lecture notes and diagram reading (src/lib/ai/lecture.ts, src/lib/ai/simulate.ts).
+    try {
+      const json = JSON.parse(body);
+      const system = String(json.messages?.[0]?.content ?? "");
+      const last = json.messages[json.messages.length - 1];
+      const parts = Array.isArray(last.content) ? last.content : [{ type: "text", text: last.content }];
+      const user = parts.find((p) => p.type === "text")?.text ?? "";
+      let reply = null;
+      if (/You turn a lecture's transcript into study notes/.test(system)) {
+        writeFileSync("/tmp/mock-ai-lecture.json", JSON.stringify({ user }));
+        reply = lecturePlan(user);
+      } else if (/hand-drawn diagram on Studiables so it can be turned into a live simulation/.test(system)) {
+        const picture = parts.find((p) => p.type === "image_url")?.image_url?.url ?? "";
+        writeFileSync("/tmp/mock-ai-sim.json", JSON.stringify({ bytes: picture.length, png: picture.startsWith("data:image/png;base64,") }));
+        reply = simScript.model === undefined ? DEFAULT_CIRCUIT : simScript.model === null ? { kind: "none" } : simScript.model;
+      }
+      if (reply) {
+        setTimeout(() => {
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ choices: [{ message: { role: "assistant", content: JSON.stringify(reply) } }] }));
+        }, 300);
+        return;
+      }
+    } catch {
+      /* not one of these */
     }
     // Reading handwriting for search, in the background (src/lib/ai/read-board.ts): logged on its own.
     try {

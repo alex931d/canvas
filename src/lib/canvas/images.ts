@@ -533,6 +533,16 @@ export class AssetCache {
     };
   };
 
+  /** Play a video or recording from `seconds` in (a lecture's topic). */
+  playFrom(el: MediaElement, seconds: number) {
+    if (el.type !== "video" && el.type !== "voice") return;
+    const p = this.video(el.assetId);
+    if (!p) return;
+    p.seek(seconds);
+    if (!p.getState().playing) p.toggle();
+    this.onChange();
+  }
+
   /** Play or pause a GIF, video or voice note. */
   toggle(el: MediaElement) {
     if (el.type === "video" || el.type === "voice") this.video(el.assetId)?.toggle();
