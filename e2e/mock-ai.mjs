@@ -59,6 +59,10 @@ let scripted = { answers: {}, extra: null };
 // (for that model, or any) are 503 "high demand", like an overloaded provider.
 let busy = { times: 0, model: null };
 
+// Lecture to board: pieces in flight (to see them go at once), and failures to make on purpose:
+// "soft" ones (a server error, tried again) and "hard" ones after `failAfter` pieces succeed.
+let lectureActive = 0;
+let lectureScript = { soft: 0, failAfter: null };
 // Sketch to simulation: the next diagram read (undefined: the default circuit; null: "neither").
 let simScript = { model: undefined };
 const DEFAULT_CIRCUIT = {
@@ -262,25 +266,53 @@ createServer((req, res) => {
     });
     return;
   }
+  // POST /__test/lecture {"soft": n, "failAfter": n | null}: lecture transcription failures.
+  if (req.method === "POST" && req.url === "/__test/lecture") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      lectureScript = { soft: 0, failAfter: null, ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+    return;
+  }
   // Speech to text (src/lib/ai/lecture.ts): a line every 15 s of the WAV piece, from the lecture script.
   if (req.method === "POST" && req.url?.endsWith("/audio/transcriptions")) {
     const chunks = [];
+    lectureActive++;
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
+      if (lectureScript.soft > 0) {
+        lectureScript.soft--;
+        appendFileSync("/tmp/mock-ai-transcribe.log", `${JSON.stringify({ at: Date.now(), failed: "soft" })}\n`);
+        setTimeout(() => {
+          lectureActive--;
+          res.writeHead(500, { "Content-Type": "application/json" }).end(JSON.stringify({ error: { message: "busy" } }));
+        }, 100);
+        return;
+      }
+      if (lectureScript.failAfter !== null && lectureScript.failAfter <= 0) {
+        appendFileSync("/tmp/mock-ai-transcribe.log", `${JSON.stringify({ at: Date.now(), failed: "hard" })}\n`);
+        lectureActive--;
+        res.writeHead(401, { "Content-Type": "application/json" }).end(JSON.stringify({ error: { message: "bad key" } }));
+        return;
+      }
+      if (lectureScript.failAfter !== null) lectureScript.failAfter--;
       const buf = Buffer.concat(chunks);
       const riff = buf.indexOf("RIFF");
       const bytes = riff >= 0 ? buf.readUInt32LE(riff + 40) : 0;
       const seconds = bytes / 32000;
       const model = /name="model"\r\n\r\n([^\r]*)/.exec(buf.toString("latin1"))?.[1] ?? null;
-      appendFileSync("/tmp/mock-ai-transcribe.log", `${JSON.stringify({ at: Date.now(), seconds, model, auth: req.headers.authorization ?? null })}\n`);
+      appendFileSync("/tmp/mock-ai-transcribe.log", `${JSON.stringify({ at: Date.now(), seconds, model, active: lectureActive, auth: req.headers.authorization ?? null })}\n`);
       const segments = [];
       for (let t = 0; t < seconds; t += 15) {
         segments.push({ start: t, end: Math.min(seconds, t + 14), text: LECTURE_LINES[transcribed++ % LECTURE_LINES.length] });
       }
       setTimeout(() => {
+        lectureActive--;
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ text: segments.map((x) => x.text).join(" "), segments }));
-      }, 300);
+      }, 600);
     });
     return;
   }
@@ -382,9 +414,10 @@ createServer((req, res) => {
       if (/You turn a lecture's transcript into study notes/.test(system)) {
         writeFileSync("/tmp/mock-ai-lecture.json", JSON.stringify({ user }));
         reply = lecturePlan(user);
-      } else if (/hand-drawn diagram on Studiables so it can be turned into a live simulation/.test(system)) {
+      } else if (/hand-drawn physics diagram on Studiables so it can be turned into a live simulation/.test(system)) {
         const picture = parts.find((p) => p.type === "image_url")?.image_url?.url ?? "";
         writeFileSync("/tmp/mock-ai-sim.json", JSON.stringify({ bytes: picture.length, png: picture.startsWith("data:image/png;base64,") }));
+        appendFileSync("/tmp/mock-ai-sim.log", `${Date.now()}\n`);
         reply = simScript.model === undefined ? DEFAULT_CIRCUIT : simScript.model === null ? { kind: "none" } : simScript.model;
       }
       if (reply) {

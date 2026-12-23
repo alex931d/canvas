@@ -4,7 +4,14 @@
 //   npx tsx e2e/test-ai-features-unit.ts
 import { solveCircuit } from "../src/lib/sim/circuit";
 import { directionWord, motionAt, solveForces } from "../src/lib/sim/forces";
-import { si, type CircuitModel, type ForcesModel } from "../src/lib/sim/model";
+import { si, simModelSchema, type CircuitModel, type ForcesModel, type OpticsModel, type PendulumModel, type ProjectileModel, type SlopeModel, type SpringModel } from "../src/lib/sim/model";
+import { pendulumAt, projectileAt, solvePendulum, solveProjectile, solveSlope, solveSpring } from "../src/lib/sim/mechanics";
+import { imageWords, solveOptics } from "../src/lib/sim/optics";
+import { guessRight, readSim } from "../src/lib/sim/readings";
+import { mergeRead, noteEdit } from "../src/lib/sim/merge";
+import { GiveUp, RetryAfter, allSegments, piecesLeft, pool, withRetries } from "../src/lib/lecture/saved";
+import { keepTranscript } from "../src/lib/lecture/layout";
+import { lineAt } from "../src/components/editor/transcript-panel";
 import { chunkSamples, encodeWav } from "../src/lib/lecture/audio";
 import { lectureLayout, lectureMindmap, transcriptText, type LecturePlan } from "../src/lib/lecture/layout";
 import { run as runOrbit } from "../src/lib/mindmap/orbit";
@@ -144,6 +151,100 @@ check(
     directionWord(null) === "balanced",
 );
 
+// ---------------------------------------------------------------- slopes
+
+const slope = (angle: number, mu: number, mass = 2): SlopeModel => ({ kind: "slope", angle, mass, mu, length: 2, low: { x: 0.9, y: 0.9 }, high: { x: 0.1, y: 0.3 }, block: { x: 0.5, y: 0.6 } });
+const sl = solveSlope(slope(30, 0));
+check("smooth 30° slope: a = g sin 30° = 4.9 m/s²", near(sl.accel, 4.9) && sl.slides);
+check("weight 19.6 N; normal reaction W cos 30° = 17.0 N", near(sl.weight, 19.6) && near(sl.normal, 19.6 * Math.cos(Math.PI / 6)));
+check("2 m from rest: t = √(2s/a) ≈ 0.904 s", near(sl.time!, Math.sqrt(4 / 4.9)));
+const rough = solveSlope(slope(30, 0.2));
+check("μ = 0.2: a = g(sin 30° − 0.2 cos 30°) ≈ 3.20 m/s²", near(rough.accel, 9.8 * (0.5 - 0.2 * Math.cos(Math.PI / 6))), `${rough.accel}`);
+const stuck = solveSlope(slope(20, 0.5));
+check("μ = 0.5 holds a 20° slope: it stays, friction = W sin 20°", !stuck.slides && stuck.accel === 0 && near(stuck.friction, stuck.along) && stuck.time === null);
+
+// ---------------------------------------------------------------- projectiles
+
+const throwIt = (speed: number, angle: number, height = 0): ProjectileModel => ({ kind: "projectile", speed, angle, height, launch: { x: 0.1, y: 0.8 } });
+const p45 = solveProjectile(throwIt(10, 45));
+check("10 m/s at 45° from the ground: range v²/g = 10.2 m", near(p45.range, 100 / 9.8, 1e-6));
+check("time in the air 2u sin θ / g = 1.44 s", near(p45.time, (2 * 10 * Math.sin(Math.PI / 4)) / 9.8));
+check("highest point u² sin² θ / 2g = 2.55 m", near(p45.peak, (100 * 0.5) / (2 * 9.8)));
+const cliff = solveProjectile(throwIt(5, 0, 20));
+check("thrown level off a 20 m cliff: falls for √(2h/g) = 2.02 s, lands 10.1 m out", near(cliff.time, Math.sqrt(40 / 9.8)) && near(cliff.range, 5 * Math.sqrt(40 / 9.8)));
+check("it's on the ground when it lands, and at the top half way (from the ground)", near(projectileAt(throwIt(10, 45), p45, p45.time).y, 0, 1e-6) && near(projectileAt(throwIt(10, 45), p45, p45.time / 2).y, p45.peak));
+
+// ---------------------------------------------------------------- springs and pendulums
+
+const spring: SpringModel = { kind: "spring", k: 40, mass: 0.4, amplitude: 0.05, anchor: { x: 0.5, y: 0.1 }, end: { x: 0.5, y: 0.7 } };
+const sp = solveSpring(spring);
+check("spring: T = 2π√(m/k) = 2π√0.01 = 0.628 s", near(sp.period, 2 * Math.PI * 0.1));
+check("it stretches mg/k = 9.8 cm holding still", near(sp.stretch, 0.098));
+check("fastest Aω = 0.05 × 10 = 0.5 m/s", near(sp.maxSpeed, 0.5));
+const pend: PendulumModel = { kind: "pendulum", length: 1, angle: 10, mass: 0.2, pivot: { x: 0.5, y: 0.1 }, bob: { x: 0.6, y: 0.8 } };
+const pe = solvePendulum(pend);
+check("1 m pendulum: T ≈ 2π√(1/9.8) = 2.01 s", near(pe.simple, 2 * Math.PI * Math.sqrt(1 / 9.8)) && pe.period > pe.simple && pe.period < pe.simple * 1.003);
+check("a wide swing takes longer (60°: about 7% more)", (() => {
+  const wide = solvePendulum({ ...pend, angle: 60 });
+  return wide.period / wide.simple > 1.065 && wide.period / wide.simple < 1.08;
+})());
+check("it starts at its full swing and is straight down a quarter of the way through", near(pendulumAt(pend, pe, 0), 10) && Math.abs(pendulumAt(pend, pe, pe.period / 4)) < 1e-9);
+
+// ---------------------------------------------------------------- lenses and mirrors
+
+const lens = (device: OpticsModel["device"], focal: number, distance: number): OpticsModel => ({ kind: "optics", device, focal, distance, height: 2, axis: 0.5, lens: 0.6, object: 0.2 });
+const far = solveOptics(lens("convex lens", 10, 30));
+check("convex f = 10, object at 30: image at 15 cm, real", far.ok && near(far.v, 15) && far.real);
+check("upside down, half size", far.ok && near(far.m, -0.5) && !far.upright && !far.bigger && imageWords(far) === "real, upside down and smaller");
+const magnifier = solveOptics(lens("convex lens", 10, 5));
+check("inside the focal length: a virtual, upright, bigger image at −10 cm (a magnifying glass)", magnifier.ok && near(magnifier.v, -10) && !magnifier.real && magnifier.upright && near(magnifier.m, 2));
+const diverging = solveOptics(lens("concave lens", 10, 10));
+check("concave lens: always virtual, upright and smaller (−5 cm, ×0.5)", diverging.ok && near(diverging.v, -5) && !diverging.real && near(diverging.m, 0.5));
+const mirror = solveOptics(lens("concave mirror", 10, 20));
+check("concave mirror at 2f: real image at 2f, same size, upside down", mirror.ok && near(mirror.v, 20) && near(mirror.m, -1) && imageWords(mirror) === "real, upside down and the same size");
+check("an object at the focus makes no image", !solveOptics(lens("convex lens", 10, 10)).ok);
+
+// ---------------------------------------------------------------- working and predictions
+
+const seriesRead = readSim(series);
+const total = seriesRead.readings.find((r) => r.id === "B.I")!;
+check("the circuit's working adds the series resistances", total.working[0] === "In series the resistances add: R = 10 Ω + 20 Ω = 30 Ω" && total.working[1] === "I = V ÷ R = 6 V ÷ 30 Ω = 0.2 A", total.working.join(" / "));
+check("each resistor shows V = IR", seriesRead.readings.find((r) => r.id === "R2.V")?.working[0] === "V = IR = 0.2 A × 20 Ω = 4 V");
+const parallelRead = readSim(parallel);
+check("a parallel circuit works back from V ÷ I instead", parallelRead.readings[0].working[0].startsWith("The whole circuit acts like R = V ÷ I"));
+const forceRead = readSim(pushed);
+check("forces: the resultant's working is Pythagoras", forceRead.readings.find((r) => r.id === "resultant")?.working[0] === "R = √(across² + up²) = √(6² + 0²) = 6 N");
+check("and a = F ÷ m", forceRead.readings.find((r) => r.id === "accel")?.working[0] === "a = F ÷ m = 6 N ÷ 2 kg = 3 m/s²");
+check("the slope explains why it stays", readSim(slope(20, 0.5)).readings.find((r) => r.id === "friction")!.working[1].includes("holds") || readSim(slope(20, 0.5)).readings.find((r) => r.id === "friction")!.working[1].includes("stays"));
+check("a lens's working uses 1/f = 1/u + 1/v", readSim(lens("convex lens", 10, 30)).readings.find((r) => r.id === "v")!.working[0].startsWith("1/f = 1/u + 1/v"));
+check("every kind has readings to predict", [series, pushed, slope(30, 0), throwIt(10, 45), spring, pend, lens("convex lens", 10, 30)].every((m) => readSim(m).readings.some((r) => r.predict)));
+const r02 = total;
+check("a guess within 5% is right", guessRight(0.21, r02) && guessRight(0.19, r02) && !guessRight(0.22, r02) && !guessRight(NaN, r02));
+check("every new kind passes the schema", [slope(30, 0.2), throwIt(10, 45), spring, pend, lens("convex mirror", 5, 8)].every((m) => simModelSchema.safeParse(m).success));
+
+// ---------------------------------------------------------------- re-reading keeps your changes
+
+const edited = noteEdit({ ...series, parts: series.parts.map((p) => (p.id === "R1" ? { ...p, value: 50 } : p)) }, "R1.value");
+check("a change is noted once", noteEdit(edited, "R1.value").edited!.length === 1);
+// The AI reads it again with new ids and a bulb added; R1 is drawn in about the same place.
+const reread: CircuitModel = {
+  kind: "circuit",
+  parts: [
+    { ...part("P1", "battery", "a", "b", 6), x: 0.5, y: 0.5 },
+    { ...part("P2", "resistor", "b", "c", 10), x: 0.52, y: 0.48 },
+    { ...part("P3", "resistor", "c", "d", 20), x: 0.9, y: 0.9 },
+    { ...part("P4", "bulb", "d", "a", 4), x: 0.1, y: 0.1 },
+  ],
+};
+const merged = mergeRead(edited, reread) as CircuitModel;
+check("re-reading keeps the 50 Ω you typed for the resistor drawn there", merged.parts.find((p) => p.id === "P2")?.value === 50 && merged.edited?.[0] === "P2.value", JSON.stringify(merged.parts.map((p) => [p.id, p.value])));
+check("and takes the rest (and the new bulb) from the drawing", merged.parts.find((p) => p.id === "P3")?.value === 20 && merged.parts.some((p) => p.kind === "bulb"));
+check("nothing changed by hand: the new reading as it is", mergeRead(series, reread) === reread);
+const slopeEdited = noteEdit({ ...slope(30, 0.2), mu: 0.4 }, "mu");
+const slopeAgain = mergeRead(slopeEdited, slope(35, 0.1)) as SlopeModel;
+check("a slope keeps the friction you set, and takes the new angle", slopeAgain.mu === 0.4 && slopeAgain.angle === 35);
+check("a different kind of diagram starts fresh", mergeRead(slopeEdited, throwIt(5, 10)).kind === "projectile");
+
 // ---------------------------------------------------------------- numbers with units
 
 check("0.2 A", si(0.2, "A") === "200 mA", si(0.2, "A"));
@@ -270,5 +371,81 @@ check(
   })(),
 );
 
-console.log(`ai features: ${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+// ---------------------------------------------------------------- faster and safer transcription
+
+const asyncChecks = (async () => {
+  // At most three at once.
+  let running = 0;
+  let most = 0;
+  const done: number[] = [];
+  await pool([0, 1, 2, 3, 4, 5, 6], 3, async (i) => {
+    running++;
+    most = Math.max(most, running);
+    await new Promise((r) => setTimeout(r, 5 + (i % 3) * 3));
+    done.push(i);
+    running--;
+  });
+  check("pieces go three at a time", most === 3 && done.length === 7);
+  // The first error stops new ones and comes out at the end.
+  const started: number[] = [];
+  const err = await pool([0, 1, 2, 3, 4, 5], 2, async (i) => {
+    started.push(i);
+    await new Promise((r) => setTimeout(r, 2));
+    if (i === 1) throw new Error("boom");
+  }).catch((e) => e);
+  check("a failure stops new pieces starting, and is reported", err instanceof Error && err.message === "boom" && started.length < 6, started.join(","));
+  // Retries: a dropped connection is tried again, waiting longer each time.
+  const waits: number[] = [];
+  let tries = 0;
+  const got = await withRetries(
+    async () => {
+      if (++tries < 3) throw new TypeError("network");
+      return "ok";
+    },
+    { wait: async (ms) => void waits.push(ms) },
+  );
+  check("a dropped connection is tried again, backing off", got === "ok" && tries === 3 && waits.join(",") === "1500,3000");
+  const waited: number[] = [];
+  let busy = 0;
+  await withRetries(
+    async () => {
+      if (++busy < 2) throw new RetryAfter("busy", 7000);
+      return 1;
+    },
+    { wait: async (ms) => void waited.push(ms) },
+  );
+  check("'too many requests' waits as long as it asks", waited.join(",") === "7000");
+  let refused = 0;
+  const gaveUp = await withRetries(
+    async () => {
+      refused++;
+      throw new GiveUp("bad key");
+    },
+    { wait: async () => {} },
+  ).catch((e) => e);
+  check("a problem retrying won't fix isn't retried", gaveUp instanceof GiveUp && refused === 1);
+  let always = 0;
+  await withRetries(
+    async () => {
+      always++;
+      throw new Error("down");
+    },
+    { wait: async () => {}, tries: 4 },
+  ).catch(() => {});
+  check("it gives up after four tries", always === 4);
+})();
+const job = { key: "k", name: "n", savedAt: 0, total: 4, pieces: { 0: [{ start: 0, end: 1, text: "a" }], 2: [{ start: 600, end: 601, text: "c" }] } };
+check("carrying on sends only the pieces not written down", piecesLeft(job, 4).join(",") === "1,3" && piecesLeft(null, 2).join(",") === "0,1");
+check("pieces come back together in order", allSegments({ ...job, pieces: { 2: [{ start: 600, end: 601, text: "c" }], 0: [{ start: 0, end: 1, text: "a" }] } }).map((x) => x.text).join("") === "ac");
+
+// ---------------------------------------------------------------- the transcript panel
+
+const kept = keepTranscript([{ start: 1.234, end: 0.5, text: "  hello  " }]);
+check("a kept transcript is tidied", kept[0].start === 1.2 && kept[0].end === 1.2 && kept[0].text === "hello");
+const lines = [{ start: 0 }, { start: 4 }, { start: 9 }];
+check("the line playing is the last one started", lineAt(lines, 0) === 0 && lineAt(lines, 5) === 1 && lineAt(lines, 30) === 2 && lineAt([], 3) === -1);
+
+void asyncChecks.then(() => {
+  console.log(`ai features: ${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+});

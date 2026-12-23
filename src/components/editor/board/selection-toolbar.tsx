@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2, Zap } from "lucide-react";
+import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, ScrollText, Sigma, Sparkles, Trash2, Zap } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/kit";
 import { FRAME_PAPERS, PAPER_LABELS, type FramePaper } from "@/lib/canvas/paper";
@@ -38,6 +38,7 @@ export function SelectionToolbar({
   align,
   onSimulate,
   simulateBusy = false,
+  onTranscript,
   pageLock,
   toMathsBusy = false,
   onAskAi,
@@ -57,7 +58,8 @@ export function SelectionToolbar({
   onDuplicate,
   onDelete,
 }: {
-  position: { left: number; top: number };
+  /** Where the bar goes: its top edge, or its bottom edge when `above`. */
+  position: { left: number; top: number; above?: boolean };
   selected: readonly string[];
   /** The selected element, when there's exactly one. */
   single: CanvasElement | null;
@@ -89,6 +91,8 @@ export function SelectionToolbar({
   /** Turn a hand-drawn circuit or force diagram into a live simulation. */
   onSimulate?: () => void;
   simulateBusy?: boolean;
+  /** Open a recording's transcript. */
+  onTranscript?: () => void;
   /** Lock a picture in place under the ink, or unlock a frame's pages. */
   pageLock?: { locked: boolean; toggle: () => void } | null;
   toMathsBusy?: boolean;
@@ -148,6 +152,8 @@ export function SelectionToolbar({
     const left = position.left - w / 2;
     const fits = Math.min(Math.max(left, 8), Math.max(8, box.clientWidth - w - 8));
     bar.style.marginLeft = `${Math.round(fits - left)}px`;
+    // Above the selection: the bar's bottom edge sits at `top`, however many rows it wraps onto.
+    bar.style.marginTop = position.above ? `${-bar.offsetHeight}px` : "0px";
   });
   const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (
@@ -156,7 +162,7 @@ export function SelectionToolbar({
       role="toolbar"
       aria-label="Selection"
       className="absolute z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border bg-card p-1 shadow-float"
-      style={position}
+      style={{ left: position.left, top: position.top }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* A mind map has its own AI (in its editor): no math check or chat about it. */}
@@ -376,6 +382,11 @@ export function SelectionToolbar({
       ) : null}
 
       {images && (el?.type === "gif" || el?.type === "video" || el?.type === "voice") ? <MediaControls el={el} cache={images} /> : null}
+      {onTranscript && (el?.type === "video" || el?.type === "voice") && el.transcript?.length ? (
+        <Button size="sm" variant="ghost" onClick={onTranscript} title="What was said, line by line" data-testid="open-transcript">
+          <ScrollText /> Transcript
+        </Button>
+      ) : null}
 
       {selected.length > 0 && !readOnly ? (
         <>

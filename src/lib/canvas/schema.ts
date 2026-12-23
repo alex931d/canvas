@@ -270,8 +270,14 @@ export const gifElementSchema = imageElementSchema.extend({
 });
 
 /** A video file (MP4, WebM or QuickTime). Playback is per viewer, not shared. */
+/** What was said in a recording, with times (Lecture to board's transcript panel). */
+export const transcriptSchema = z
+  .array(z.object({ start: z.number().min(0).max(4 * 3600), end: z.number().min(0).max(4 * 3600), text: z.string().max(2000) }))
+  .max(8000);
+
 export const videoElementSchema = imageElementSchema.extend({
   type: z.literal("video"),
+  transcript: transcriptSchema.optional(),
 });
 
 /** The longest voice note, in seconds. */
@@ -292,6 +298,7 @@ export const voiceElementSchema = imageElementSchema.extend({
   duration: z.number().min(0).max(MAX_LECTURE_SECONDS + 5),
   recordedAt: z.number().int().positive().optional(),
   color,
+  transcript: transcriptSchema.optional(),
 });
 
 export const kanbanCardSchema = z.object({
@@ -441,6 +448,10 @@ export const simElementSchema = z.object({
   w: z.number().min(20).max(1e6),
   h: z.number().min(20).max(1e6),
   model: simModelSchema,
+  /** Predict first: the results stay hidden (as ?) until it's turned off. */
+  predict: z.boolean().optional(),
+  /** Read the sketch again when it changes (on unless false). */
+  auto: z.boolean().optional(),
 });
 
 export const labElementSchema = z.object({

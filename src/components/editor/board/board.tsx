@@ -162,14 +162,19 @@ import { alignOffsets, distributeOffsets, snapBox, type Align, type GapMark, typ
 import { fillArea, ringsToWorld } from "@/lib/canvas/fill";
 import { mirrorCopies, SYMMETRY_LABELS } from "@/lib/canvas/symmetry";
 import type { SimModel } from "@/lib/sim/model";
-import { lectureLayout, type LectureMedia, type LecturePlan } from "@/lib/lecture/layout";
-import { baseMime } from "@/lib/canvas/schema";
+import { mergeRead } from "@/lib/sim/merge";
+import { anyPlaying, isRereading, onSimPlay, setRereading } from "@/lib/sim/play";
+import { lectureLayout, type LectureMedia, type LecturePlan, type Segment } from "@/lib/lecture/layout";
+import { baseMime, type SimElement } from "@/lib/canvas/schema";
 
 /** Is a point on a cued text's play chip (with room for a finger)? */
 function onCue(el: TextElement, p: Point, tol = 0) {
   const b = cueButton(el);
   return (p.x - b.cx) ** 2 + (p.y - b.cy) ** 2 <= (b.r + tol) ** 2;
 }
+
+/** How long after the last change to a simulation's sketch it's read again. */
+const SIM_REREAD_MS = 2500;
 
 /** What can be read as a diagram: ink, lines, shapes and stencils. */
 const SKETCHY = new Set<string>(["stroke", "line", "rect", "ellipse"]);
@@ -244,7 +249,7 @@ export function Board({
   background,
   paper,
   onPaperChange,
-  dispatch,
+  dispatch: dispatchProp,
   tool,
   setTool,
   style,
@@ -297,6 +302,7 @@ export function Board({
   onSimulate,
   onOpenSim,
   onLecture,
+  onOpenTranscript,
   ref,
 }: {
   drawingId: string;
@@ -367,6 +373,8 @@ export function Board({
   onOpenSim?: (id: string) => void;
   /** The Lecture to board key. */
   onLecture?: () => void;
+  /** Open a recording's transcript panel. */
+  onOpenTranscript?: (id: string) => void;
   /** What the placing layer (commentMode) says to screen readers. */
   placeLabel?: string;
   /** Pinning comments: a click anywhere on the board calls onCommentAt there instead of using the tool. */
@@ -473,6 +481,15 @@ export function Board({
     };
   }, []);
   const overridesRef = useRef<Map<string, CanvasElement> | null>(null);
+  /** When this tab last changed the board itself (a simulation re-reads only for its own user's drawing). */
+  const localEditAt = useRef(0);
+  const dispatch = useCallback(
+    (action: HistoryAction) => {
+      localEditAt.current = performance.now();
+      dispatchProp(action);
+    },
+    [dispatchProp],
+  );
   /** Laser trails (yours and other people's) and this tab's spotlight (pointer-fx.ts). */
   const [laser] = useState(() => new LaserTrails());
   const [spot, setSpotState] = useState<Spot | null>(null);
@@ -1343,6 +1360,76 @@ export function Board({
     }
   };
 
+  // ---------------------------------------------- simulations follow their sketch
+
+  /** The sketch in a box: ink, lines and shapes touching it. */
+  const sketchIn = (box: Rect, list: readonly CanvasElement[]) =>
+    list.filter((e) => SKETCHY.has(e.type) && !(e.type === "stroke" && e.fill) && rectsIntersect(elementBounds(e), box));
+  /** What the sketch in a box is: which pieces, where. A change means it's been drawn on. */
+  const sketchKey = (box: Rect, list: readonly CanvasElement[]) =>
+    sketchIn(box, list)
+      .map((e) => {
+        const b = elementBounds(e);
+        // Relative to the box: moving the sketch and its simulation together isn't a change.
+        return `${e.id}:${Math.round(b.x - box.x)},${Math.round(b.y - box.y)},${Math.round(b.w)},${Math.round(b.h)}`;
+      })
+      .join("|");
+  const simBox = (el: { x: number; y: number; w: number; h: number }) => ({ x: el.x, y: el.y, w: el.w, h: el.h });
+  const simSeenRef = useRef(new Map<string, string>());
+  const simTimersRef = useRef(new Map<string, number>());
+  useEffect(() => () => simTimersRef.current.forEach((t) => clearTimeout(t)), []);
+
+  /** Read a simulation's sketch again, keeping what the student changed; the box follows the sketch. */
+  const rereadSim = async (id: string) => {
+    const sim = elementsRef.current.find((e): e is SimElement => e.id === id && e.type === "sim");
+    if (!sim || !onSimulate || readOnly || isRereading(id)) return;
+    if (mathCheckLocked) return void onLocked?.("math-check");
+    const parts = sketchIn(simBox(sim), elementsRef.current);
+    const box = unionRects(parts.map(elementBounds));
+    if (!box) return;
+    const region = padRect(box, Math.max(16, Math.min(box.w, box.h) * 0.06));
+    const image = mathCheckImage(parts, propsRef.current.background, region, null, pictureEnv());
+    setRereading(id, true);
+    schedulePaint();
+    try {
+      const model = await onSimulate(image);
+      const now = elementsRef.current.find((e): e is SimElement => e.id === id && e.type === "sim");
+      if (!now) return;
+      if (!model) {
+        toast.info("The changed sketch couldn't be read as a diagram, so the simulation stays as it was.", { id: "simulate" });
+        return;
+      }
+      const next = { ...now, model: mergeRead(now.model, model), x: round1(region.x), y: round1(region.y), w: round1(region.w), h: round1(region.h) };
+      simSeenRef.current.set(id, sketchKey(simBox(next), elementsRef.current));
+      dispatch({ type: "update", elements: [next] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't read the sketch again.", { id: "simulate" });
+    } finally {
+      setRereading(id, false);
+      schedulePaint();
+    }
+  };
+
+  // Drawing on (or rubbing out) the sketch under a simulation reads it again, after a pause.
+  useEffect(() => {
+    if (readOnly || !onSimulate) return;
+    for (const el of elements) {
+      if (el.type !== "sim" || el.auto === false) continue;
+      const key = sketchKey(simBox(el), elements);
+      const before = simSeenRef.current.get(el.id);
+      simSeenRef.current.set(el.id, key);
+      if (before === undefined || before === key) continue;
+      // Only for this tab's own drawing: everyone else's tab leaves it to them.
+      if (performance.now() - localEditAt.current > 2000) continue;
+      clearTimeout(simTimersRef.current.get(el.id));
+      simTimersRef.current.set(
+        el.id,
+        window.setTimeout(() => void rereadSim(el.id), SIM_REREAD_MS),
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [elements]);
+
   const graphSelection = async () => {
     if (graphing) return;
     const ids = new Set(selected);
@@ -1660,7 +1747,11 @@ export function Board({
    * Lecture to board: the recording kept with the board (when it can be), the
    * equations typeset, and the plan laid out in the view as one change.
    */
-  const insertLecture = async (plan: LecturePlan, recording: LectureRecording | null): Promise<{ frames: number; kept: boolean } | null> => {
+  const insertLecture = async (
+    plan: LecturePlan,
+    recording: LectureRecording | null,
+    transcript: readonly Segment[] = [],
+  ): Promise<{ frames: number; kept: boolean; mediaId: string | null } | null> => {
     if (readOnly) return null;
     const cache = propsRef.current.images;
     let media: LectureMedia | null = null;
@@ -1692,10 +1783,11 @@ export function Board({
     for (const t of plan.topics) {
       for (const e of t.equations) if (!sizes.has(e.latex)) sizes.set(e.latex, await typesetMath(e.latex).catch(() => null));
     }
-    const parts = lectureLayout(plan, { media, math: (latex) => sizes.get(latex) ?? null, mindmap: (code) => mindmapSize(code, 1100) });
+    const parts = lectureLayout(plan, { media, transcript, math: (latex) => sizes.get(latex) ?? null, mindmap: (code) => mindmapSize(code, 1100) });
     const ids = insertFigure(parts);
     for (const id of ids) ownAddsRef.current.add(id);
-    return { frames: parts.filter((p) => p.type === "frame").length, kept: !!media };
+    const player = parts.findIndex((p) => p.type === "voice" || p.type === "video");
+    return { frames: parts.filter((p) => p.type === "frame").length, kept: !!media, mediaId: player >= 0 ? (ids[player] ?? null) : null };
   };
 
   /** Traced strokes, placed like a picture, as one change that one undo removes. */
@@ -1973,6 +2065,7 @@ export function Board({
   };
 
   useImperativeHandle(ref, () => ({
+    rereadSim: (id: string) => void rereadSim(id),
     insertLecture,
     insertFlashcards,
     insertMindmap,
@@ -2074,12 +2167,22 @@ export function Board({
     if (fxRafRef.current) return;
     const tick = () => {
       schedulePaint();
-      const busy = laser.busy(performance.now()) || propsRef.current.peers.some((p) => p.laser);
+      const busy = laser.busy(performance.now()) || propsRef.current.peers.some((p) => p.laser) || anyPlaying();
       fxRafRef.current = busy ? requestAnimationFrame(tick) : 0;
     };
     fxRafRef.current = requestAnimationFrame(tick);
   };
   useEffect(() => () => cancelAnimationFrame(fxRafRef.current), []);
+  // A simulation playing its motion, or being read again: keep painting.
+  useEffect(
+    () =>
+      onSimPlay(() => {
+        runFx();
+        schedulePaint();
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   // Someone else pointing with the laser: follow their trail.
   useEffect(() => {
     if (peers.some((p) => p.laser)) runFx();
@@ -3187,7 +3290,7 @@ export function Board({
       : null;
 
   const sized = viewport.w > 0;
-  const toolbarPos = selBox && sized ? selectionToolbarSpot(selBox, cam, viewport) : null;
+  const toolbarPos = selBox && sized ? selectionToolbarSpot(selBox, cam, viewport, elements.some((e) => e.type === "frame" && selected.includes(e.id)) ? 26 : 0) : null;
   const mathPos = math && sized ? mathCardSpot(math.req.region, cam, viewport) : null;
   const equationPos = equation && sized ? equationEditorSpot(equation, cam, viewport) : null;
   const graphPos = graphEdit && sized ? graphEditorSpot(graphPreview ?? graphEdit, cam, viewport) : null;
@@ -3372,6 +3475,7 @@ export function Board({
               : undefined
           }
           simulateBusy={simulating}
+          onTranscript={onOpenTranscript && selected.length === 1 ? () => onOpenTranscript(selected[0]) : undefined}
           pageLock={readOnly ? null : pageLockFor(elements, selected)}
           onReplay={
             onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))

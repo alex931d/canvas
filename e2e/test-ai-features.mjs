@@ -46,7 +46,7 @@ const script = (route, body) => fetch(`${MOCK_AI}/__test/${route}`, { method: "P
 const browser = await puppeteer.launch({
   executablePath: CHROME,
   headless: true,
-  args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required"],
+  args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
 });
 const page = await browser.newPage();
 await page.setViewport({ width: 1400, height: 900 });
@@ -258,12 +258,12 @@ check(
 );
 check(
   "acceleration 3 m/s² for 2 kg",
-  (await text(page, "[data-testid=sim-results]")).includes("3 m/s²"),
-  await text(page, "[data-testid=sim-results]"),
+  (await text(page, "[data-testid=sim-readings]")).includes("3 m/s²"),
+  await text(page, "[data-testid=sim-readings]"),
 );
 await retype("[data-testid=sim-mass]", "3");
-await waitFor(async () => (await text(page, "[data-testid=sim-results]")).includes("2 m/s²"), 3000);
-check("a heavier box accelerates less: 2 m/s²", (await text(page, "[data-testid=sim-results]")).includes("2 m/s²"));
+await waitFor(async () => (await text(page, "[data-testid=sim-readings]")).includes("2 m/s²"), 3000);
+check("a heavier box accelerates less: 2 m/s²", (await text(page, "[data-testid=sim-readings]")).includes("2 m/s²"));
 await page.click("[data-testid=sim-play]");
 await sleep(1200);
 check("the motion plays", /Pause|Carry on|Play the motion/.test(await text(page, "[data-testid=sim-play]")));
@@ -389,6 +389,185 @@ check(
   (await text(page, "[data-testid=lecture-error]")).includes("Nothing could be heard"),
 );
 await page.keyboard.press("Escape");
+
+// ------------------------------------------------------------ working and predict first
+const logLines = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim().split("\n").filter(Boolean) : []);
+await script("simulate", {});
+const predictBoard = board("Predict", [stroke("p1", [[0, 0], [300, 0], [300, 200], [0, 200], [0, 0]])]);
+await open(predictBoard);
+await selectAll();
+await page.click("[data-testid=simulate]");
+await page.waitForSelector("[data-testid=sim-panel]", { timeout: 10000 });
+await page.click("[data-testid=sim-show-working]");
+const working = await text(page, "[data-testid=sim-readings]");
+check("the working shows the series resistances adding up", working.includes("R = 4 Ω + 8 Ω = 12 Ω") && working.includes("I = V ÷ R = 6 V ÷ 12 Ω = 0.5 A"), working.slice(0, 300));
+check("and Ohm's law for each part", working.includes("V = IR = 0.5 A × 8 Ω = 4 V"));
+await page.click("[data-testid=sim-predict]");
+await page.waitForSelector("[data-testid=sim-predictions]");
+els = await live(page, predictBoard);
+check("predict first is saved with the simulation", els.find((e) => e.type === "sim").predict === true);
+check("the readings are hidden until you've guessed", !(await page.$("[data-testid=sim-readings]")) && !(await text(page, "[data-testid=sim-panel]")).includes("500 mA"));
+await page.type("[data-testid='sim-guess-B1.I']", "0.5");
+await page.type("[data-testid='sim-guess-L1.I']", "0.4");
+await page.click("[data-testid=sim-check]");
+check("checking marks the guesses: 1 of 2 right", (await text(page, "[data-testid=sim-score]")).includes("1 of 2 right"), await text(page, "[data-testid=sim-score]"));
+check("the wrong one shows the answer", (await text(page, "[data-testid='sim-answer-L1.I']")) === "500 mA");
+await page.click("[data-testid=sim-reveal]");
+els = await live(page, predictBoard);
+check("showing the answers turns predict mode off", !els.find((e) => e.type === "sim").predict);
+
+// ------------------------------------------------------------ re-simulate as you draw
+await retype("[data-testid=sim-value-B1]", "12");
+await waitFor(async () => (await text(page, "[data-testid=sim-headline]")).includes("1 A"), 3000);
+const readsBefore = logLines("/tmp/mock-ai-sim.log").length;
+await pickTool(page, "Pen");
+let a = await toScreen(120, 60);
+await page.mouse.move(a.x, a.y);
+await page.mouse.down();
+await page.mouse.move(a.x + 40, a.y + 20, { steps: 6 });
+await page.mouse.up();
+const reread = await waitFor(async () => logLines("/tmp/mock-ai-sim.log").length > readsBefore, 9000);
+check("drawing on the sketch reads it again by itself", reread);
+els = await live(page, predictBoard);
+const again = els.find((e) => e.type === "sim");
+check("keeping the 12 V you typed", again.model.parts.find((p) => p.kind === "battery")?.value === 12 && again.model.edited?.includes("B1.value"), JSON.stringify(again.model.edited));
+check("it was read once (not again and again)", (await sleep(3500), logLines("/tmp/mock-ai-sim.log").length) === readsBefore + 1);
+await page.click("[data-testid=sim-auto]");
+await waitFor(async () => (await live(page, predictBoard)).find((e) => e.type === "sim")?.auto === false, 4000);
+const readsOff = logLines("/tmp/mock-ai-sim.log").length;
+a = await toScreen(200, 150);
+await page.mouse.move(a.x, a.y);
+await page.mouse.down();
+await page.mouse.move(a.x + 30, a.y + 10, { steps: 6 });
+await page.mouse.up();
+await sleep(4500);
+check("with Update as I draw off, it isn't read again", logLines("/tmp/mock-ai-sim.log").length === readsOff);
+await page.click("[data-testid=sim-reread]");
+check("Read again does it on request", await waitFor(async () => logLines("/tmp/mock-ai-sim.log").length > readsOff, 6000));
+await page.click("[aria-label=Close]");
+
+// ------------------------------------------------------------ more kinds of physics
+const kinds = [
+  {
+    name: "a block on a slope",
+    model: { kind: "slope", angle: 30, mass: 2, mu: 0.2, length: 2, low: { x: 0.9, y: 0.9 }, high: { x: 0.1, y: 0.3 }, block: { x: 0.5, y: 0.55 } },
+    headline: "Slides down at 3.2 m/s²",
+    field: ["mu", "0.6", "Stays put: friction holds it"],
+    plays: true,
+  },
+  { name: "a projectile", model: { kind: "projectile", speed: 10, angle: 45, height: 0, launch: { x: 0.1, y: 0.85 } }, headline: "Lands 10.2 m away after 1.44 s", field: ["speed", "20", "Lands 40.8 m"], plays: true },
+  { name: "a spring", model: { kind: "spring", k: 40, mass: 0.4, amplitude: 0.05, anchor: { x: 0.5, y: 0.1 }, end: { x: 0.5, y: 0.7 } }, headline: "Bounces every 628 ms", plays: true },
+  { name: "a pendulum", model: { kind: "pendulum", length: 1, angle: 10, mass: 0.2, pivot: { x: 0.5, y: 0.1 }, bob: { x: 0.6, y: 0.8 } }, headline: "Swings every 2.01 s", field: ["length", "4", "Swings every 4.02 s"], plays: true },
+  {
+    name: "a lens",
+    model: { kind: "optics", device: "convex lens", focal: 10, distance: 30, height: 2, axis: 0.55, lens: 0.6, object: 0.2 },
+    headline: "Image 15 cm beyond the lens, ×0.5",
+    device: ["concave lens", "Image 7.5 cm on the same side, ×0.25"],
+  },
+];
+for (const k of kinds) {
+  await script("simulate", { model: k.model });
+  const b = board(k.name, [stroke("s", [[0, 0], [260, 40], [300, 200]])]);
+  await open(b);
+  await selectAll();
+  await page.click("[data-testid=simulate]");
+  await page.waitForSelector("[data-testid=sim-panel]", { timeout: 10000 });
+  check(`${k.name}: ${k.headline}`, (await text(page, "[data-testid=sim-headline]")) === k.headline, await text(page, "[data-testid=sim-headline]"));
+  if (k.field) {
+    await retype(`[data-testid=sim-field-${k.field[0]}]`, k.field[1]);
+    check(`${k.name}: changing ${k.field[0]} updates it`, await waitFor(async () => (await text(page, "[data-testid=sim-headline]")).startsWith(k.field[2]), 3000), await text(page, "[data-testid=sim-headline]"));
+  }
+  if (k.device) {
+    await page.select("[data-testid=sim-device]", k.device[0]);
+    check(`${k.name}: a ${k.device[0]} instead`, await waitFor(async () => (await text(page, "[data-testid=sim-headline]")) === k.device[1], 3000), await text(page, "[data-testid=sim-headline]"));
+  }
+  if (k.plays) {
+    await page.click("[data-testid=sim-play-board]");
+    check(`${k.name}: its motion plays over the sketch`, (await text(page, "[data-testid=sim-play-board]")).includes("Stop"));
+    await page.click("[data-testid=sim-play-board]");
+  }
+  els = await live(page, b);
+  check(`${k.name}: saved with the board`, els.find((e) => e.type === "sim")?.model.kind === k.model.kind);
+}
+await script("simulate", {});
+
+// ------------------------------------------------------------ faster and safer, and the transcript
+rmSync("/tmp/mock-ai-transcribe.log", { force: true });
+await script("lecture", { soft: 1 });
+const longBoard = board("Long lecture", []);
+await open(longBoard);
+await pickTool(page, "Lecture to board");
+await page.waitForSelector("[data-testid=lecture-dialog]");
+await (await page.$("[data-testid=lecture-file]")).uploadFile(path.resolve("e2e/fixtures/lecture-long.webm"));
+const built = await waitFor(async () => !(await page.$("[data-testid=lecture-dialog]")), 60000);
+check("a 12-minute lecture is made into a board", built, await text(page, "[data-testid=lecture-error]"));
+const sentLong = logLines("/tmp/mock-ai-transcribe.log").map((l) => JSON.parse(l));
+const ok = sentLong.filter((x) => !x.failed);
+check("in three 5-minute pieces", ok.length === 3 && ok.filter((x) => Math.abs(x.seconds - 300) < 1).length === 2, ok.map((x) => Math.round(x.seconds)).join(","));
+check("written down at the same time, not one by one", Math.max(...ok.map((x) => x.active)) >= 2, ok.map((x) => x.active).join(","));
+check("a server hiccup was tried again without bothering you", sentLong.some((x) => x.failed === "soft"));
+// The transcript opens by itself.
+check("the transcript opens beside the board", !!(await page.waitForSelector("[data-testid=transcript-panel]", { timeout: 4000 }).catch(() => null)));
+els = await live(page, longBoard);
+const rec = els.find((e) => e.type === "voice");
+const lineCount = await page.$$eval("[data-testid=transcript-lines] li", (l) => l.length);
+check("every line said is in it, with its time", lineCount > 40 && lineCount === rec?.transcript?.length, `${lineCount} / ${rec?.transcript?.length}`);
+await page.type("[data-testid=transcript-search]", "wave");
+check("searching counts the lines with that word", /^1 of \d+$/.test(await text(page, "[data-testid=transcript-count]")), await text(page, "[data-testid=transcript-count]"));
+await page.click("[data-testid=transcript-search]", { clickCount: 3 });
+await page.keyboard.press("Backspace");
+await page.click("[data-testid=transcript-lines] li:nth-child(5) button");
+check("clicking a line plays the recording from there, and highlights the line playing", await waitFor(async () => !!(await page.$("[data-testid=transcript-lines] button[aria-current=true]")), 6000));
+await page.click("[aria-label='Close the transcript']");
+// Reopen from the recording's own toolbar.
+await page.keyboard.press("Escape");
+const recAt = await toScreen(rec.x + 20, rec.y + rec.h / 2);
+await page.keyboard.press("v");
+await page.mouse.click(recAt.x, recAt.y);
+await page.click("[data-testid=open-transcript]").catch(() => {});
+check("the recording's toolbar opens its transcript again", !!(await page.waitForSelector("[data-testid=transcript-panel]", { timeout: 3000 }).catch(() => null)));
+
+// A failure part way: carrying on sends only what's left.
+rmSync("/tmp/mock-ai-transcribe.log", { force: true });
+await script("lecture", { failAfter: 1 });
+const resumeBoard = board("Resumed lecture", []);
+await open(resumeBoard);
+await pickTool(page, "Lecture to board");
+await page.waitForSelector("[data-testid=lecture-dialog]");
+await (await page.$("[data-testid=lecture-file]")).uploadFile(path.resolve("e2e/fixtures/lecture-long.webm"));
+await page.waitForSelector("[data-testid=lecture-error]", { timeout: 30000 });
+check("a problem that won't fix itself stops it, and says what", (await text(page, "[data-testid=lecture-error]")).includes("rejected the API key"), await text(page, "[data-testid=lecture-error]"));
+check("what was written down is kept", (await text(page, "[data-testid=lecture-saved]")).startsWith("1 of 3 pieces are saved"), await text(page, "[data-testid=lecture-saved]"));
+await script("lecture", {});
+rmSync("/tmp/mock-ai-transcribe.log", { force: true });
+await page.click("[data-testid=lecture-retry]");
+check("carrying on says it's picking up", !!(await page.waitForSelector("[data-testid=lecture-resumed]", { timeout: 15000 }).catch(() => null)));
+await waitFor(async () => !(await page.$("[data-testid=lecture-dialog]")), 40000);
+const resumed = logLines("/tmp/mock-ai-transcribe.log").map((l) => JSON.parse(l));
+check("and only sends the two pieces left", resumed.length === 2, `${resumed.length}`);
+els = await live(page, resumeBoard);
+check("then makes the board", els.some((e) => e.type === "frame"));
+
+// A recording in a tab that closed: still made into notes.
+const recBoard = board("Recorded lecture", []);
+await open(recBoard);
+await pickTool(page, "Lecture to board");
+await page.waitForSelector("[data-testid=lecture-record]");
+await page.click("[data-testid=lecture-record]");
+await page.waitForSelector("[data-testid=lecture-stop]");
+await sleep(11500);
+await page.reload({ waitUntil: "load" });
+await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15000 });
+await pickTool(page, "Lecture to board");
+const unfinishedRec = await page.waitForSelector("[data-testid=lecture-unfinished]", { timeout: 5000 }).catch(() => null);
+check("a recording cut off by a closed tab is offered back", !!unfinishedRec, await text(page, "[data-testid=lecture-dialog]"));
+if (unfinishedRec) {
+  await page.click("[data-testid=lecture-carry-on]");
+  const fromSaved = await waitFor(async () => !(await page.$("[data-testid=lecture-dialog]")), 30000);
+  check("and made into notes from what was saved", fromSaved, await text(page, "[data-testid=lecture-error]"));
+  els = await live(page, recBoard);
+  check("with its recording kept", els.some((e) => e.type === "voice" && e.duration >= 8));
+}
 
 check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();

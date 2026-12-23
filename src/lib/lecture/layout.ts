@@ -92,6 +92,8 @@ export type LectureLayoutOptions = {
   math: (latex: string) => { width: number; height: number } | null;
   /** The mind map's size for its code. */
   mindmap?: (code: string) => { w: number; h: number };
+  /** What was said, kept with the recording for its transcript panel. */
+  transcript?: readonly Segment[];
 };
 
 const FRAME_W = 1280;
@@ -107,11 +109,17 @@ const CARD = { w: 300, h: 190 };
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
+/** A transcript to keep on the board: times to a tenth of a second, at most 8000 lines. */
+export function keepTranscript(segments: readonly Segment[]): Segment[] {
+  return segments.slice(0, 8000).map((s) => ({ start: r1(s.start), end: r1(Math.max(s.start, s.end)), text: s.text.trim().slice(0, 2000) }));
+}
+
 /** The board for a lecture: frames, text, equations, the recording, a mind map and flashcards, top-left at 0, 0. */
 export function lectureLayout(plan: LecturePlan, o: LectureLayoutOptions): FigurePart[] {
   const frames: FigurePart[] = [];
   const parts: FigurePart[] = [];
   const cue = (t: number) => (o.media ? { cue: { media: o.media.id, t: Math.round(t) } } : {});
+  const said = o.transcript?.length ? { transcript: keepTranscript(o.transcript) } : {};
   const when = (t: number) => (o.media ? "" : ` (${clock(t)})`);
   /** Text wrapped to `width`; returns its height. */
   const text = (s: string, x: number, y: number, size: number, width: number, extra: object = {}, color = INK) => {
@@ -136,10 +144,11 @@ export function lectureLayout(plan: LecturePlan, o: LectureLayoutOptions): Figur
       y: r1(y),
       w: 472,
       h: 120,
+      ...said,
     } as FigurePart);
     y += 120 + 16;
   } else if (o.media?.kind === "video") {
-    parts.push({ type: "video", assetId: o.media.id, x: PAD, y: r1(y), w: 576, h: 324 } as FigurePart);
+    parts.push({ type: "video", assetId: o.media.id, x: PAD, y: r1(y), w: 576, h: 324, ...said } as FigurePart);
     y += 324 + 16;
   }
   if (o.media) text("Press a topic's ▶ to play the lecture from there.", PAD, y, 18, 580, {}, GREY);
