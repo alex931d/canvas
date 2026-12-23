@@ -9,7 +9,7 @@ import type { FigurePart } from "@/lib/math/figures";
 import type { Camera } from "./camera";
 import type { DraftSession } from "./drafts";
 import type { Spot } from "@/lib/collab/peers";
-import type { LecturePlan } from "@/lib/lecture/layout";
+import type { LecturePlan, Segment } from "@/lib/lecture/layout";
 
 /** Part of the canvas captured for a flashcard. */
 export type FlashcardCapture = {
@@ -45,8 +45,14 @@ export type TracedPicture = {
 export type LectureRecording = { blob: Blob; duration: number; kind: "voice" | "video" };
 
 export type BoardHandle = {
+  /** Read a simulation's sketch again now. */
+  rereadSim: (id: string) => void;
   /** Lay out a lecture's plan (with its recording, if it can be kept) in the view; how many frames went on. */
-  insertLecture: (plan: LecturePlan, recording: LectureRecording | null) => Promise<{ frames: number; kept: boolean } | null>;
+  insertLecture: (
+    plan: LecturePlan,
+    recording: LectureRecording | null,
+    transcript?: readonly Segment[],
+  ) => Promise<{ frames: number; kept: boolean; mediaId: string | null } | null>;
   /**
    * Flashcards onto the board as one change: at `at` (world units), or in
    * the middle of the view left of `coveredRight` pixels. `edit` opens the

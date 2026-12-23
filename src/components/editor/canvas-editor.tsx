@@ -86,6 +86,8 @@ import {
   type FrameElement,
   type CodeElement,
   type LabElement,
+  type VoiceElement,
+  type VideoElement,
   type SimElement,
   type MindmapElement,
   type Presentation,
@@ -121,6 +123,7 @@ const CodeEditor = dynamic(() => import("@/components/code/code-editor").then((m
 const LabEditor = dynamic(() => import("@/components/lab/lab-editor").then((m) => m.LabEditor), { ssr: false });
 import { SimPanel } from "./sim-panel";
 import { LectureDialog } from "./lecture-dialog";
+import { TranscriptPanel } from "./transcript-panel";
 import type { SimModel } from "@/lib/sim/model";
 const MindmapEditor = dynamic(() => import("@/components/mindmap/mindmap-editor").then((m) => m.MindmapEditor), { ssr: false });
 import { noteAiCallsLeft } from "./ai-allowance";
@@ -484,6 +487,10 @@ export function CanvasEditor({
   const labEl = labId ? elements.find((e): e is LabElement => e.id === labId && e.type === "lab") : undefined;
   const [simId, setSimId] = useState<string | null>(null);
   const [lectureOpen, setLectureOpen] = useState(false);
+  const [transcriptId, setTranscriptId] = useState<string | null>(null);
+  const transcriptEl = transcriptId
+    ? elements.find((e): e is VoiceElement | VideoElement => e.id === transcriptId && (e.type === "voice" || e.type === "video") && !!e.transcript?.length)
+    : undefined;
   const simEl = simId ? elements.find((e): e is SimElement => e.id === simId && e.type === "sim") : undefined;
   const mindmapEl = mindmapId ? elements.find((e): e is MindmapElement => e.id === mindmapId && e.type === "mindmap") : undefined;
   // An editor whose element is deleted (by you, someone else, or undo) closes.
@@ -497,6 +504,7 @@ export function CanvasEditor({
     if (gone(mindmapId)) setMindmapId(null);
     if (gone(labId)) setLabId(null);
     if (gone(simId)) setSimId(null);
+    if (gone(transcriptId)) setTranscriptId(null);
     if (gone(theoremEditId)) setTheoremEditId(null);
   }
   const testKey = useRef(0);
@@ -2037,7 +2045,14 @@ export function CanvasEditor({
             onOpenMindmap={setMindmapId}
             onOpenCode={setCodeId}
             onOpenLab={setLabId}
-            onOpenSim={setSimId}
+            onOpenSim={(id) => {
+              setTranscriptId(null);
+              setSimId(id);
+            }}
+            onOpenTranscript={(id) => {
+              setSimId(null);
+              setTranscriptId(id);
+            }}
             onLecture={() => runAction("lecture")}
             onSimulate={simulate}
             onOpenTheorem={(id) => {
@@ -2219,6 +2234,8 @@ export function CanvasEditor({
         />
       ) : null}
 
+      {transcriptEl ? <TranscriptPanel key={transcriptEl.id} element={transcriptEl} images={images} onClose={() => setTranscriptId(null)} /> : null}
+
       {simEl ? (
         <SimPanel
           key={simEl.id}
@@ -2227,6 +2244,10 @@ export function CanvasEditor({
           onChange={(model) => {
             if (!readOnly) dispatch({ type: "update", elements: [{ ...simEl, model }] });
           }}
+          onFlags={(flags) => {
+            if (!readOnly) dispatch({ type: "update", elements: [{ ...simEl, ...flags }] });
+          }}
+          onReread={() => boardRef.current?.rereadSim(simEl.id)}
           onClose={() => setSimId(null)}
         />
       ) : null}
@@ -2324,8 +2345,12 @@ export function CanvasEditor({
         open={lectureOpen}
         onClose={() => setLectureOpen(false)}
         onCallsUsed={noteAiCallsLeft}
-        onBuild={async (plan, recording) => {
-          const placed = (await boardRef.current?.insertLecture(plan, recording)) ?? null;
+        onBuild={async (plan, recording, transcript) => {
+          const placed = (await boardRef.current?.insertLecture(plan, recording, transcript)) ?? null;
+          if (placed?.mediaId) {
+            setSimId(null);
+            setTranscriptId(placed.mediaId);
+          }
           if (placed) {
             toast.success(
               placed.kept

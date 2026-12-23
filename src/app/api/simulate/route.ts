@@ -9,7 +9,7 @@ import { membershipRequiredResponse } from "@/lib/billing/membership";
 /**
  * POST { image } -> { model } (a circuit or force diagram, src/lib/sim/model.ts)
  * or { model: null } when the sketch is neither. Spends the AI allowance like
- * Check math: members only, rate limited with the other AI tools.
+ * Sketch to simulation: members only, rate limited with the other AI tools.
  */
 
 const bodySchema = z.object({
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   if (!user) return Response.json({ error: "Sign in to simulate a diagram." }, { status: 401 });
   const notMember = await membershipRequiredResponse(user.id, "Sketch to simulation");
   if (notMember) return notMember;
-  const limit = await limiters.mathByUser.consume(user.id);
+  const limit = await limiters.simulateByUser.consume(user.id);
   if (!limit.ok) {
     return Response.json(
       { error: `You've used the AI a lot just now. Try again in ${limit.retryAfter} seconds.` },

@@ -1,10 +1,27 @@
 "use client";
 
-import { Check, FileAudio, Loader2, Mic, Square, Upload } from "lucide-react";
+import { Check, FileAudio, History, Loader2, Mic, Square, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, DialogContent, Input, Label } from "@/components/kit";
 import { CHUNK_SECONDS, LECTURE_RATE, chunkSamples, decodeLecture, encodeWav, hasSound } from "@/lib/lecture/audio";
 import type { LecturePlan, Segment } from "@/lib/lecture/layout";
+import {
+  GiveUp,
+  RetryAfter,
+  allSegments,
+  dropJob,
+  fileKey,
+  loadJob,
+  loadSound,
+  piecesLeft,
+  pool,
+  saveJob,
+  savePiece,
+  saveSound,
+  unfinishedRecordings,
+  withRetries,
+  type LectureJob,
+} from "@/lib/lecture/saved";
 import { MAX_LECTURE_SECONDS } from "@/lib/canvas/schema";
 import { clock } from "@/lib/canvas/voice";
 import { cn } from "@/lib/utils";
@@ -12,14 +29,19 @@ import type { LectureRecording } from "./board";
 
 /*
  * Lecture to board: record a lecture (or pick a recording or a video of
- * one), and it's transcribed a few minutes at a time, made into notes by
- * the AI, and laid out on the board: a frame per topic, equations, key
- * words, a mind map and flashcards, each heading playing the recording
- * from its moment.
+ * one), and it's written down a few minutes at a time (three pieces at
+ * once), made into notes by the AI, and laid out on the board. Progress is
+ * kept in this browser: a recording is saved as it's made, and each piece
+ * written down is saved as it comes back, so a dropped connection or a
+ * closed tab carries on where it stopped (src/lib/lecture/saved.ts).
  */
 
 /** The biggest file read in the browser. */
 const MAX_FILE_BYTES = 500 * 1024 * 1024;
+/** Pieces written down at once. */
+const AT_ONCE = 3;
+/** The time now (ms since 1970). */
+const wallClock = () => Date.now();
 
 type Step = "decode" | "transcribe" | "plan" | "board";
 const STEPS: { id: Step; label: string }[] = [
@@ -29,22 +51,26 @@ const STEPS: { id: Step; label: string }[] = [
   { id: "board", label: "Putting it on the board" },
 ];
 
+type Job = { file: Blob; kind: "voice" | "video"; key: string; name: string };
+
 type Phase =
   | { kind: "choose" }
   | { kind: "recording"; started: number }
-  | { kind: "working"; step: Step; done: number; total: number; length: number }
-  | { kind: "error"; message: string };
+  | { kind: "working"; step: Step; done: number; total: number; length: number; resumed: number }
+  | { kind: "error"; message: string; saved: number; total: number; retry?: boolean };
 
 /** The AI calls a lecture uses: one per few minutes, and one for the notes. */
 export function lectureCalls(seconds: number) {
   return Math.max(1, Math.ceil(seconds / CHUNK_SECONDS)) + 1;
 }
 
-async function postJson<T>(url: string, body: unknown, signal: AbortSignal): Promise<T> {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+/** A failed request: retried if trying again could help (a dropped connection, the server busy), else given up on. */
+async function failure(res: Response): Promise<Error> {
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(json?.error ?? `That didn't work (${res.status}).`);
-  return json as T;
+  const message = json?.error ?? `That didn't work (${res.status}).`;
+  if (res.status === 429) return new RetryAfter(message, Number(res.headers.get("Retry-After") ?? 10) * 1000);
+  if (res.status >= 500 && res.status !== 503) return new Error(message);
+  return new GiveUp(message);
 }
 
 export function LectureDialog({
@@ -56,16 +82,32 @@ export function LectureDialog({
   open: boolean;
   onClose: () => void;
   /** Lay the notes out on the board; how many frames went on, and whether the recording was kept. */
-  onBuild: (plan: LecturePlan, recording: LectureRecording | null) => Promise<{ frames: number; kept: boolean } | null>;
+  onBuild: (
+    plan: LecturePlan,
+    recording: LectureRecording | null,
+    transcript: Segment[],
+  ) => Promise<{ frames: number; kept: boolean } | null>;
   /** The AI allowance changed (a response's headers). */
   onCallsUsed?: (res: Response) => void;
 }) {
   const [phase, setPhase] = useState<Phase>({ kind: "choose" });
   const [hint, setHint] = useState("");
   const [now, setNow] = useState(0);
+  const [unfinished, setUnfinished] = useState<LectureJob[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const lastJob = useRef<Job | null>(null);
+
+  // Recordings made here that never became a board (the tab closed, or it failed).
+  useEffect(() => {
+    if (!open || phase.kind !== "choose") return;
+    let live = true;
+    void unfinishedRecordings().then((jobs) => live && setUnfinished(jobs.slice(0, 3)));
+    return () => {
+      live = false;
+    };
+  }, [open, phase.kind]);
 
   // the recording timer
   useEffect(() => {
@@ -80,55 +122,100 @@ export function LectureDialog({
 
   const close = () => {
     abortRef.current?.abort();
-    if (recorderRef.current?.state === "recording") {
-      recorderRef.current.onstop = null;
-      recorderRef.current.stop();
-    }
-    recorderRef.current?.stream.getTracks().forEach((t) => t.stop());
-    recorderRef.current = null;
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
     setPhase({ kind: "choose" });
     onClose();
   };
 
-  const run = async (file: Blob, kind: "voice" | "video") => {
+  const run = async (job: Job) => {
+    lastJob.current = job;
     const abort = new AbortController();
     abortRef.current = abort;
+    const { file, kind, key, name } = job;
+    let saved: LectureJob | null = null;
+    let total = 0;
     try {
-      setPhase({ kind: "working", step: "decode", done: 0, total: 0, length: 0 });
-      if (file.size > MAX_FILE_BYTES) throw new Error("That file is over 500 MB. Try a recording of just the sound, or a shorter part.");
+      setPhase({ kind: "working", step: "decode", done: 0, total: 0, length: 0, resumed: 0 });
+      if (file.size > MAX_FILE_BYTES) throw new GiveUp("That file is over 500 MB. Try a recording of just the sound, or a shorter part.");
       const { samples, duration } = await decodeLecture(file);
       if (duration > MAX_LECTURE_SECONDS + 5)
-        throw new Error(`That's over ${MAX_LECTURE_SECONDS / 3600} hours. Try one lecture at a time.`);
+        throw new GiveUp(`That's over ${MAX_LECTURE_SECONDS / 3600} hours. Try one lecture at a time.`);
       if (abort.signal.aborted) return;
-      const chunks = chunkSamples(samples, LECTURE_RATE).filter((c) => hasSound(c.samples));
-      if (!chunks.length) throw new Error("Nothing could be heard in that recording.");
-      const segments: Segment[] = [];
-      for (let i = 0; i < chunks.length; i++) {
-        setPhase({ kind: "working", step: "transcribe", done: i, total: chunks.length, length: duration });
-        const form = new FormData();
-        form.set("file", new Blob([encodeWav(chunks[i].samples, LECTURE_RATE)], { type: "audio/wav" }), "piece.wav");
-        form.set("offset", String(chunks[i].offset));
-        const res = await fetch("/api/lecture/transcribe", { method: "POST", body: form, signal: abort.signal });
-        const json = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(json?.error ?? `Transcribing failed (${res.status}).`);
-        onCallsUsed?.(res);
-        segments.push(...((json?.segments ?? []) as Segment[]));
-      }
-      if (!segments.length) throw new Error("No words could be made out in that recording.");
-      setPhase({ kind: "working", step: "plan", done: chunks.length, total: chunks.length, length: duration });
-      const { plan } = await postJson<{ plan: LecturePlan }>(
-        "/api/lecture/plan",
-        { segments, hint: hint.trim() || undefined },
+      const chunks = chunkSamples(samples, LECTURE_RATE);
+      total = chunks.length;
+      // Carry on from what was written down before (the same file, or the same recording).
+      saved = await loadJob(key);
+      if (saved && saved.total !== total) saved = null;
+      const job: LectureJob = saved ?? { key, name, savedAt: wallClock(), total, pieces: {} };
+      job.total = total;
+      saved = job;
+      chunks.forEach((c, i) => {
+        if (!job.pieces[i] && !hasSound(c.samples)) job.pieces[i] = [];
+      });
+      const todo = piecesLeft(job, total);
+      const resumed = total - todo.length - chunks.filter((c) => !hasSound(c.samples)).length;
+      if (!chunks.some((c) => hasSound(c.samples))) throw new GiveUp("Nothing could be heard in that recording.");
+      await saveJob(job);
+      let done = total - todo.length;
+      setPhase({ kind: "working", step: "transcribe", done, total, length: duration, resumed: Math.max(0, resumed) });
+      await pool(
+        todo,
+        AT_ONCE,
+        async (i) => {
+          const segments = await withRetries(
+            async () => {
+              const form = new FormData();
+              form.set("file", new Blob([encodeWav(chunks[i].samples, LECTURE_RATE)], { type: "audio/wav" }), "piece.wav");
+              form.set("offset", String(chunks[i].offset));
+              let res: Response;
+              try {
+                res = await fetch("/api/lecture/transcribe", { method: "POST", body: form, signal: abort.signal });
+              } catch (err) {
+                if (abort.signal.aborted) throw new GiveUp("Stopped.");
+                throw err instanceof Error ? err : new Error("The connection dropped.");
+              }
+              if (!res.ok) throw await failure(res);
+              onCallsUsed?.(res);
+              return ((await res.json())?.segments ?? []) as Segment[];
+            },
+            { signal: abort.signal },
+          );
+          job.pieces[i] = segments;
+          await savePiece(key, i, total, segments, name);
+          done++;
+          setPhase({ kind: "working", step: "transcribe", done, total, length: duration, resumed: Math.max(0, resumed) });
+        },
         abort.signal,
       );
-      setPhase({ kind: "working", step: "board", done: chunks.length, total: chunks.length, length: duration });
-      const placed = await onBuild(plan, { blob: file, duration, kind });
-      if (!placed) throw new Error("The notes couldn't be put on this board.");
+      if (abort.signal.aborted) return;
+      const segments = allSegments(job);
+      if (!segments.length) throw new GiveUp("No words could be made out in that recording.");
+      setPhase({ kind: "working", step: "plan", done: total, total, length: duration, resumed: 0 });
+      const plan = await withRetries(
+        async () => {
+          const res = await fetch("/api/lecture/plan", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ segments, hint: hint.trim() || undefined }),
+            signal: abort.signal,
+          });
+          if (!res.ok) throw await failure(res);
+          onCallsUsed?.(res);
+          return ((await res.json()) as { plan: LecturePlan }).plan;
+        },
+        { signal: abort.signal, tries: 3 },
+      );
+      setPhase({ kind: "working", step: "board", done: total, total, length: duration, resumed: 0 });
+      const placed = await onBuild(plan, { blob: file, duration, kind }, segments);
+      if (!placed) throw new GiveUp("The notes couldn't be put on this board.");
+      await dropJob(key);
+      lastJob.current = null;
       setPhase({ kind: "choose" });
       onClose();
     } catch (err) {
       if (abort.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
-      setPhase({ kind: "error", message: err instanceof Error ? err.message : "Something went wrong." });
+      const keep = saved ? Object.keys(saved.pieces).length : 0;
+      setPhase({ kind: "error", message: err instanceof Error ? err.message : "Something went wrong.", saved: keep, total, retry: true });
     }
   };
 
@@ -137,23 +224,51 @@ export function LectureDialog({
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true } });
     } catch {
-      setPhase({ kind: "error", message: "The microphone couldn't be used. Allow it for this site, or upload a recording instead." });
+      setPhase({
+        kind: "error",
+        message: "The microphone couldn't be used. Allow it for this site, or upload a recording instead.",
+        saved: 0,
+        total: 0,
+      });
       return;
     }
     const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"].find((m) => MediaRecorder.isTypeSupported(m)) ?? "";
     const recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 32_000 });
+    const startedAt = wallClock();
+    const key = `rec|${startedAt}`;
+    const type = (recorder.mimeType || "audio/webm").split(";")[0];
+    const name = `Recorded ${new Date(startedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`;
+    const job: LectureJob = {
+      key,
+      name,
+      savedAt: startedAt,
+      total: 0,
+      pieces: {},
+      recording: { mime: type, startedAt, finished: false, seconds: 0 },
+    };
+    await saveJob(job);
     const parts: Blob[] = [];
-    recorder.ondataavailable = (e) => e.data.size && parts.push(e.data);
+    recorder.ondataavailable = (e) => {
+      if (!e.data.size) return;
+      parts.push(e.data);
+      // Saved as it's made: a closed tab doesn't lose the lecture.
+      void saveSound(key, parts.length - 1, e.data);
+      job.recording!.seconds = (wallClock() - startedAt) / 1000;
+      void saveJob(job);
+    };
     recorder.onstop = () => {
       stream.getTracks().forEach((t) => t.stop());
       recorderRef.current = null;
-      const blob = new Blob(parts, { type: (recorder.mimeType || "audio/webm").split(";")[0] });
-      void run(blob, "voice");
+      job.recording!.finished = true;
+      job.recording!.seconds = (wallClock() - startedAt) / 1000;
+      void saveJob(job);
+      if (!open) return;
+      void run({ file: new Blob(parts, { type }), kind: "voice", key, name });
     };
     recorder.start(10_000);
     recorderRef.current = recorder;
     setNow(0);
-    setPhase({ kind: "recording", started: Date.now() });
+    setPhase({ kind: "recording", started: startedAt });
   };
 
   const pick = (file: File | undefined) => {
@@ -161,7 +276,22 @@ export function LectureDialog({
     const video = file.type.startsWith("video/");
     // Some browsers call an .m4a "audio/x-m4a": it's an MP4 recording.
     const type = file.type === "audio/x-m4a" ? "audio/mp4" : file.type;
-    void run(type === file.type ? file : new Blob([file], { type }), video ? "video" : "voice");
+    void run({
+      file: type === file.type ? file : new Blob([file], { type }),
+      kind: video ? "video" : "voice",
+      key: fileKey(file),
+      name: file.name,
+    });
+  };
+
+  const carryOnWith = async (job: LectureJob) => {
+    const sound = job.recording ? await loadSound(job.key, job.recording.mime) : null;
+    if (!sound) {
+      setPhase({ kind: "error", message: "The sound for that recording wasn't saved in this browser.", saved: 0, total: 0 });
+      await dropJob(job.key);
+      return;
+    }
+    void run({ file: sound, kind: "voice", key: job.key, name: job.name });
   };
 
   return (
@@ -173,6 +303,39 @@ export function LectureDialog({
         <div data-testid="lecture-dialog" className="space-y-4">
           {phase.kind === "choose" ? (
             <>
+              {unfinished.length ? (
+                <section
+                  aria-label="Unfinished recordings"
+                  className="space-y-1.5 rounded-xl border border-gold/50 bg-gold/10 p-3"
+                  data-testid="lecture-unfinished"
+                >
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                    <History className="size-4" aria-hidden /> Not made into notes yet
+                  </h3>
+                  {unfinished.map((j) => (
+                    <div key={j.key} className="flex items-center gap-2 text-sm">
+                      <span className="flex-1">
+                        {j.name} · {clock(j.recording?.seconds ?? 0)}
+                        {j.total ? `, ${Object.keys(j.pieces).length} of ${j.total} pieces written down` : ""}
+                      </span>
+                      <Button size="sm" onClick={() => void carryOnWith(j)} data-testid="lecture-carry-on">
+                        Make notes
+                      </Button>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label={`Throw away ${j.name}`}
+                        onClick={() => {
+                          void dropJob(j.key);
+                          setUnfinished((u) => u.filter((x) => x.key !== j.key));
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  ))}
+                </section>
+              ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -182,7 +345,9 @@ export function LectureDialog({
                 >
                   <Mic className="size-5 text-green" aria-hidden />
                   <span className="font-semibold">Record it now</span>
-                  <span className="text-sm text-grey-600">Leave this open during the lecture, up to 3 hours.</span>
+                  <span className="text-sm text-grey-600">
+                    Up to 3 hours. It&rsquo;s saved as it records, so a closed tab doesn&rsquo;t lose it.
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -218,7 +383,7 @@ export function LectureDialog({
               </div>
               <p className="text-xs leading-snug text-grey-500">
                 Uses one AI call of your allowance for every {CHUNK_SECONDS / 60} minutes, plus one for the notes: about{" "}
-                {lectureCalls(3600)} for an hour-long lecture.
+                {lectureCalls(3600)} for an hour-long lecture. Pieces already written down aren&rsquo;t sent again.
               </p>
             </>
           ) : phase.kind === "recording" ? (
@@ -230,7 +395,9 @@ export function LectureDialog({
               <p className="text-3xl font-semibold tabular-nums" aria-live="off">
                 {clock(now)}
               </p>
-              <p className="text-sm text-grey-600">Recording. Keep this tab open until the lecture ends.</p>
+              <p className="text-center text-sm text-grey-600">
+                Recording, and saving as it goes. Keep this tab open until the lecture ends.
+              </p>
               <Button onClick={() => recorderRef.current?.stop()} data-testid="lecture-stop">
                 <Square /> Stop and make notes
               </Button>
@@ -253,16 +420,21 @@ export function LectureDialog({
                     </span>
                     <span className={cn(state === "now" && "font-medium")}>
                       {s.label}
-                      {s.id === "transcribe" && state === "now" && phase.total
-                        ? ` (${phase.done + 1} of ${phase.total}, ${clock(phase.length)} in all)`
-                        : ""}
+                      {s.id === "transcribe" && state === "now" && phase.total ? (
+                        <span data-testid="lecture-count">{` (${phase.done} of ${phase.total} pieces, ${clock(phase.length)} in all)`}</span>
+                      ) : null}
                     </span>
                   </li>
                 );
               })}
+              {phase.step === "transcribe" && phase.resumed > 0 ? (
+                <li className="pl-9 text-xs text-grey-600" data-testid="lecture-resumed">
+                  Carrying on: {phase.resumed} {phase.resumed === 1 ? "piece was" : "pieces were"} already written down.
+                </li>
+              ) : null}
               <li className="pt-2">
                 <Button variant="secondary" size="sm" onClick={close}>
-                  Cancel
+                  Stop
                 </Button>
               </li>
             </ol>
@@ -271,9 +443,21 @@ export function LectureDialog({
               <p role="alert" className="rounded-md bg-red/10 px-3 py-2 text-sm text-red" data-testid="lecture-error">
                 {phase.message}
               </p>
-              <Button variant="secondary" onClick={() => setPhase({ kind: "choose" })}>
-                Try again
-              </Button>
+              {phase.saved > 0 && phase.total ? (
+                <p className="text-sm text-grey-600" data-testid="lecture-saved">
+                  {phase.saved} of {phase.total} pieces are saved in this browser, so carrying on only sends the rest.
+                </p>
+              ) : null}
+              <div className="flex gap-2">
+                {phase.retry ? (
+                  <Button onClick={() => lastJob.current && void run(lastJob.current)} data-testid="lecture-retry">
+                    Carry on
+                  </Button>
+                ) : null}
+                <Button variant="secondary" onClick={() => setPhase({ kind: "choose" })}>
+                  Start again
+                </Button>
+              </div>
             </div>
           )}
         </div>

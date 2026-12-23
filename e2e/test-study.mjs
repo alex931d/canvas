@@ -135,6 +135,7 @@ const edited = elements(id).find((e) => e.id === math.id);
 check("saving changes it in place", edited?.source === "E = mc^2" && edited.w < math.w, `${edited?.source}, w ${Math.round(math.w)}→${Math.round(edited?.w)}`);
 
 // ------------------------------------------------------------ graphs
+await page.keyboard.press("Escape"); // let go of the equation: its toolbar is where the graph goes
 await page.keyboard.press("g");
 b = await board();
 await page.mouse.move(b.x + 620, b.y + 160);

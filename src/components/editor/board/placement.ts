@@ -16,13 +16,18 @@ import { clamp } from "./util";
 export type Spot = { left: number; top: number };
 
 /** The selection bar: centred above the selection, or below it when there's no room. */
-export function selectionToolbarSpot(box: Rect, cam: Camera, view: Size): Spot {
+/**
+ * The selection toolbar: centred above the selection (its bottom edge `top`, so a bar that wraps
+ * onto two rows grows upwards, off what's selected), else below it. `room`: screen pixels kept
+ * clear above the selection, such as a frame's title, so it can still be grabbed.
+ */
+export function selectionToolbarSpot(box: Rect, cam: Camera, view: Size, room = 0): Spot & { above: boolean } {
   const tl = cam.toScreen(box);
   const w = box.w * cam.z;
   const left = clamp(tl.x + w / 2, 140, view.w - 140);
-  const above = tl.y - 56;
-  const top = above > 8 ? above : Math.min(tl.y + box.h * cam.z + 12, view.h - 56);
-  return { left, top };
+  const bottom = tl.y - 14 - room;
+  if (bottom - 44 > 8) return { left, top: bottom, above: true };
+  return { left, top: Math.min(tl.y + box.h * cam.z + 12, view.h - 56), above: false };
 }
 
 /** Check math's card: to the right of the region, else to its left, else over it. */
@@ -45,11 +50,7 @@ export function equationEditorSpot(edit: EquationEdit, cam: Camera, view: Size):
   const height = 330;
   const aboveY = (ex ? (ex.y - cam.y) * cam.z : anchor.y) - height - 16;
   const top =
-    anchor.y + 16 + height <= view.h
-      ? anchor.y + 16
-      : aboveY >= 12
-        ? aboveY
-        : clamp(anchor.y + 16, 12, Math.max(12, view.h - height - 12));
+    anchor.y + 16 + height <= view.h ? anchor.y + 16 : aboveY >= 12 ? aboveY : clamp(anchor.y + 16, 12, Math.max(12, view.h - height - 12));
   return { left, top };
 }
 
