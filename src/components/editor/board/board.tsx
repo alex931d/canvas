@@ -14,6 +14,7 @@ import {
 } from "react";
 import {
   contentBounds,
+  cueButton,
   elementBounds,
   elementBox,
   hitTest,
@@ -141,6 +142,7 @@ import type {
   FlashcardCapture,
   Handle,
   Interaction,
+  LectureRecording,
   MathRequest,
   ReplayRequest,
   TextEdit,
@@ -159,6 +161,18 @@ import type { Spot } from "@/lib/collab/peers";
 import { alignOffsets, distributeOffsets, snapBox, type Align, type GapMark, type SnapLine } from "@/lib/canvas/align";
 import { fillArea, ringsToWorld } from "@/lib/canvas/fill";
 import { mirrorCopies, SYMMETRY_LABELS } from "@/lib/canvas/symmetry";
+import type { SimModel } from "@/lib/sim/model";
+import { lectureLayout, type LectureMedia, type LecturePlan } from "@/lib/lecture/layout";
+import { baseMime } from "@/lib/canvas/schema";
+
+/** Is a point on a cued text's play chip (with room for a finger)? */
+function onCue(el: TextElement, p: Point, tol = 0) {
+  const b = cueButton(el);
+  return (p.x - b.cx) ** 2 + (p.y - b.cy) ** 2 <= (b.r + tol) ** 2;
+}
+
+/** What can be read as a diagram: ink, lines, shapes and stencils. */
+const SKETCHY = new Set<string>(["stroke", "line", "rect", "ellipse"]);
 import { Map as MapIcon } from "lucide-react";
 import { clamp, isEditableTarget, KEEP_ASPECT, newId, randomSeed, round1, UNERASABLE } from "./util";
 
@@ -280,6 +294,9 @@ export function Board({
   onDraft,
   peerDrafts,
   onPointerFx,
+  onSimulate,
+  onOpenSim,
+  onLecture,
   ref,
 }: {
   drawingId: string;
@@ -344,6 +361,12 @@ export function Board({
   onVoice?: () => void;
   /** Pointing with the laser, and this tab's spotlight: sent to everyone on the board. */
   onPointerFx?: (laser: boolean, spot: Spot | null) => void;
+  /** Read a picture of a sketch as a circuit or force diagram (null: neither). */
+  onSimulate?: (image: string) => Promise<SimModel | null>;
+  /** Open a simulation's panel. */
+  onOpenSim?: (id: string) => void;
+  /** The Lecture to board key. */
+  onLecture?: () => void;
   /** What the placing layer (commentMode) says to screen readers. */
   placeLabel?: string;
   /** Pinning comments: a click anywhere on the board calls onCommentAt there instead of using the tool. */
@@ -1230,6 +1253,14 @@ export function Board({
       return;
     }
     const el = elementsRef.current.find((e) => e.id === click.id);
+    if (click.kind === "cue") {
+      if (el?.type !== "text" || !el.cue) return;
+      const { media, t } = el.cue;
+      const player = elementsRef.current.find((e) => (e.type === "voice" || e.type === "video") && e.assetId === media);
+      if (player && (player.type === "voice" || player.type === "video")) propsRef.current.images?.playFrom(player, t);
+      else toast.info("The recording for this isn't on the board any more.", { id: "cue" });
+      return;
+    }
     if (el && (el.type === "gif" || el.type === "video" || el.type === "voice")) propsRef.current.images?.toggle(el);
   };
 
@@ -1279,6 +1310,39 @@ export function Board({
    * explore: drag inside it to move around, scroll to zoom.
    */
   const [graphing, setGraphing] = useState(false);
+  /** Sketch to simulation: the selected drawing read by the AI, simulated over the top of it. */
+  const [simulating, setSimulating] = useState(false);
+  const simulateSelection = async () => {
+    if (simulating || !onSimulate) return;
+    if (mathCheckLocked) return void onLocked?.("math-check");
+    const ids = new Set(selected);
+    const chosen = elementsRef.current.filter((e) => ids.has(e.id) && e.type !== "sim" && e.type !== "frame");
+    const box = unionRects(chosen.map(elementBounds));
+    if (!box) return;
+    const region = padRect(box, Math.max(16, Math.min(box.w, box.h) * 0.06));
+    const image = mathCheckImage(chosen, propsRef.current.background, region, null, pictureEnv());
+    setSimulating(true);
+    toast.loading("Reading the diagram…", { id: "simulate" });
+    try {
+      const model = await onSimulate(image);
+      if (!model) {
+        toast.info("Couldn't see a circuit or a force diagram there. Draw the symbols clearly, with values written beside them.", { id: "simulate" });
+        return;
+      }
+      const el: CanvasElement = { id: newId(), type: "sim", x: round1(region.x), y: round1(region.y), w: round1(region.w), h: round1(region.h), model };
+      ownAddsRef.current.add(el.id);
+      dispatch({ type: "add", elements: [el] });
+      setSelected([el.id]);
+      setLassoRegion(null);
+      toast.success(model.kind === "circuit" ? "It's live: change values and flip switches in the panel." : "It's live: change the forces in the panel.", { id: "simulate" });
+      onOpenSim?.(el.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't read that diagram.", { id: "simulate" });
+    } finally {
+      setSimulating(false);
+    }
+  };
+
   const graphSelection = async () => {
     if (graphing) return;
     const ids = new Set(selected);
@@ -1592,6 +1656,48 @@ export function Board({
     return { added: made.length, diagrams };
   };
 
+  /**
+   * Lecture to board: the recording kept with the board (when it can be), the
+   * equations typeset, and the plan laid out in the view as one change.
+   */
+  const insertLecture = async (plan: LecturePlan, recording: LectureRecording | null): Promise<{ frames: number; kept: boolean } | null> => {
+    if (readOnly) return null;
+    const cache = propsRef.current.images;
+    let media: LectureMedia | null = null;
+    if (recording && cache) {
+      try {
+        if (recording.kind === "video") {
+          try {
+            const v = await cache.addVideo(recording.blob, baseMime(recording.blob.type));
+            media = v.width > 1 && v.height > 1 ? { id: v.id, kind: "video", duration: recording.duration } : null;
+          } catch {
+            media = null;
+          }
+          // A "video" with no picture (an audio-only WebM or MP4) is kept as a recording.
+          if (!media) {
+            const audioType = baseMime(recording.blob.type).replace(/^video\//, "audio/");
+            const a = await cache.addAudio(new Blob([recording.blob], { type: audioType }));
+            media = { id: a.id, kind: "voice", duration: recording.duration };
+          }
+        } else {
+          const a = await cache.addAudio(recording.blob);
+          media = { id: a.id, kind: "voice", duration: recording.duration };
+        }
+      } catch {
+        // Too big or a kind of file the board can't keep: the notes go on with times written in.
+        media = null;
+      }
+    }
+    const sizes = new Map<string, { width: number; height: number } | null>();
+    for (const t of plan.topics) {
+      for (const e of t.equations) if (!sizes.has(e.latex)) sizes.set(e.latex, await typesetMath(e.latex).catch(() => null));
+    }
+    const parts = lectureLayout(plan, { media, math: (latex) => sizes.get(latex) ?? null, mindmap: (code) => mindmapSize(code, 1100) });
+    const ids = insertFigure(parts);
+    for (const id of ids) ownAddsRef.current.add(id);
+    return { frames: parts.filter((p) => p.type === "frame").length, kept: !!media };
+  };
+
   /** Traced strokes, placed like a picture, as one change that one undo removes. */
   const insertTraced = (picture: TracedPicture): number => {
     if (!canvasRef.current || picture.strokes.length === 0) return 0;
@@ -1867,6 +1973,7 @@ export function Board({
   };
 
   useImperativeHandle(ref, () => ({
+    insertLecture,
     insertFlashcards,
     insertMindmap,
     insertCode,
@@ -1951,6 +2058,7 @@ export function Board({
     if (!hit) return "default";
     if (hit.type === "gif" || hit.type === "video" || readOnly) return "pointer";
     if (hit.type === "voice") return onVoicePlay(hit, p, 4 / camRef.current.z) ? "pointer" : "move";
+    if (hit.type === "text" && hit.cue && onCue(hit, p, 4 / camRef.current.z)) return "pointer";
     if (hit.type === "kanban") {
       const part = kanbanPartAt(hit, p);
       return part.kind === "card" ? "grab" : part.kind === "add" ? "pointer" : "move";
@@ -2379,7 +2487,9 @@ export function Board({
               ? { kind: "add-card", boardId: hit.id, columnId: part.columnId }
               : hit.type === "gif" || hit.type === "video" || (hit.type === "voice" && onVoicePlay(hit, p, 6 / camRef.current.z))
                 ? { kind: "media", id: hit.id }
-                : null;
+                : hit.type === "text" && hit.cue && onCue(hit, p, 6 / camRef.current.z)
+                  ? { kind: "cue", id: hit.id }
+                  : null;
           // View-only selections can be checked, copied or played, not moved.
           interRef.current = {
             kind: "move",
@@ -2850,6 +2960,7 @@ export function Board({
     else if (hit?.type === "theorem") onOpenTheorem?.(hit.id);
     else if (hit?.type === "code") onOpenCode?.(hit.id);
     else if (hit?.type === "lab") onOpenLab?.(hit.id);
+    else if (hit?.type === "sim") onOpenSim?.(hit.id);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -2968,6 +3079,7 @@ export function Board({
         else if (command.action === "lab") onNewLab?.();
         else if (command.action === "stencils") onStencils?.();
         else if (command.action === "voice") onVoice?.();
+        else if (command.action === "lecture") onLecture?.();
         else onTracePicture?.();
         break;
     }
@@ -3254,6 +3366,12 @@ export function Board({
           }
           onTidy={!readOnly && selected.length > 1 ? tidySelection : undefined}
           align={!readOnly && selected.length > 1 ? <AlignMenu count={selected.length} onArrange={arrange} /> : undefined}
+          onSimulate={
+            onSimulate && !readOnly && elements.some((e) => selected.includes(e.id) && SKETCHY.has(e.type) && !(e.type === "stroke" && e.fill))
+              ? () => void simulateSelection()
+              : undefined
+          }
+          simulateBusy={simulating}
           pageLock={readOnly ? null : pageLockFor(elements, selected)}
           onReplay={
             onReplay && elements.some((e) => e.type === "stroke" && selected.includes(e.id))
@@ -3286,6 +3404,7 @@ export function Board({
             else if (el.type === "theorem") onOpenTheorem?.(el.id);
             else if (el.type === "code") onOpenCode?.(el.id);
             else if (el.type === "lab") onOpenLab?.(el.id);
+            else if (el.type === "sim") onOpenSim?.(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}

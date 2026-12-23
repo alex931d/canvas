@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2 } from "lucide-react";
+import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, Sigma, Sparkles, Trash2, Zap } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/kit";
 import { FRAME_PAPERS, PAPER_LABELS, type FramePaper } from "@/lib/canvas/paper";
 import { LAYER_NAMES, LAYER_ORDER, type Layer } from "@/lib/canvas/layers";
@@ -35,6 +36,8 @@ export function SelectionToolbar({
   explore,
   onTidy,
   align,
+  onSimulate,
+  simulateBusy = false,
   pageLock,
   toMathsBusy = false,
   onAskAi,
@@ -83,6 +86,9 @@ export function SelectionToolbar({
   onTidy?: () => void;
   /** The Align menu (two or more selected). */
   align?: React.ReactNode;
+  /** Turn a hand-drawn circuit or force diagram into a live simulation. */
+  onSimulate?: () => void;
+  simulateBusy?: boolean;
   /** Lock a picture in place under the ink, or unlock a frame's pages. */
   pageLock?: { locked: boolean; toggle: () => void } | null;
   toMathsBusy?: boolean;
@@ -128,18 +134,33 @@ export function SelectionToolbar({
                   ? "Edit code"
                   : el?.type === "lab"
                     ? "Edit lab"
-                    : null;
+                    : el?.type === "sim"
+                      ? "Edit simulation"
+                      : null;
+  // Centred over the selection, but kept inside the board: near an edge it slides along.
+  const barRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const box = bar?.offsetParent as HTMLElement | null;
+    if (!bar || !box) return;
+    bar.style.marginLeft = "0px";
+    const w = bar.offsetWidth;
+    const left = position.left - w / 2;
+    const fits = Math.min(Math.max(left, 8), Math.max(8, box.clientWidth - w - 8));
+    bar.style.marginLeft = `${Math.round(fits - left)}px`;
+  });
   const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (
     <div
+      ref={barRef}
       role="toolbar"
       aria-label="Selection"
-      className="absolute z-20 flex -translate-x-1/2 items-center gap-1 rounded-xl border bg-card p-1 shadow-float"
+      className="absolute z-20 flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl border bg-card p-1 shadow-float"
       style={position}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* A mind map has its own AI (in its editor): no math check or chat about it. */}
-      {el?.type !== "mindmap" && el?.type !== "lab" ? (
+      {el?.type !== "mindmap" && el?.type !== "lab" && el?.type !== "sim" ? (
         <Button size="sm" className="bg-green hover:bg-green/90" onClick={onCheck} data-locked={checkLocked || undefined}>
           <Sparkles /> Check math
           {checkLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
@@ -178,6 +199,11 @@ export function SelectionToolbar({
       {onToMaths ? (
         <Button size="sm" variant="ghost" onClick={onToMaths} disabled={toMathsBusy} title="Type up this handwriting as neat, editable maths" data-testid="to-maths">
           <Sigma /> {toMathsBusy ? "Typing…" : "To maths"}
+        </Button>
+      ) : null}
+      {onSimulate ? (
+        <Button size="sm" variant="ghost" onClick={onSimulate} disabled={simulateBusy} title="Turn this circuit or force diagram into a live simulation" data-testid="simulate">
+          <Zap /> {simulateBusy ? "Reading…" : "Simulate"}
         </Button>
       ) : null}
       {onGraph ? (

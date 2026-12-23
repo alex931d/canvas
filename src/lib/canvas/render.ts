@@ -5,7 +5,7 @@ import { HAS_INNER_LINES, shapePath, type ShapeKind } from "./shapes";
 import rough from "roughjs";
 import type { Options as RoughOptions } from "roughjs/bin/core";
 import { drawMathLayout, mathEntry, texSource } from "@/lib/math/layout";
-import { contentBounds, elementBounds, measureText, normalizeRect, padRect, rectsIntersect, type Point, type Rect } from "./geometry";
+import { contentBounds, cueButton, elementBounds, measureText, normalizeRect, padRect, rectsIntersect, type Point, type Rect } from "./geometry";
 import { drawFlashcard } from "./flashcard-render";
 import { drawTheorem, theoremNumbers } from "./theorem-render";
 import { drawCode } from "./code-render";
@@ -13,6 +13,7 @@ import { drawVoice } from "./voice";
 import { boardBackground, chalkElement } from "./chalk";
 import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawLab, labLayout, labRun, posterTime } from "@/lib/lab/draw";
+import { drawSim } from "@/lib/sim/draw";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
 import {
@@ -398,6 +399,24 @@ function drawTextElement(ctx: Ctx, el: ElementOf["text"]) {
   const lh = el.fontSize * TEXT_LINE_HEIGHT;
   const offset = (lh - el.fontSize) / 2;
   m.lines.forEach((line, i) => ctx.fillText(line, el.x, el.y + i * lh + offset));
+  if (el.cue) drawCue(ctx, el);
+}
+
+/** The play chip beside a cued text: a filled circle with a play triangle. */
+function drawCue(ctx: Ctx, el: ElementOf["text"]) {
+  const b = cueButton(el);
+  ctx.fillStyle = "#277c78";
+  ctx.beginPath();
+  ctx.arc(b.cx, b.cy, b.r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  const k = b.r * 0.42;
+  ctx.beginPath();
+  ctx.moveTo(b.cx - k * 0.7, b.cy - k);
+  ctx.lineTo(b.cx + k * 1.05, b.cy);
+  ctx.lineTo(b.cx - k * 0.7, b.cy + k);
+  ctx.closePath();
+  ctx.fill();
 }
 
 function drawImageElement(ctx: Ctx, el: ElementOf["image"], env: RenderEnv) {
@@ -813,6 +832,7 @@ const BUILT_IN: { [K in CanvasElement["type"]]: ElementRenderer<ElementOf[K]>["d
   theorem: (ctx, el, env) => drawTheorem(ctx, el, env.theoremNumbers?.get(el.id) ?? null),
   code: (ctx, el) => drawCode(ctx, el),
   lab: drawLabElement,
+  sim: (ctx, el) => drawSim(ctx, el),
   frame: (ctx, el, env) => {
     if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
   },

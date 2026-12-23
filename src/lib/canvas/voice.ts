@@ -113,7 +113,8 @@ export function drawVoice(ctx: Ctx, el: VoiceElement, view: MediaView | null) {
   ctx.fillStyle = view?.error ? "#c94736" : "#55545a";
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
-  const label = view?.error ? "Can't play" : clock(playing || progress > 0 ? el.duration * progress : el.duration);
+  // The player parks a moment in to show a still: under half a second in still shows the length.
+  const label = view?.error ? "Can't play" : clock(playing || el.duration * progress >= 0.5 ? el.duration * progress : el.duration);
   ctx.fillText(label, x + w - h * 0.32, y + h / 2, h * 0.9);
   ctx.textAlign = "left";
 }

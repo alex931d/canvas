@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { simModelSchema } from "@/lib/sim/model";
 import { BOARD_PAPERS, FRAME_PAPERS } from "./paper";
 import { SHAPE_KINDS } from "./shapes";
 import { STENCIL_KINDS } from "./stencils";
@@ -125,6 +126,11 @@ export const textElementSchema = z.object({
   text: z.string().min(1).max(10_000),
   fontSize: z.number().min(4).max(800),
   font: fontSchema,
+  /**
+   * A moment in a recording on the board (Lecture to board): a play chip
+   * beside the text plays that recording from `t` seconds.
+   */
+  cue: z.object({ media: id, t: z.number().min(0).max(4 * 3600) }).optional(),
 });
 
 export const imageElementSchema = z.object({
@@ -270,6 +276,8 @@ export const videoElementSchema = imageElementSchema.extend({
 
 /** The longest voice note, in seconds. */
 export const MAX_VOICE_SECONDS = 10 * 60;
+/** The longest lecture recording (Lecture to board). */
+export const MAX_LECTURE_SECONDS = 3 * 3600;
 
 /**
  * A voice note pinned to the board: a recording (its asset), drawn as a
@@ -280,7 +288,8 @@ export const MAX_VOICE_SECONDS = 10 * 60;
 export const voiceElementSchema = imageElementSchema.extend({
   type: z.literal("voice"),
   /** Seconds. */
-  duration: z.number().min(0).max(MAX_VOICE_SECONDS + 5),
+  /** Voice notes are recorded up to MAX_VOICE_SECONDS; a lecture recording can be longer. */
+  duration: z.number().min(0).max(MAX_LECTURE_SECONDS + 5),
   recordedAt: z.number().int().positive().optional(),
   color,
 });
@@ -418,6 +427,22 @@ export const LAB_SOURCE_MAX = 20_000;
  * (src/lib/lab/custom), built with the toolbox or the code, and `sim` and
  * `params` are unused; without it, one of the five built-in experiments.
  */
+/**
+ * A hand-drawn circuit or force diagram, simulated (Sketch to simulation):
+ * a box over the sketch with the model the AI read from it; the results
+ * are drawn on top of the sketch (src/lib/sim/draw.ts).
+ */
+export const simElementSchema = z.object({
+  id,
+  layer,
+  type: z.literal("sim"),
+  x: coord,
+  y: coord,
+  w: z.number().min(20).max(1e6),
+  h: z.number().min(20).max(1e6),
+  model: simModelSchema,
+});
+
 export const labElementSchema = z.object({
   id,
   layer,
@@ -481,6 +506,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   theoremElementSchema,
   codeElementSchema,
   labElementSchema,
+  simElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -512,6 +538,7 @@ export type ImageElement = z.infer<typeof imageElementSchema>;
 export type MathElement = z.infer<typeof mathElementSchema>;
 export type GraphElement = z.infer<typeof graphElementSchema>;
 export type LabElement = z.infer<typeof labElementSchema>;
+export type SimElement = z.infer<typeof simElementSchema>;
 export type LabSim = (typeof LAB_SIMS)[number];
 export type GraphFunction = z.infer<typeof graphFunctionSchema>;
 export type GraphPoint = z.infer<typeof graphPointSchema>;
@@ -572,14 +599,15 @@ export const titleSchema = z.string().trim().min(1).max(120);
 export const IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"] as const;
 export const VIDEO_MIME_TYPES = ["video/mp4", "video/webm", "video/quicktime"] as const;
 /** Voice notes: what MediaRecorder makes (WebM/Opus in Chrome and Firefox, MP4/AAC in Safari), and Ogg. */
-export const AUDIO_MIME_TYPES = ["audio/webm", "audio/ogg", "audio/mp4"] as const;
+export const AUDIO_MIME_TYPES = ["audio/webm", "audio/ogg", "audio/mp4", "audio/mpeg"] as const;
 export const ASSET_MIME_TYPES = [...IMAGE_MIME_TYPES, ...VIDEO_MIME_TYPES, ...AUDIO_MIME_TYPES] as const;
 /** Largest image or GIF file. */
 export const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 /** Largest video file. */
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 /** Largest voice note (ten minutes of speech is about 5 MB). */
-export const MAX_AUDIO_BYTES = 12 * 1024 * 1024;
+/** Largest recording: a voice note, or a lecture kept with its board. */
+export const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 /** Uploaded files across all the drawings one person owns. */
 export const MAX_ACCOUNT_ASSET_BYTES = 2 * 1024 * 1024 * 1024;
 

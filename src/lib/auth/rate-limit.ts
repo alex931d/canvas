@@ -74,6 +74,8 @@ function makeLimiters() {
     passwordResetsByIp: bucket("passwordResetsByIp", 10, 10),
     /** 10 AI checks, then one every 30 s, per user: protects your AI quota. */
     mathByUser: bucket("mathByUser", 10, 30),
+    /** Lecture to board: 40 pieces of a recording (over three hours), then one every 20 s, per user. */
+    lectureByUser: bucket("lectureByUser", 40, 20),
     /** AI chat beside a drawing: a burst of 20 questions, then one every 6 seconds. */
     aiChatByUser: bucket("aiChatByUser", 20, 6),
     /** Answers in an AI test (marking is part of the test, not an AI use): 40, then one every 2 s, per user. */
