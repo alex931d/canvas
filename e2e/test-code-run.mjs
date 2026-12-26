@@ -148,7 +148,11 @@ let at;
 const lineTop = el.sketch.y + el.written[0].top * el.sketch.h;
 const lineBottom = el.sketch.y + el.written[0].bottom * el.sketch.h;
 at = await toScreen(el.sketch.x + el.sketch.w - 6, (lineTop + lineBottom) / 2);
-check("the written line about to run lights up", amber(await pixel(at.x, at.y)), JSON.stringify(await pixel(at.x, at.y)));
+check(
+  "the written line about to run lights up",
+  await waitFor(async () => amber(await pixel(at.x, at.y)), 3000),
+  JSON.stringify(await pixel(at.x, at.y)),
+);
 
 await page.click("[data-testid=trace-next]");
 check("stepping says what changed", (await explain()) === "total is set to 0.", await explain());
@@ -156,9 +160,9 @@ check(
   "and moves the highlight to the next line of code",
   (await text(page, "[data-testid=trace-code] [aria-current=true]")).includes("for i in range(1, 4):"),
 );
-check("the first written line isn't lit any more", !amber(await pixel(at.x, at.y)));
+check("the first written line isn't lit any more", await waitFor(async () => !amber(await pixel(at.x, at.y)), 3000));
 const line2 = await toScreen(el.sketch.x + el.sketch.w - 6, el.sketch.y + ((el.written[1].top + el.written[1].bottom) / 2) * el.sketch.h);
-check("the FOR line is lit instead", amber(await pixel(line2.x, line2.y)));
+check("the FOR line is lit instead", await waitFor(async () => amber(await pixel(line2.x, line2.y)), 3000));
 await page.click("[data-testid=trace-next]");
 check("going round the loop: i is set", (await explain()) === "i is set to 1.", await explain());
 await page.click("[data-testid=trace-next]");
