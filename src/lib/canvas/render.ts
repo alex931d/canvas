@@ -14,6 +14,7 @@ import { boardBackground, chalkElement } from "./chalk";
 import { drawMindmap } from "@/lib/mindmap/draw";
 import { drawLab, labLayout, labRun, posterTime } from "@/lib/lab/draw";
 import { drawSim } from "@/lib/sim/draw";
+import { drawTrace } from "@/lib/trace/draw";
 import { drawGraph } from "./graph-render";
 import { drawKanban, type KanbanFxView } from "./kanban-render";
 import {
@@ -833,6 +834,7 @@ const BUILT_IN: { [K in CanvasElement["type"]]: ElementRenderer<ElementOf[K]>["d
   code: (ctx, el) => drawCode(ctx, el),
   lab: drawLabElement,
   sim: (ctx, el) => drawSim(ctx, el),
+  trace: (ctx, el) => drawTrace(ctx, el),
   frame: (ctx, el, env) => {
     if (env.frameLabel) drawFrame(ctx, el, env.frameLabel(el), !!env.activeFrameIds?.has(el.id));
   },

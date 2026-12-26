@@ -86,6 +86,7 @@ import {
   type VoiceElement,
   type VideoElement,
   type SimElement,
+  type TraceElement,
   type MindmapElement,
   type Presentation,
 } from "@/lib/canvas/schema";
@@ -119,6 +120,8 @@ const CODE_STARTER = 'def greet(name):\n    return f"Hello, {name}!"\n\nfor name
 const CodeEditor = dynamic(() => import("@/components/code/code-editor").then((m) => m.CodeEditor), { ssr: false });
 const LabEditor = dynamic(() => import("@/components/lab/lab-editor").then((m) => m.LabEditor), { ssr: false });
 import { SimPanel } from "./sim-panel";
+import { CodeRunPanel } from "./code-run-panel";
+import type { CodeReading } from "@/lib/trace/reading";
 import { LectureDialog } from "./lecture-dialog";
 import { TranscriptPanel } from "./transcript-panel";
 import type { SimModel } from "@/lib/sim/model";
@@ -476,6 +479,8 @@ export function CanvasEditor({
   const [labId, setLabId] = useState<string | null>(null);
   const labEl = labId ? elements.find((e): e is LabElement => e.id === labId && e.type === "lab") : undefined;
   const [simId, setSimId] = useState<string | null>(null);
+  const [traceId, setTraceId] = useState<string | null>(null);
+  const traceEl = traceId ? elements.find((e): e is TraceElement => e.id === traceId && e.type === "trace") : undefined;
   const [lectureOpen, setLectureOpen] = useState(false);
   const [transcriptId, setTranscriptId] = useState<string | null>(null);
   const transcriptEl = transcriptId
@@ -494,6 +499,7 @@ export function CanvasEditor({
     if (gone(mindmapId)) setMindmapId(null);
     if (gone(labId)) setLabId(null);
     if (gone(simId)) setSimId(null);
+    if (gone(traceId)) setTraceId(null);
     if (gone(transcriptId)) setTranscriptId(null);
     if (gone(theoremEditId)) setTheoremEditId(null);
   }
@@ -1476,6 +1482,20 @@ export function CanvasEditor({
     return (json?.model ?? null) as SimModel | null;
   }
 
+  /** Run handwritten code: the AI reads it as Python (or pseudocode turned into Python); null when it isn't code. */
+  async function readCode(imageDataUrl: string): Promise<CodeReading | null> {
+    let res: Response;
+    try {
+      res = await fetch("/api/read-code", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: imageDataUrl }) });
+    } catch {
+      throw new Error("Couldn't reach the server. Reading handwritten code needs a connection.");
+    }
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(json?.error ?? `Reading the code failed (${res.status}).`);
+    noteAiCallsLeft(res);
+    return (json?.code ?? null) as CodeReading | null;
+  }
+
   /** Photo to board, typed up: the AI reads the photo, the board lays it out. True once it's on. */
   async function typeUpPhoto(image: string): Promise<boolean> {
     toast.loading("Reading the page…", { id: "read-page" });
@@ -2034,11 +2054,19 @@ export function CanvasEditor({
             onOpenLab={setLabId}
             onOpenSim={(id) => {
               setTranscriptId(null);
+              setTraceId(null);
               setSimId(id);
             }}
             onOpenTranscript={(id) => {
               setSimId(null);
+              setTraceId(null);
               setTranscriptId(id);
+            }}
+            onReadCode={readCode}
+            onOpenTrace={(id) => {
+              setSimId(null);
+              setTranscriptId(null);
+              setTraceId(id);
             }}
             onLecture={() => runAction("lecture")}
             onSimulate={simulate}
@@ -2222,6 +2250,18 @@ export function CanvasEditor({
       ) : null}
 
       {transcriptEl ? <TranscriptPanel key={transcriptEl.id} element={transcriptEl} images={images} onClose={() => setTranscriptId(null)} /> : null}
+
+      {traceEl ? (
+        <CodeRunPanel
+          key={traceEl.id}
+          element={traceEl}
+          readOnly={readOnly}
+          onChange={(fields) => {
+            if (!readOnly) dispatch({ type: "update", elements: [{ ...traceEl, ...fields }] });
+          }}
+          onClose={() => setTraceId(null)}
+        />
+      ) : null}
 
       {simEl ? (
         <SimPanel

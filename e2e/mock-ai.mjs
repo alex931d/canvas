@@ -65,6 +65,26 @@ let lectureActive = 0;
 let lectureScript = { soft: 0, failAfter: null };
 // Sketch to simulation: the next diagram read (undefined: the default circuit; null: "neither").
 let simScript = { model: undefined };
+// Run handwritten code: the next reading (undefined: the default program; null: "not code").
+let codeScript = { reply: undefined };
+// A short pseudocode program, as the AI would read it: written lines and their Python.
+const DEFAULT_CODE = {
+  kind: "code",
+  language: "pseudocode",
+  written: [
+    { text: "total ← 0", top: 0.05, bottom: 0.2 },
+    { text: "FOR i ← 1 TO 3", top: 0.25, bottom: 0.4 },
+    { text: "    total ← total + i", top: 0.45, bottom: 0.6 },
+    { text: "NEXT i", top: 0.62, bottom: 0.75 },
+    { text: "OUTPUT total", top: 0.8, bottom: 0.95 },
+  ],
+  python: [
+    { code: "total = 0", from: 1 },
+    { code: "for i in range(1, 4):", from: 2 },
+    { code: "    total = total + i", from: 3 },
+    { code: "print(total)", from: 5 },
+  ],
+};
 const DEFAULT_CIRCUIT = {
   kind: "circuit",
   parts: [
@@ -266,6 +286,16 @@ createServer((req, res) => {
     });
     return;
   }
+  // POST /__test/code {"reply": {...} | null}: what Run code reads next (default: a short pseudocode loop).
+  if (req.method === "POST" && req.url === "/__test/code") {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      codeScript = { reply: undefined, ...JSON.parse(raw || "{}") };
+      res.writeHead(204).end();
+    });
+    return;
+  }
   // POST /__test/lecture {"soft": n, "failAfter": n | null}: lecture transcription failures.
   if (req.method === "POST" && req.url === "/__test/lecture") {
     let raw = "";
@@ -419,6 +449,10 @@ createServer((req, res) => {
         writeFileSync("/tmp/mock-ai-sim.json", JSON.stringify({ bytes: picture.length, png: picture.startsWith("data:image/png;base64,") }));
         appendFileSync("/tmp/mock-ai-sim.log", `${Date.now()}\n`);
         reply = simScript.model === undefined ? DEFAULT_CIRCUIT : simScript.model === null ? { kind: "none" } : simScript.model;
+      } else if (/student's handwritten code on Studiables/.test(system)) {
+        const picture = parts.find((p) => p.type === "image_url")?.image_url?.url ?? "";
+        appendFileSync("/tmp/mock-ai-code.log", `${JSON.stringify({ bytes: picture.length, png: picture.startsWith("data:image/png;base64,") })}\n`);
+        reply = codeScript.reply === undefined ? DEFAULT_CODE : codeScript.reply === null ? { kind: "none" } : codeScript.reply;
       }
       if (reply) {
         setTimeout(() => {

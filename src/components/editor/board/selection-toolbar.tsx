@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, ScrollText, Sigma, Sparkles, Trash2, Zap } from "lucide-react";
+import { BookOpenText, ChartSpline, Check, Layers, ListOrdered, Move, Columns3, Copy, Download, GalleryVerticalEnd, GraduationCap, History, LayoutGrid, Lock, LockOpen, MessageCircleQuestion, Network, NotebookText, Pencil, Play, Repeat2, ScrollText, Sigma, Sparkles, SquareTerminal, Trash2, Zap } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
 import { Button, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/kit";
 import { FRAME_PAPERS, PAPER_LABELS, type FramePaper } from "@/lib/canvas/paper";
@@ -38,6 +38,8 @@ export function SelectionToolbar({
   align,
   onSimulate,
   simulateBusy = false,
+  onRunCode,
+  runCodeBusy = false,
   onTranscript,
   pageLock,
   toMathsBusy = false,
@@ -91,6 +93,9 @@ export function SelectionToolbar({
   /** Turn a hand-drawn circuit or force diagram into a live simulation. */
   onSimulate?: () => void;
   simulateBusy?: boolean;
+  /** Run code: handwriting (Python or pseudocode), a typed text or a Python block, a step at a time. */
+  onRunCode?: () => void;
+  runCodeBusy?: boolean;
   /** Open a recording's transcript. */
   onTranscript?: () => void;
   /** Lock a picture in place under the ink, or unlock a frame's pages. */
@@ -140,7 +145,9 @@ export function SelectionToolbar({
                     ? "Edit lab"
                     : el?.type === "sim"
                       ? "Edit simulation"
-                      : null;
+                      : el?.type === "trace"
+                        ? "Step through"
+                        : null;
   // Centred over the selection, but kept inside the board: near an edge it slides along.
   const barRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -166,7 +173,7 @@ export function SelectionToolbar({
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* A mind map has its own AI (in its editor): no math check or chat about it. */}
-      {el?.type !== "mindmap" && el?.type !== "lab" && el?.type !== "sim" ? (
+      {el?.type !== "mindmap" && el?.type !== "lab" && el?.type !== "sim" && el?.type !== "trace" ? (
         <Button size="sm" className="bg-green hover:bg-green/90" onClick={onCheck} data-locked={checkLocked || undefined}>
           <Sparkles /> Check math
           {checkLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null}
@@ -210,6 +217,11 @@ export function SelectionToolbar({
       {onSimulate ? (
         <Button size="sm" variant="ghost" onClick={onSimulate} disabled={simulateBusy} title="Turn this circuit or force diagram into a live simulation" data-testid="simulate">
           <Zap /> {simulateBusy ? "Reading…" : "Simulate"}
+        </Button>
+      ) : null}
+      {onRunCode ? (
+        <Button size="sm" variant="ghost" onClick={onRunCode} disabled={runCodeBusy} title="Run this code a step at a time and see its variables" data-testid="run-code">
+          <SquareTerminal /> {runCodeBusy ? "Reading…" : "Run code"}
         </Button>
       ) : null}
       {onGraph ? (

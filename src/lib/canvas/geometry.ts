@@ -183,6 +183,7 @@ export function elementBox(el: CanvasElement): Rect {
     case "theorem":
     case "code":
     case "lab":
+    case "trace":
       return { x: el.x, y: el.y, w: el.w, h: el.h };
     case "sim": {
       // The box and the badge above it.
@@ -206,10 +207,10 @@ export function cueButton(el: Pick<TextElement, "x" | "y" | "fontSize">): { cx: 
 }
 
 /** Elements drawn as a box: no stroke width around them. */
-const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "voice", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code", "lab", "sim"]);
+const BOXED = new Set<CanvasElement["type"]>(["text", "image", "gif", "video", "voice", "math", "graph", "kanban", "frame", "flashcard", "mindmap", "theorem", "code", "lab", "sim", "trace"]);
 type Boxed = Extract<
   CanvasElement,
-  { type: "text" | "image" | "gif" | "video" | "voice" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" | "lab" | "sim" }
+  { type: "text" | "image" | "gif" | "video" | "voice" | "math" | "graph" | "kanban" | "frame" | "flashcard" | "mindmap" | "theorem" | "code" | "lab" | "sim" | "trace" }
 >;
 const isBoxed = (el: CanvasElement): el is Boxed => BOXED.has(el.type);
 
@@ -287,6 +288,7 @@ export function hitTest(el: CanvasElement, p: Point, tol: number): boolean {
     case "theorem":
     case "code":
     case "lab":
+    case "trace":
       return pointInRect(p, padRect(elementBox(el), tol));
     case "sim": {
       // Its badge and its edge: the sketch under it stays clickable.
@@ -423,6 +425,7 @@ export function scaleElement<T extends CanvasElement>(el: T, from: Rect, to: Rec
     case "graph":
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(40, r1(el.w * sx)), h: Math.max(40, r1(el.h * sy)) };
     case "lab":
+    case "trace":
       return { ...el, x: mx(el.x), y: my(el.y), w: Math.max(80, r1(el.w * sx)), h: Math.max(60, r1(el.h * sy)) };
     case "sim": {
       // The box is scaled from its own corner (its badge sits above it).
