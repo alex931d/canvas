@@ -613,6 +613,8 @@ export function describeElement(el: CanvasElement) {
         : { ...base, type: "pen", color: el.color, points: el.points.length / 2 };
     case "sim":
       return { ...base, type: "simulation", model: el.model };
+    case "trace":
+      return { ...base, type: "code-run", source: el.source, ...(el.pseudo ? { pseudocode: true } : {}), ...(el.inputs ? { inputs: el.inputs } : {}) };
     default:
       return base;
   }

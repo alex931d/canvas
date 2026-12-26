@@ -170,8 +170,8 @@ export const CODE_ACTION: ActionDef = {
   label: "Code block",
   key: "q",
   Icon: CodeXml,
-  hint: "Python, JavaScript and more; run Python and JS",
-  words: "code programming python javascript java c sql html css snippet run",
+  hint: "Python, JavaScript and more; run Python and JS. To run handwritten code a step at a time, select it and press Run code",
+  words: "code programming python javascript java c sql html css snippet run pseudocode handwritten step through debug trace variables visualise",
 };
 
 /** A physics lab: a live 3D experiment with sliders and a graph (src/components/lab). */

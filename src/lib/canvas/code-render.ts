@@ -187,6 +187,16 @@ export function codeHeight(el: Pick<CodeElement, "source" | "output" | "w">): nu
   return Math.round((HEADER + PAD * 2 + n * LINE + (out.length ? 1.4 + out.length * LINE + PAD : 0)) * f * 10) / 10;
 }
 
+/** Where each line of code is drawn: top and bottom as fractions of the card's height (for stepping through it). */
+export function codeLineSpans(el: Pick<CodeElement, "source" | "w" | "h">): { text: string; top: number; bottom: number }[] {
+  const f = codeFont(el.w);
+  const first = HEADER * f + PAD * f;
+  return el.source.split("\n").map((text, i) => {
+    const top = (first + i * LINE * f) / el.h;
+    return { text, top: Math.min(1, top), bottom: Math.min(1, top + (LINE * f) / el.h) };
+  });
+}
+
 const tokenCache = new WeakMap<CodeElement, Token[][]>();
 
 function round(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {

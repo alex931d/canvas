@@ -454,6 +454,35 @@ export const simElementSchema = z.object({
   auto: z.boolean().optional(),
 });
 
+/**
+ * Code run a step at a time (Code you write by hand that runs): the box is where the
+ * variables, lists and objects are drawn (src/lib/trace/draw.ts); `sketch` is the
+ * handwriting it was read from, highlighted line by line as it runs. The steps are
+ * worked out again from `source` whenever they're needed (the same every time).
+ */
+export const traceElementSchema = z.object({
+  id,
+  layer,
+  type: z.literal("trace"),
+  x: coord,
+  y: coord,
+  w: z.number().min(80).max(1e6),
+  h: z.number().min(60).max(1e6),
+  source: z.string().max(20_000),
+  sketch: z.object({ x: coord, y: coord, w: z.number().min(1).max(1e6), h: z.number().min(1).max(1e6) }).optional(),
+  /** The handwritten lines, top to bottom, as fractions of the sketch's height. */
+  written: z
+    .array(z.object({ text: z.string().max(400), top: z.number().min(0).max(1), bottom: z.number().min(0).max(1) }))
+    .max(300)
+    .optional(),
+  /** For each line of `source`, the written line (0-based) it came from, or -1. */
+  map: z.array(z.number().int().min(-1).max(1000)).max(400).optional(),
+  /** It was written as pseudocode (and `source` is its Python). */
+  pseudo: z.boolean().optional(),
+  /** What input() reads, one per line. */
+  inputs: z.string().max(4000).optional(),
+});
+
 export const labElementSchema = z.object({
   id,
   layer,
@@ -518,6 +547,7 @@ export const elementSchema = z.discriminatedUnion("type", [
   codeElementSchema,
   labElementSchema,
   simElementSchema,
+  traceElementSchema,
 ]);
 
 export const drawingDataSchema = z.object({
@@ -550,6 +580,7 @@ export type MathElement = z.infer<typeof mathElementSchema>;
 export type GraphElement = z.infer<typeof graphElementSchema>;
 export type LabElement = z.infer<typeof labElementSchema>;
 export type SimElement = z.infer<typeof simElementSchema>;
+export type TraceElement = z.infer<typeof traceElementSchema>;
 export type LabSim = (typeof LAB_SIMS)[number];
 export type GraphFunction = z.infer<typeof graphFunctionSchema>;
 export type GraphPoint = z.infer<typeof graphPointSchema>;

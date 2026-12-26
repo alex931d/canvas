@@ -74,7 +74,7 @@ import type { DrawEffect } from "@/lib/preferences";
 import { publishScene, publishView } from "@/lib/canvas/view-bus";
 import { EquationEditor, type EquationValue } from "../equation-editor";
 import { FlashcardEditor } from "../flashcard-editor";
-import { codeHeight } from "@/lib/canvas/code-render";
+import { codeHeight, codeLineSpans } from "@/lib/canvas/code-render";
 import { labRun, posterTime } from "@/lib/lab/draw";
 import { loopTime } from "@/lib/lab/physics";
 import { LabEngine } from "@/lib/lab/custom/engine";
@@ -165,8 +165,11 @@ import { mirrorCopies, SYMMETRY_LABELS } from "@/lib/canvas/symmetry";
 import type { SimModel } from "@/lib/sim/model";
 import { mergeRead } from "@/lib/sim/merge";
 import { anyPlaying, isRereading, onSimPlay, setRereading } from "@/lib/sim/play";
+import { traceBoxFor } from "@/lib/trace/draw";
+import { onTraceChange } from "@/lib/trace/play";
+import type { CodeReading } from "@/lib/trace/reading";
 import { lectureLayout, type LectureMedia, type LecturePlan, type Segment } from "@/lib/lecture/layout";
-import { baseMime, type SimElement } from "@/lib/canvas/schema";
+import { baseMime, type SimElement, type TraceElement } from "@/lib/canvas/schema";
 
 /** Is a point on a cued text's play chip (with room for a finger)? */
 function onCue(el: TextElement, p: Point, tol = 0) {
@@ -179,6 +182,7 @@ const SIM_REREAD_MS = 2500;
 
 /** What can be read as a diagram: ink, lines, shapes and stencils. */
 const SKETCHY = new Set<string>(["stroke", "line", "rect", "ellipse"]);
+const roundBox = (r: { x: number; y: number; w: number; h: number }) => ({ x: round1(r.x), y: round1(r.y), w: round1(r.w), h: round1(r.h) });
 import { Map as MapIcon } from "lucide-react";
 import { clamp, isEditableTarget, KEEP_ASPECT, newId, randomSeed, round1, UNERASABLE } from "./util";
 
@@ -302,6 +306,8 @@ export function Board({
   onPointerFx,
   onSimulate,
   onOpenSim,
+  onReadCode,
+  onOpenTrace,
   onLecture,
   onOpenTranscript,
   ref,
@@ -372,6 +378,10 @@ export function Board({
   onSimulate?: (image: string) => Promise<SimModel | null>;
   /** Open a simulation's panel. */
   onOpenSim?: (id: string) => void;
+  /** Read a picture of handwriting as code (null: it isn't code). */
+  onReadCode?: (image: string) => Promise<CodeReading | null>;
+  /** Open a code run's panel. */
+  onOpenTrace?: (id: string) => void;
   /** The Lecture to board key. */
   onLecture?: () => void;
   /** Open a recording's transcript panel. */
@@ -1366,6 +1376,75 @@ export function Board({
       setSimulating(false);
     }
   };
+
+  // ---------------------------------------------- code you write by hand that runs
+
+  /**
+   * Run code: handwriting read by the AI (Python or pseudocode), a typed text, or a Python
+   * code block, run a step at a time on a card beside it. The written line that's running
+   * lights up as it goes.
+   */
+  const [readingCode, setReadingCode] = useState(false);
+  const runCodeSelection = async () => {
+    if (readingCode) return;
+    const ids = new Set(selected);
+    const chosen = elementsRef.current.filter((e) => ids.has(e.id) && e.type !== "trace" && e.type !== "sim" && e.type !== "frame");
+    const box = unionRects(chosen.map(elementBounds));
+    if (!box) return;
+    const place = (fields: Omit<TraceElement, "id" | "type" | "x" | "y" | "w" | "h">, sketch: Rect, message: string) => {
+      const at = traceBoxFor(sketch);
+      const el: TraceElement = { id: newId(), type: "trace", x: round1(at.x), y: round1(at.y), w: round1(at.w), h: round1(at.h), ...fields };
+      ownAddsRef.current.add(el.id);
+      dispatch({ type: "add", elements: [el] });
+      // Nothing selected (its toolbar would cover the card), and both in view beside the panel.
+      setSelected([]);
+      setLassoRegion(null);
+      const both = unionRects([sketch, at])!;
+      const cam = camRef.current;
+      const s = cam.toScreen(both);
+      const size = canvasSize();
+      const PANEL = 430;
+      if (s.x < 8 || s.y < 8 || s.x + both.w * cam.z > size.w - PANEL || s.y + both.h * cam.z > size.h - 8) zoomToRect(padRect(both, 24), cam.z, PANEL);
+      toast.success(message, { id: "run-code" });
+      onOpenTrace?.(el.id);
+    };
+    const only = chosen.length === 1 ? chosen[0] : null;
+    // Typed code: no AI needed.
+    if (only?.type === "code") {
+      if (only.lang !== "python") return void toast.info("Stepping through works for Python code.", { id: "run-code" });
+      const sketch = { x: only.x, y: only.y, w: only.w, h: only.h };
+      const spans = codeLineSpans(only);
+      return place({ source: only.source, sketch: roundBox(sketch), written: spans, map: spans.map((_, i) => i) }, sketch, "Step through it with the arrows in the panel.");
+    }
+    if (only?.type === "text") {
+      return place({ source: only.text }, box, "Step through it with the arrows in the panel.");
+    }
+    if (!onReadCode) return;
+    if (mathCheckLocked) return void onLocked?.("math-check");
+    const region = padRect(box, Math.max(12, Math.min(box.w, box.h) * 0.04));
+    const image = mathCheckImage(chosen, propsRef.current.background, region, null, pictureEnv());
+    setReadingCode(true);
+    toast.loading("Reading the code…", { id: "run-code" });
+    try {
+      const read = await onReadCode(image);
+      if (!read) {
+        toast.info("Couldn't see code there. Write Python or pseudocode a line at a time, with clear indents.", { id: "run-code" });
+        return;
+      }
+      place(
+        { source: read.source, sketch: roundBox(region), written: read.written, map: read.map, ...(read.pseudo ? { pseudo: true } : {}) },
+        region,
+        read.pseudo ? "Turned into Python and ready: step through it in the panel." : "Ready: step through it in the panel.",
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't read that code.", { id: "run-code" });
+    } finally {
+      setReadingCode(false);
+    }
+  };
+  // Stepping through (or playing): paint the new step.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => onTraceChange(() => schedulePaint()), []);
 
   // ---------------------------------------------- simulations follow their sketch
 
@@ -3054,10 +3133,11 @@ export function Board({
 
   const onDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (readOnly) {
-      // Viewers can open a mind map to read it and its code (nothing else opens for them).
+      // Viewers can open a mind map to read it and its code, and step through a code run (nothing else opens for them).
       const { sx, sy } = eventPoint(e);
       const hit = hitTestAll(elementsRef.current, screenToWorld(sx, sy), hitTolerance());
       if (hit?.type === "mindmap") onOpenMindmap?.(hit.id);
+      else if (hit?.type === "trace") onOpenTrace?.(hit.id);
       return;
     }
     if (tool !== "select" && tool !== "text") return;
@@ -3071,6 +3151,7 @@ export function Board({
     else if (hit?.type === "code") onOpenCode?.(hit.id);
     else if (hit?.type === "lab") onOpenLab?.(hit.id);
     else if (hit?.type === "sim") onOpenSim?.(hit.id);
+    else if (hit?.type === "trace") onOpenTrace?.(hit.id);
     else if (hit?.type === "text") startEditing(p, hit);
     else if (hit?.type === "math") openEquation(p, hit);
     else if (hit?.type === "graph") openGraph(hit);
@@ -3484,6 +3565,14 @@ export function Board({
               : undefined
           }
           simulateBusy={simulating}
+          onRunCode={
+            !readOnly &&
+            ((onReadCode && elements.some((e) => selected.includes(e.id) && e.type === "stroke" && !e.fill)) ||
+              (selected.length === 1 && elements.some((e) => e.id === selected[0] && (e.type === "text" || (e.type === "code" && e.lang === "python")))))
+              ? () => void runCodeSelection()
+              : undefined
+          }
+          runCodeBusy={readingCode}
           onTranscript={onOpenTranscript && selected.length === 1 ? () => onOpenTranscript(selected[0]) : undefined}
           pageLock={readOnly ? null : pageLockFor(elements, selected)}
           onReplay={
@@ -3518,6 +3607,7 @@ export function Board({
             else if (el.type === "code") onOpenCode?.(el.id);
             else if (el.type === "lab") onOpenLab?.(el.id);
             else if (el.type === "sim") onOpenSim?.(el.id);
+            else if (el.type === "trace") onOpenTrace?.(el.id);
           }}
           onDuplicate={duplicateSelection}
           onDelete={deleteSelection}
