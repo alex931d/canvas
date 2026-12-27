@@ -209,7 +209,7 @@ export function StudySessionButton({
               {now.paused ? " ‖" : ""}
             </span>
           ) : (
-            <span className="max-lg:hidden">Study together</span>
+            <span className="max-2xl:hidden">Study together</span>
           )}
         </Button>
       </PopoverTrigger>

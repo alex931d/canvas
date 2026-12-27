@@ -64,7 +64,7 @@ await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", 
 await sleep(600);
 
 // ------------------------------------------------------------ the study panel
-await page.click("[data-testid=study-button]");
+await pickMenu(page, "study", "study-button");
 await page.waitForSelector("[data-testid=study-panel]");
 check("Study opens the study panel", true);
 check("with nothing selected, it says how to frame a topic and offers the frames there are", !!(await page.$("[data-testid=study-no-frame]")) && /Linear equations/.test(await page.$eval("[data-testid=study-no-frame]", (n) => n.innerText)));
@@ -165,7 +165,7 @@ await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15_000 });
 await sleep(600);
 const usesNow = aiUses();
-await page.click("[data-testid=study-button]");
+await pickMenu(page, "study", "study-button");
 await page.waitForSelector("[data-testid=study-no-frame]");
 await page.$$eval("[data-testid=study-no-frame] button", (bs) => bs.find((b) => /Linear equations/.test(b.textContent))?.click());
 check("after a reload, the frame's summary is back without asking the AI again", await waitFor(() => page.$("[data-testid=study-summary]")) && aiUses() === usesNow);
@@ -176,7 +176,10 @@ check("Settings opens again with the choices it was made with", /Flashcards: 5/.
 
 // ------------------------------------------------------------ a flashcard of your own
 await page.keyboard.press("Escape");
-await page.click("[data-testid=study-button]"); // close the panel
+// Close the panel (Escape may already have).
+await sleep(500);
+if (await page.$("[data-testid=study-panel]")) await page.keyboard.press("Escape");
+await page.waitForFunction(() => !document.querySelector("[data-testid=study-panel]"), { timeout: 5000 });
 await sleep(300);
 await page.keyboard.press("/");
 await page.waitForSelector("[data-testid=tool-search]");
@@ -205,7 +208,7 @@ await shot("canvas-cards");
 
 // ------------------------------------------------------------ the test
 await page.keyboard.press("Escape");
-await page.click("[data-testid=study-button]");
+await pickMenu(page, "study", "study-button");
 await page.waitForSelector("[data-testid=study-test]");
 await page.click("[data-testid=study-test]");
 await page.waitForSelector("[data-testid=test-setup]");
@@ -296,8 +299,9 @@ check("someone who can't see the drawing can't summarise it", res === 404 || res
 const peek = await op.evaluate((t) => fetch(`/api/tests/${t}`).then((r) => r.status), testId);
 check("nor see someone else's test", peek === 404, String(peek));
 await op.goto(`${BASE}/local/new`, { waitUntil: "load" });
-await op.waitForSelector("[data-testid=study-button]", { timeout: 15_000 });
-await op.waitForFunction(() => !document.querySelector("[data-testid=study-button]").disabled, { timeout: 15_000 });
+await op.waitForSelector("[data-testid=menu-study]", { timeout: 15_000 });
+await op.click("[data-testid=menu-study]");
+await op.waitForSelector("[data-testid=study-button]:not([data-disabled])", { visible: true, timeout: 15_000 });
 check("on the free plan Study shows a lock", !!(await op.$("[data-testid=study-button][data-locked]")));
 await op.click("[data-testid=study-button]");
 check("and offers the membership", await waitFor(() => op.$eval("[data-testid=upgrade-dialog]", (d) => d.dataset.feature === "study-ai").catch(() => false)));
@@ -307,3 +311,10 @@ check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}

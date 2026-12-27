@@ -337,7 +337,7 @@ const snaps = Number(
   sql(`select count(*) from drawing_snapshots where drawing_id='${id}'`),
 );
 check("copies are kept as the board changes", snaps >= 2, `${snaps}`);
-const exportMenu = await page.$("button[aria-label=Export]");
+const exportMenu = await page.$("[data-testid=menu-file]");
 await exportMenu.click();
 await (await page.waitForSelector("[data-testid=menu-history]")).click();
 await page.waitForSelector("[data-testid=history-panel]");

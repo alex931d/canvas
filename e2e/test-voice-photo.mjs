@@ -113,7 +113,7 @@ check("the toolbar has its controls", !!(await page.$("[aria-label=Selection] [a
 await page.keyboard.press("Escape");
 
 // The replay plays the voice with the writing.
-await page.click("button[aria-label=Export]");
+await page.click("[data-testid=menu-file]");
 await (await page.waitForSelector("[data-testid=menu-replay]")).click();
 check(
   "the replay shows the voice note playing",

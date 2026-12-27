@@ -136,7 +136,7 @@ await page.waitForSelector(
   "[data-testid=tool-dock]:not([aria-disabled=true])",
   { timeout: 15_000 },
 );
-await page.click("button[aria-label=Export]");
+await page.click("[data-testid=menu-file]");
 await page.waitForSelector("[data-testid=menu-export]");
 await tap("[data-testid=menu-export]");
 await page.waitForSelector("[data-testid=export-dialog]");
@@ -169,7 +169,7 @@ check(
   `${pngW}px wide`,
 );
 
-await page.click("button[aria-label=Export]");
+await page.click("[data-testid=menu-file]");
 await page.waitForSelector("[data-testid=menu-export]");
 await tap("[data-testid=menu-export]");
 await page.waitForSelector("[data-testid=export-what-frames]");

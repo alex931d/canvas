@@ -113,7 +113,7 @@ export function StoragePopover({
         >
           <span className={cn("flex items-center gap-1.5", l.warn && "text-destructive")}>
             <HardDrive className="size-4" />
-            <span className="hidden lg:inline">{l.text}</span>
+            <span className="hidden 2xl:inline">{l.text}</span>
           </span>
           <span className={cn("flex items-center gap-1.5", s.warn && "text-destructive")}>
             {server === "syncing" ? (
@@ -123,9 +123,9 @@ export function StoragePopover({
             ) : (
               <Cloud className="size-4" />
             )}
-            <span className="hidden lg:inline">{s.text}</span>
+            <span className="hidden 2xl:inline">{s.text}</span>
           </span>
-          <span className="sr-only lg:hidden">
+          <span className="sr-only 2xl:hidden">
             {l.text}, {s.text}
           </span>
         </Button>
@@ -227,7 +227,7 @@ export function BrowserSavePopover({
             {status?.state === "saving" ? <LoaderCircle className="size-4 animate-spin" /> : <HardDrive className="size-4" />}
             <span className="hidden lg:inline">{label.text}</span>
           </span>
-          <span className="sr-only lg:hidden">{label.text}</span>
+          <span className="sr-only 2xl:hidden">{label.text}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1rem))] p-6" data-testid="storage-panel">

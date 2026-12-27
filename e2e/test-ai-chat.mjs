@@ -52,7 +52,9 @@ await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", 
 await sleep(600);
 
 // ------------------------------------------------------------ Ask AI on a selection
-check("the header has an AI chat button", !!(await page.$("[data-testid=ai-chat-button]:not([data-locked])")));
+await page.click("[data-testid=menu-study]");
+check("the Study menu has the AI chat", !!(await page.waitForSelector("[data-testid=ai-chat-button]:not([data-locked])", { visible: true }).catch(() => null)));
+await page.keyboard.press("Escape");
 await page.click("[data-testid=board]", { offset: { x: 1100, y: 600 } });
 await page.keyboard.down("Control");
 await page.keyboard.press("a");
@@ -111,7 +113,7 @@ check("with the math readable as text", !!note && /x = 8\/2 = 4/.test(note.text)
 // ------------------------------------------------------------ kept, and private
 await page.reload({ waitUntil: "load" });
 await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15_000 });
-await page.click("[data-testid=ai-chat-button]");
+await pickMenu(page, "study", "ai-chat-button");
 const restored = await waitFor(async () => (await page.$$("[data-testid=ai-chat-answer]")).length === 2, 8000);
 const pictures = await page.$$eval("[data-testid=ai-chat-question] img", (i) => i.length);
 check("after a reload the conversation is still there, picture and all", restored && pictures === 1);
@@ -148,8 +150,9 @@ await free.setViewport({ width: 1440, height: 900 });
 await signUp(free, { name: "Free Person", member: false });
 await free.goto(`${BASE}/local/new`, { waitUntil: "load" });
 await free.waitForFunction(() => /^\/local\/(?!new$)/.test(location.pathname), { timeout: 15_000 });
-await free.waitForSelector("[data-testid=ai-chat-button]", { timeout: 15_000 });
-check("on the free plan the button is marked for members", !!(await free.$("[data-testid=ai-chat-button][data-locked]")));
+await free.waitForSelector("[data-testid=menu-study]", { timeout: 15_000 });
+await free.click("[data-testid=menu-study]");
+check("on the free plan the AI chat is marked for members", !!(await free.waitForSelector("[data-testid=ai-chat-button][data-locked]", { visible: true }).catch(() => null)));
 await free.click("[data-testid=ai-chat-button]");
 const offer = await free.waitForSelector("xpath/.//*[contains(., 'The AI chat is part of the membership')]", { timeout: 5000 }).then(() => true).catch(() => false);
 check("and offers the membership instead of opening", offer && !(await free.$("[data-testid=ai-chat-panel]")));
@@ -158,3 +161,10 @@ await ctxC.close();
 await browser.close();
 console.log(failures ? `\n${failures} problem(s)` : "\nproblems: none");
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}

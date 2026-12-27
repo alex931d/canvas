@@ -16,6 +16,9 @@ import { clamp } from "./util";
 export type Spot = { left: number; top: number };
 
 /** The selection bar: centred above the selection, or below it when there's no room. */
+/** Room kept clear along the bottom of the board for the tool dock. */
+const DOCK_ROOM = 84;
+
 /**
  * The selection toolbar: centred above the selection (its bottom edge `top`, so a bar that wraps
  * onto two rows grows upwards, off what's selected), else below it. `room`: screen pixels kept
@@ -27,7 +30,11 @@ export function selectionToolbarSpot(box: Rect, cam: Camera, view: Size, room = 
   const left = clamp(tl.x + w / 2, 140, view.w - 140);
   const bottom = tl.y - 14 - room;
   if (bottom - 44 > 8) return { left, top: bottom, above: true };
-  return { left, top: Math.min(tl.y + box.h * cam.z + 12, view.h - 56), above: false };
+  // Below it, clear of the tool dock along the bottom…
+  const below = tl.y + box.h * cam.z + 12;
+  if (below + 44 < view.h - DOCK_ROOM) return { left, top: below, above: false };
+  // …or, for a selection filling the view, just inside the top of the part that's showing.
+  return { left, top: Math.min(Math.max(tl.y, 0) + 12, view.h - DOCK_ROOM - 56), above: false };
 }
 
 /** Check math's card: to the right of the region, else to its left, else over it. */

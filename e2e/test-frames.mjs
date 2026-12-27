@@ -60,7 +60,7 @@ const presentation = (id) => JSON.parse(sql(`select coalesce(presentation, 'null
 const panelOpen = (p) => p.$("[data-testid=slides-panel]");
 /** Open the Slides panel and let it finish sliding in. */
 async function openSlides(p) {
-  if (!(await panelOpen(p))) await p.click("[data-testid=slides-button]");
+  if (!(await panelOpen(p))) await pickMenu(p, "tools", "slides-button");
   await p.waitForSelector("[data-testid=slides-panel]");
   await sleep(400);
 }
@@ -211,7 +211,7 @@ await synced(page);
 check("deleting a slide removes its frame only", frames(id).length === 2 && elements(id).length === 5);
 
 // Double-clicking a frame's title shows it in the panel, ready to rename.
-await page.click("[data-testid=slides-button]");
+await pickMenu(page, "tools", "slides-button");
 await waitFor(async () => !(await panelOpen(page)));
 const f1now = byId(id, f1.id);
 await click(page, titleAt[0], titleAt[1], { count: 2 });
@@ -382,9 +382,9 @@ const phoneUser = await signUp(phone, { name: "Frame Phone" });
 sql(`insert into drawing_members (drawing_id, user_id, role) values ('${id}', '${phoneUser.id}', 'editor')`);
 await phone.goto(`${BASE}/drawings/${id}`, { waitUntil: "load" });
 await synced(phone);
-await phone.click("button[aria-label=More]");
+await phone.click("[data-testid=menu-all]");
 const [slidesItem] = await phone.$$("xpath/.//div[@role='menuitem'][contains(normalize-space(), 'Slides')]");
-check("on phones, Slides is in the More menu", !!slidesItem);
+check("on phones, Slides is in the one menu", !!slidesItem);
 await slidesItem.click();
 await phone.waitForSelector("[data-testid=slides-panel]");
 await sleep(500);
@@ -411,3 +411,10 @@ check("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}
