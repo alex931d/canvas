@@ -183,7 +183,7 @@ check(
 );
 check("and no lasso starts", !(await page.$("[data-tool=Lasso][aria-pressed=true]")));
 await closeDialog();
-await page.click("button[aria-label=Chemistry]");
+await pickMenu(page, "tools", "chemistry-button");
 await waitFor(upgradeFeature);
 check("the chemistry tools offer it too", (await upgradeFeature()) === "chemistry");
 check("and the chemistry panel stays shut", !(await page.$("[data-testid=molar-mass]")));
@@ -192,7 +192,7 @@ await page.click("button[aria-label=Share]");
 await waitFor(upgradeFeature);
 check("so does Share", (await upgradeFeature()) === "sharing");
 await closeDialog();
-await page.click("button[aria-label='Math tools']");
+await pickMenu(page, "tools", "math-tools-button");
 await waitFor(upgradeFeature);
 check("so do the geometry, trig and proof tools", (await upgradeFeature()) === "math-tools");
 check("and the math panel stays shut", !(await page.$("[data-testid=math-panel]")));
@@ -510,3 +510,10 @@ check("no page errors", problems.length === 0, problems.slice(0, 3).join(" | "))
 await browser.close();
 console.log(failures ? `\n${failures} failed` : "\nall passed");
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}

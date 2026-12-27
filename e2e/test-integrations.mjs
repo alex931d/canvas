@@ -99,7 +99,7 @@ await fetch(`${CLOUD}/_reset`, { method: "POST" });
 const openCloud = async () => {
   await page.goto(`${BASE}/drawings/${drawingId}`, { waitUntil: "load" });
   await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15000 });
-  await page.click("button[aria-label=Export]");
+  await page.click("[data-testid=menu-file]");
   await (await page.waitForSelector("[data-testid=menu-cloud]")).click();
   await page.waitForSelector("[data-testid=cloud-dialog]");
 };

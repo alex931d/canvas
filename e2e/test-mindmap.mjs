@@ -568,9 +568,9 @@ const added = await api("POST", `/drawings/${id}/items`, {
 const g = added.group;
 await api("POST", `/drawings/${id}/items`, { items: [{ type: "slide", title: "Linear equations", w: g.w + 160, h: g.h + 160 }], place: { x: g.x - 80, y: g.y - 80 } });
 const frame = elements().find((e) => e.type === "frame");
-await page.waitForFunction(() => document.querySelector("[data-testid=study-button]"));
+await page.waitForSelector("[data-testid=menu-study]");
 await sleep(800);
-await page.click("[data-testid=study-button]");
+await pickMenu(page, "study", "study-button");
 await page.waitForSelector("[data-testid=study-no-frame]");
 await page.$$eval("[data-testid=study-no-frame] button", (bs) => bs.find((b) => /Linear equations/.test(b.textContent))?.click());
 await page.waitForSelector("[data-testid=mindmap-frame]");
@@ -673,3 +673,10 @@ check("without the membership, the AI says so", (await ask(own.trim())) === 402 
 console.log(errors.length ? `page errors: ${errors.join(" | ")}` : "no page errors");
 await browser.close();
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}

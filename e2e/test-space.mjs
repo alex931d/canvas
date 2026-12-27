@@ -273,7 +273,7 @@ await api("POST", `/drawings/${drawingId}/items`, { items: [{ type: "slide", tit
 await page.goto(`${BASE}/drawings/${drawingId}`, { waitUntil: "load" });
 await page.waitForSelector("[data-testid=tool-dock]:not([aria-disabled=true])", { timeout: 15_000 });
 await sleep(500);
-await page.click("[data-testid=study-button]");
+await pickMenu(page, "study", "study-button");
 await page.waitForSelector("[data-testid=study-no-frame]");
 await page.$$eval("[data-testid=study-no-frame] button", (bs) => bs[0].click());
 await page.waitForSelector("[data-testid=study-test]");
@@ -349,3 +349,10 @@ check("no page errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}

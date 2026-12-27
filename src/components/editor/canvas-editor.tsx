@@ -2,8 +2,6 @@
 
 import {
   ArrowLeft,
-  ChevronDown,
-  Ellipsis,
   Eye,
   FileDown,
   FileImage,
@@ -30,6 +28,8 @@ import {
   Globe,
   History,
   Send,
+  Search,
+  Menu as MenuIcon,
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -51,9 +51,9 @@ import {
   Badge,
   Button,
   ConfirmDialog,
+  Kbd,
   Menu,
   MenuContent,
-  MenuItem,
   MenuSeparator,
   MenuTrigger,
   Tip,
@@ -67,6 +67,7 @@ import { AssetCache, inspectGif } from "@/lib/canvas/images";
 import { reorderSlides } from "@/lib/canvas/present";
 import { makeThumbnail, type RenderEnv } from "@/lib/canvas/render";
 import { ExportDialog } from "./export-dialog";
+import { BarItem, BarLabel, BarMenu } from "./top-bar";
 import { PublishDialog } from "./publish-dialog";
 import { StepThrough } from "./step-through";
 import { ReplayDialog } from "./replay-dialog";
@@ -1576,10 +1577,114 @@ export function CanvasEditor({
                   }
                 : null;
 
+  // ------------------------------------------------------------ the top bar's menus
+
+  /** Saving, sending and going back in time. */
+  const fileItems = (
+    <>
+      <BarItem Icon={FileImage} label="Export picture or PDF…" hint="The whole board, a frame or the selection" onSelect={openExport} data-testid="menu-export" />
+      {user ? (
+        <BarItem
+          Icon={Send}
+          label="Hand in…"
+          hint="To Canvas, Moodle or Google Classroom"
+          onSelect={() => setHandingIn([...selectionRef.current])}
+          data-testid="menu-handin"
+        />
+      ) : null}
+      {canPublish ? <BarItem Icon={Globe} label="Publish to the web…" hint="A public page anyone with the link can see" onSelect={openPublish} data-testid="menu-publish" /> : null}
+      <MenuSeparator />
+      <BarItem Icon={History} label="Replay how it was written" hint="Watch the board being drawn, stroke by stroke" onSelect={() => setReplay({ ids: null })} data-testid="menu-replay" />
+      {commentsOn ? (
+        <BarItem Icon={History} label="Version history" hint="See and restore earlier versions" onSelect={() => setHistoryOpen(true)} data-testid="menu-history" />
+      ) : null}
+      <MenuSeparator />
+      {commentsOn ? (
+        <BarItem Icon={CloudUpload} label="Back up to Google Drive or OneDrive" onSelect={() => setCloudOpen(true)} data-testid="menu-cloud" />
+      ) : null}
+      <BarItem Icon={FileDown} label="Download backup (.json)" onSelect={() => void downloadBackup()} data-testid="menu-download-backup" />
+      {readOnly ? null : <BarItem Icon={FileUp} label="Load backup…" onSelect={() => backupInputRef.current?.click()} data-testid="menu-load-backup" />}
+    </>
+  );
+
+  /** Subject toolkits and presenting: each opens a panel beside the board. */
+  const toolItems = (
+    <>
+      <BarItem
+        Icon={Sigma}
+        label="Math tools"
+        hint={locked("math-tools") ? "Triangles, trig, proofs and worksheets (members)" : "Triangles, exact trig values, two-column proofs and worksheets"}
+        on={mathOpen}
+        locked={locked("math-tools")}
+        onSelect={toggleMath}
+        data-testid="math-tools-button"
+      />
+      <BarItem
+        Icon={FlaskConical}
+        label="Chemistry"
+        hint={locked("chemistry") ? "Molar mass, balancing and more (members)" : "Molar mass, balancing, gas laws, solutions, the periodic table"}
+        on={chemOpen}
+        locked={locked("chemistry")}
+        onSelect={toggleChemistry}
+        data-testid="chemistry-button"
+      />
+      <MenuSeparator />
+      <BarItem
+        Icon={PresentationIcon}
+        label="Slides"
+        hint="Frames as slides: order them, pick a style, present"
+        on={slidesOpen}
+        onSelect={() => setSlidesOpen(!slidesOpen)}
+        data-testid="slides-button"
+      />
+    </>
+  );
+
+  /** The AI study tools. */
+  const studyItems = (
+    <>
+      <BarItem
+        Icon={BookOpenText}
+        label="Study"
+        hint={studyLocked ? "Summaries and tests (members)" : "Summarise a framed topic, make flashcards, be tested"}
+        on={studyOpen}
+        locked={studyLocked}
+        disabled={!ready}
+        onSelect={() => (studyOpen ? setStudyOpen(false) : openStudy(null))}
+        data-testid="study-button"
+        data-locked={studyLocked || undefined}
+      />
+      <BarItem
+        Icon={MessageCircleQuestion}
+        label="AI chat"
+        hint={chatLocked ? "Ask the AI about your work (members)" : "Ask the AI about your work; loop around part of it to show it"}
+        on={chatOpen}
+        locked={chatLocked}
+        disabled={!ready}
+        onSelect={() => setChatOpen(!chatOpen)}
+        data-testid="ai-chat-button"
+        data-locked={chatLocked || undefined}
+      />
+      <BarItem
+        Icon={Sparkles}
+        label="Check math"
+        hint="Loop around an equation and the AI checks each step"
+        locked={locked("math-check")}
+        disabled={!ready}
+        onSelect={startMathCheck}
+        data-testid="menu-check-math"
+      />
+      {readOnly ? null : (
+        <BarItem Icon={GraduationCap} label="Lecture to board" hint="Record or pick a lecture: notes, equations and flashcards" onSelect={() => runAction("lecture")} data-testid="menu-lecture" />
+      )}
+    </>
+  );
+
   return (
     <div className="flex min-h-dvh flex-col">
       <main className="flex h-dvh min-w-0 flex-1 flex-col gap-3 p-3 md:gap-4 md:px-6 md:pt-5 md:pb-5">
         <header className="flex items-center gap-2 md:gap-3">
+          {/* Left: back, the title, and where it's saved. */}
           <Button asChild variant="ghost" size="icon-md" aria-label="All drawings">
             <Link href={browser && !user ? "/local" : "/"}>
               <ArrowLeft />
@@ -1600,76 +1705,13 @@ export function CanvasEditor({
             readOnly={readOnly}
             maxLength={120}
             aria-label="Drawing title"
-            className="headline min-w-28 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-2xl outline-none sm:text-[28px] md:-ml-2 md:text-[34px] [&:not([readonly])]:hover:bg-card/60 [&:not([readonly])]:focus-visible:bg-card [&:not([readonly])]:focus-visible:ring-2 [&:not([readonly])]:focus-visible:ring-ring"
+            className="headline min-w-24 flex-1 truncate rounded-lg bg-transparent px-2 py-1 text-2xl outline-none sm:text-[28px] md:-ml-2 md:text-[32px] [&:not([readonly])]:hover:bg-card/60 [&:not([readonly])]:focus-visible:bg-card [&:not([readonly])]:focus-visible:ring-2 [&:not([readonly])]:focus-visible:ring-ring"
           />
-
-          <PeerAvatars peers={peers} />
-          {!browser && user ? (
-            <StudySessionButton
-              study={study}
-              peopleHere={new Set(peers.map((p) => p.userId)).size}
-              onOpenChat={() => setTalkOpen(true)}
-              className="max-sm:hidden"
-            />
-          ) : null}
-
-          {commentsOn ? (
-            <Tip content={commentMode ? "Done commenting" : "Pin a comment to the board"}>
-              <Button
-                variant="light"
-                size="icon-md"
-                className="relative size-10 shrink-0"
-                onClick={() => {
-                  setCommentMode(!commentMode);
-                  setCommentDraft(null);
-                }}
-                aria-label={`Comments${openThreads ? `, ${openThreads} open` : ""}`}
-                aria-pressed={commentMode}
-                data-testid="comments-button"
-              >
-                <MessageSquareText />
-                {openThreads ? (
-                  <span
-                    className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-green px-1 text-[11px] font-bold text-white ring-2 ring-background"
-                    data-testid="comments-count"
-                  >
-                    {openThreads > 9 ? "9+" : openThreads}
-                  </span>
-                ) : null}
-              </Button>
-            </Tip>
-          ) : null}
-
-          {browser || !chatShown ? null : (
-            <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
-              <Button
-                variant="light"
-                size="icon-md"
-                className="relative size-10 shrink-0"
-                onClick={() => setTalkOpen(!talkOpen)}
-                aria-label={talk.unread ? `Chat, ${talk.unread} new` : "Chat"}
-                aria-pressed={talkOpen}
-                data-testid="drawing-chat-button"
-              >
-                <MessagesSquare />
-                {talk.unread ? (
-                  <span
-                    className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[11px] font-bold text-white ring-2 ring-background"
-                    data-testid="drawing-chat-unread"
-                  >
-                    {talk.unread > 9 ? "9+" : talk.unread}
-                  </span>
-                ) : null}
-              </Button>
-            </Tip>
-          )}
-
           {role === "viewer" ? (
-            <Badge tone="neutral" className="h-8 gap-1.5 px-3 text-sm shadow-none max-sm:hidden">
+            <Badge tone="neutral" className="h-8 shrink-0 gap-1.5 px-3 text-sm shadow-none max-lg:hidden">
               <Eye /> View only
             </Badge>
           ) : null}
-
           {browser ? (
             <BrowserSavePopover
               status={browserStatus}
@@ -1692,237 +1734,160 @@ export function CanvasEditor({
             />
           )}
 
-          <Tip
-            content={
-              locked("sharing")
-                ? "Drawing together is part of the membership"
-                : browser
-                  ? "Move it to your account to share it"
-                  : role === "owner"
-                    ? "Invite people to draw with you, live"
-                    : `Shared by ${ownerName ?? "the owner"}`
-            }
-          >
-            <Button variant="light" className={cn(BAR_BUTTON, "max-sm:hidden")} onClick={share} aria-label="Share">
-              <Share2 /> <span className="max-lg:hidden">Share</span>
-              {locked("sharing") ? <Lock className="size-3.5 opacity-60 max-lg:hidden" aria-label="Members" /> : null}
-            </Button>
-          </Tip>
+          {/* Middle: the menus, by what they're for, and finding any tool by name. */}
+          <nav aria-label="Board menus" className="flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-border bg-card p-1 max-lg:hidden" data-testid="top-menus">
+            <BarMenu label="File" testId="menu-file">
+              {fileItems}
+            </BarMenu>
+            <BarMenu label="Tools" testId="menu-tools" active={mathOpen || chemOpen || slidesOpen}>
+              {toolItems}
+            </BarMenu>
+            <BarMenu label="Study" testId="menu-study" active={studyOpen || chatOpen}>
+              {studyItems}
+            </BarMenu>
+            <Tip content="Find any tool by name (/ or ⌘K)">
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm text-grey-500 outline-none hover:bg-muted hover:text-grey-900 focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label="Find a tool"
+                data-testid="find-tool"
+              >
+                <Search className="size-4" aria-hidden />
+                <span className="max-xl:hidden">Find a tool</span>
+                <Kbd className="max-xl:hidden">/</Kbd>
+              </button>
+            </Tip>
+          </nav>
 
-          <Menu>
-            <MenuTrigger asChild>
-              <Button variant="light" className={cn(BAR_BUTTON, "max-sm:hidden")} aria-label="Export">
-                <FileDown className="sm:hidden" />
-                <span className="max-sm:hidden">Export</span>
-                <ChevronDown className="max-sm:hidden" />
+          {/* Right: the people on it, sharing, checking maths, you. */}
+          <div className="flex shrink-0 items-center gap-1.5 md:gap-2" aria-label="People">
+            <PeerAvatars peers={peers} />
+            {!browser && user ? (
+              <StudySessionButton study={study} peopleHere={new Set(peers.map((p) => p.userId)).size} onOpenChat={() => setTalkOpen(true)} className="max-lg:hidden" />
+            ) : null}
+            {commentsOn ? (
+              <Tip content={commentMode ? "Done commenting" : "Pin a comment to the board"}>
+                <Button
+                  variant="light"
+                  size="icon-md"
+                  className="relative size-10 shrink-0 max-lg:hidden"
+                  onClick={() => {
+                    setCommentMode(!commentMode);
+                    setCommentDraft(null);
+                  }}
+                  aria-label={`Comments${openThreads ? `, ${openThreads} open` : ""}`}
+                  aria-pressed={commentMode}
+                  data-testid="comments-button"
+                >
+                  <MessageSquareText />
+                  {openThreads ? (
+                    <span
+                      className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-green px-1 text-[11px] font-bold text-white ring-2 ring-background"
+                      data-testid="comments-count"
+                    >
+                      {openThreads > 9 ? "9+" : openThreads}
+                    </span>
+                  ) : null}
+                </Button>
+              </Tip>
+            ) : null}
+            {browser || !chatShown ? null : (
+              <Tip content={talk.unread ? `${talk.unread} new message${talk.unread === 1 ? "" : "s"}` : "Chat with the people on this drawing"}>
+                <Button
+                  variant="light"
+                  size="icon-md"
+                  className="relative size-10 shrink-0"
+                  onClick={() => setTalkOpen(!talkOpen)}
+                  aria-label={talk.unread ? `Chat, ${talk.unread} new` : "Chat"}
+                  aria-pressed={talkOpen}
+                  data-testid="drawing-chat-button"
+                >
+                  <MessagesSquare />
+                  {talk.unread ? (
+                    <span
+                      className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-red px-1 text-[11px] font-bold text-white ring-2 ring-background"
+                      data-testid="drawing-chat-unread"
+                    >
+                      {talk.unread > 9 ? "9+" : talk.unread}
+                    </span>
+                  ) : null}
+                </Button>
+              </Tip>
+            )}
+            <Tip
+              content={
+                locked("sharing")
+                  ? "Drawing together is part of the membership"
+                  : browser
+                    ? "Move it to your account to share it"
+                    : role === "owner"
+                      ? "Invite people to draw with you, live"
+                      : `Shared by ${ownerName ?? "the owner"}`
+              }
+            >
+              <Button variant="light" className={cn(BAR_BUTTON, "max-lg:hidden")} onClick={share} aria-label="Share">
+                <Share2 /> <span className="max-lg:hidden">Share</span>
+                {locked("sharing") ? <Lock className="size-3.5 opacity-60 max-lg:hidden" aria-label="Members" /> : null}
               </Button>
-            </MenuTrigger>
-            <MenuContent align="end" className="w-56">
-              <MenuItem onSelect={openExport} data-testid="menu-export">
-                <FileImage /> Export picture or PDF…
-              </MenuItem>
-              {user ? (
-                <MenuItem onSelect={() => setHandingIn([...selectionRef.current])} data-testid="menu-handin">
-                  <Send /> Hand in to Canvas, Moodle or Classroom…
-                </MenuItem>
-              ) : null}
-              <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
-                <History /> Replay how it was written
-              </MenuItem>
-              {commentsOn ? (
-                <>
-                  <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
-                    <History /> Version history
-                  </MenuItem>
-                  <MenuItem onSelect={() => setCloudOpen(true)} data-testid="menu-cloud">
-                    <CloudUpload /> Back up to Google Drive or OneDrive
-                  </MenuItem>
-                </>
-              ) : null}
-              {canPublish ? (
-                <MenuItem onSelect={openPublish} data-testid="menu-publish">
-                  <Globe /> Publish to the web…
-                </MenuItem>
-              ) : null}
-              <MenuItem onSelect={() => void downloadBackup()}>
-                <FileDown /> Download backup (.json)
-              </MenuItem>
-              {readOnly ? null : (
-                <>
-                  <MenuSeparator />
-                  <MenuItem onSelect={() => backupInputRef.current?.click()}>
-                    <FileUp /> Load backup…
-                  </MenuItem>
-                </>
-              )}
-            </MenuContent>
-          </Menu>
+            </Tip>
 
-          <Tip content="Frames on the canvas as slides: order them, pick a style, present">
-            <Button
-              variant="light"
-              className={cn(BAR_BUTTON, "max-sm:hidden")}
-              onClick={() => setSlidesOpen(!slidesOpen)}
-              aria-label="Slides"
-              aria-pressed={slidesOpen}
-              data-testid="slides-button"
+            {/* Phones and tablets: every menu in one, so nothing's cut off. */}
+            <Menu>
+              <MenuTrigger asChild>
+                <Button variant="light" className={cn(BAR_BUTTON, "lg:hidden")} aria-label="Menu" data-testid="menu-all">
+                  <MenuIcon />
+                </Button>
+              </MenuTrigger>
+              <MenuContent align="end" className="max-h-[80vh] w-[min(20rem,calc(100vw-1rem))] overflow-y-auto">
+                <BarItem Icon={Search} label="Find a tool" hint="Every tool, by name" shortcut="/" onSelect={() => setSearchOpen(true)} />
+                <MenuSeparator />
+                <BarLabel>Study</BarLabel>
+                {studyItems}
+                <MenuSeparator />
+                <BarLabel>Tools</BarLabel>
+                {toolItems}
+                <MenuSeparator />
+                <BarLabel>Together</BarLabel>
+                <BarItem Icon={Share2} label="Share" hint="Invite people to draw with you, live" locked={locked("sharing")} onSelect={share} />
+                {commentsOn ? (
+                  <BarItem
+                    Icon={MessageSquareText}
+                    label={commentMode ? "Done commenting" : "Comments"}
+                    hint={openThreads ? `${openThreads} open` : "Pin a comment to the board"}
+                    onSelect={() => {
+                      setCommentMode(!commentMode);
+                      setCommentDraft(null);
+                    }}
+                  />
+                ) : null}
+                <MenuSeparator />
+                <BarLabel>File</BarLabel>
+                {fileItems}
+              </MenuContent>
+            </Menu>
+
+            <Tip
+              content={
+                locked("math-check")
+                  ? "Checking math is part of the membership"
+                  : "Draw a loop around an equation and the AI checks each step"
+              }
             >
-              <PresentationIcon /> <span className="max-2xl:hidden">Slides</span>
-            </Button>
-          </Tip>
-
-          <Tip
-            content={
-              locked("math-tools")
-                ? "The geometry, trig, proof and worksheet tools are part of the membership"
-                : "Triangles, exact trig values, two-column proofs and worksheets"
-            }
-          >
-            <Button
-              variant="light"
-              className={cn(BAR_BUTTON, "max-sm:hidden")}
-              onClick={toggleMath}
-              aria-label="Math tools"
-              aria-pressed={mathOpen}
-              data-testid="math-tools-button"
-            >
-              <Sigma /> <span className="max-2xl:hidden">Math</span>
-              {locked("math-tools") ? <Lock className="size-3.5 opacity-60 max-2xl:hidden" aria-label="Members" /> : null}
-            </Button>
-          </Tip>
-
-          <Tip
-            content={
-              locked("chemistry")
-                ? "The chemistry tools are part of the membership"
-                : "Molar mass, balancing, amounts, gas laws, solutions and the periodic table"
-            }
-          >
-            <Button
-              variant="light"
-              className={cn(BAR_BUTTON, "max-sm:hidden")}
-              onClick={toggleChemistry}
-              aria-label="Chemistry"
-              aria-pressed={chemOpen}
-            >
-              <FlaskConical /> <span className="max-2xl:hidden">Chemistry</span>
-              {locked("chemistry") ? <Lock className="size-3.5 opacity-60 max-2xl:hidden" aria-label="Members" /> : null}
-            </Button>
-          </Tip>
-
-          {/* Phones: Share, Export, Math and Chemistry share one menu, so the title has room. */}
-          <Menu>
-            <MenuTrigger asChild>
-              <Button variant="light" className={cn(BAR_BUTTON, "sm:hidden")} aria-label="More">
-                <Ellipsis />
+              <Button
+                className={cn(BAR_BUTTON, "bg-green hover:bg-green/85")}
+                onClick={startMathCheck}
+                disabled={!ready}
+                aria-label="Check math"
+                data-locked={locked("math-check") || undefined}
+              >
+                <Sparkles /> <span className="max-lg:hidden">Check math</span>
+                {locked("math-check") ? <Lock className="size-3.5 opacity-80 max-lg:hidden" aria-label="Members" /> : null}
               </Button>
-            </MenuTrigger>
-            <MenuContent align="end" className="w-56">
-              <MenuItem onSelect={share}>
-                <Share2 /> Share
-                {locked("sharing") ? <Lock className="ml-auto size-3.5 opacity-60" aria-label="Members" /> : null}
-              </MenuItem>
-              <MenuItem onSelect={() => setSlidesOpen(!slidesOpen)}>
-                <PresentationIcon /> {slidesOpen ? "Close slides" : "Slides"}
-              </MenuItem>
-              <MenuItem onSelect={toggleMath}>
-                <Sigma /> {mathOpen ? "Close math tools" : "Math tools"}
-                {locked("math-tools") ? <Lock className="ml-auto size-3.5 opacity-60" aria-label="Members" /> : null}
-              </MenuItem>
-              <MenuItem onSelect={toggleChemistry}>
-                <FlaskConical /> {chemOpen ? "Close chemistry" : "Chemistry"}
-                {locked("chemistry") ? <Lock className="ml-auto size-3.5 opacity-60" aria-label="Members" /> : null}
-              </MenuItem>
-              {commentsOn ? (
-                <>
-                  <MenuItem onSelect={() => setHistoryOpen(true)} data-testid="menu-history">
-                    <History /> Version history
-                  </MenuItem>
-                  <MenuItem onSelect={() => setCloudOpen(true)} data-testid="menu-cloud">
-                    <CloudUpload /> Back up to Google Drive or OneDrive
-                  </MenuItem>
-                </>
-              ) : null}
-              <MenuSeparator />
-              <MenuItem onSelect={openExport} data-testid="menu-export">
-                <FileImage /> Export picture or PDF…
-              </MenuItem>
-              {user ? (
-                <MenuItem onSelect={() => setHandingIn([...selectionRef.current])} data-testid="menu-handin">
-                  <Send /> Hand in to Canvas, Moodle or Classroom…
-                </MenuItem>
-              ) : null}
-              <MenuItem onSelect={() => setReplay({ ids: null })} data-testid="menu-replay">
-                <History /> Replay how it was written
-              </MenuItem>
-              {canPublish ? (
-                <MenuItem onSelect={openPublish} data-testid="menu-publish">
-                  <Globe /> Publish to the web…
-                </MenuItem>
-              ) : null}
-              <MenuItem onSelect={() => void downloadBackup()}>
-                <FileDown /> Download backup (.json)
-              </MenuItem>
-              {readOnly ? null : (
-                <MenuItem onSelect={() => backupInputRef.current?.click()}>
-                  <FileUp /> Load backup…
-                </MenuItem>
-              )}
-            </MenuContent>
-          </Menu>
+            </Tip>
 
-          <Tip content={studyLocked ? "Summaries and tests are part of the membership" : "Summarise a framed topic, make flashcards, be tested"}>
-            <Button
-              variant="light"
-              className={cn(BAR_BUTTON, "max-sm:hidden")}
-              onClick={() => (studyOpen ? setStudyOpen(false) : openStudy(null))}
-              disabled={!ready}
-              aria-label="Study"
-              aria-pressed={studyOpen}
-              data-testid="study-button"
-              data-locked={studyLocked || undefined}
-            >
-              <BookOpenText /> <span className="max-2xl:hidden">Study</span>
-              {studyLocked ? <Lock className="size-3.5 opacity-80 max-2xl:hidden" aria-label="Members" /> : null}
-            </Button>
-          </Tip>
-
-          <Tip content={chatLocked ? "The AI chat is part of the membership" : "Ask the AI about your work"}>
-            <Button
-              variant="light"
-              className={BAR_BUTTON}
-              onClick={() => setChatOpen(!chatOpen)}
-              disabled={!ready}
-              aria-label="AI chat"
-              aria-pressed={chatOpen}
-              data-testid="ai-chat-button"
-              data-locked={chatLocked || undefined}
-            >
-              <MessageCircleQuestion /> <span className="max-2xl:hidden">AI chat</span>
-              {chatLocked ? <Lock className="size-3.5 opacity-80 max-2xl:hidden" aria-label="Members" /> : null}
-            </Button>
-          </Tip>
-
-          <Tip
-            content={
-              locked("math-check")
-                ? "Checking math is part of the membership"
-                : "Draw a loop around an equation and the AI checks each step"
-            }
-          >
-            <Button
-              className={cn(BAR_BUTTON, "bg-green hover:bg-green/85")}
-              onClick={startMathCheck}
-              disabled={!ready}
-              aria-label="Check math"
-              data-locked={locked("math-check") || undefined}
-            >
-              <Sparkles /> <span className="max-sm:hidden">Check math</span>
-              {locked("math-check") ? <Lock className="size-3.5 opacity-80 max-sm:hidden" aria-label="Members" /> : null}
-            </Button>
-          </Tip>
-
-          {user ? <HeaderUserMenu user={user} /> : <GuestMenu next={`/local/${id}`} />}
+            {user ? <HeaderUserMenu user={user} /> : <GuestMenu next={`/local/${id}`} />}
+          </div>
         </header>
 
         {banner ? (

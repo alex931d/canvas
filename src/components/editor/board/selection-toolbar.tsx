@@ -160,7 +160,12 @@ export function SelectionToolbar({
     const fits = Math.min(Math.max(left, 8), Math.max(8, box.clientWidth - w - 8));
     bar.style.marginLeft = `${Math.round(fits - left)}px`;
     // Above the selection: the bar's bottom edge sits at `top`, however many rows it wraps onto.
-    bar.style.marginTop = position.above ? `${-bar.offsetHeight}px` : "0px";
+    // Never past the top of the board, even when it wraps onto more rows than were allowed for.
+    // Below: never under the tool dock, even with more rows than were allowed for.
+    const roomBelow = (bar.offsetParent?.clientHeight ?? Infinity) - 84;
+    bar.style.marginTop = position.above
+      ? `${Math.max(-bar.offsetHeight, 8 - position.top)}px`
+      : `${Math.min(0, roomBelow - (position.top + bar.offsetHeight))}px`;
   });
   const lockIcon = studyLocked ? <Lock className="size-3.5 opacity-80" aria-label="Members" /> : null;
   return (

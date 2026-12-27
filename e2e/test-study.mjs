@@ -303,7 +303,7 @@ for (let i = 0; i < 4; i++) await page.mouse.wheel({ deltaY: -600 });
 await sleep(300);
 
 // ------------------------------------------------------------ chemistry panel
-await page.click("button[aria-label=Chemistry]");
+await pickMenu(page, "tools", "chemistry-button");
 const panel = "[data-ui=side-panel]";
 await page.waitForSelector(panel);
 await sleep(500); // let it slide in
@@ -509,3 +509,10 @@ const real = errors.filter((e) => !/40[0-4]|422|status of 4/.test(e));
 console.log("\nerrors:", real.length ? real : "none");
 await browser.close();
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}

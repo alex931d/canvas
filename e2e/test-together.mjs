@@ -516,7 +516,7 @@ const workId = sql(
 );
 await page.goto(`${BASE}/drawings/${workId}`, { waitUntil: "load" });
 await ready(page);
-await page.click("button[aria-label=Export]");
+await page.click("[data-testid=menu-file]");
 await page.waitForSelector("[data-testid=menu-replay]");
 await tap(page, "[data-testid=menu-replay]");
 await page.waitForSelector("[data-testid=replay]");
@@ -680,7 +680,7 @@ const handinId = sql(
 await page.goto(`${BASE}/drawings/${handinId}`, { waitUntil: "load" });
 await ready(page);
 const openHandin = async () => {
-  await page.click("button[aria-label=Export]");
+  await page.click("[data-testid=menu-file]");
   await page.waitForSelector("[data-testid=menu-handin]");
   await tap(page, "[data-testid=menu-handin]");
   await page.waitForSelector("[data-testid=handin-dialog]");

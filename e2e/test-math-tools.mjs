@@ -82,7 +82,7 @@ const id = page.url().split("/drawings/")[1];
 await synced();
 
 // ------------------------------------------------------------ triangles
-await page.click("[data-testid=math-tools-button]");
+await pickMenu(page, "tools", "math-tools-button");
 await page.waitForSelector("[data-testid=math-panel]");
 await sleep(500);
 check("members open the math tools", /Solve triangles/.test(await panelText()));
@@ -259,7 +259,7 @@ check("with the AI's marks", proofTexts.includes("✗") && proofTexts.filter((t)
 // ------------------------------------------------------------ worksheets
 // Two equations on the drawing first, with the equation tool.
 await page.keyboard.press("Escape");
-await page.click("[data-testid=math-tools-button]");
+await pickMenu(page, "tools", "math-tools-button");
 await waitFor(async () => !(await page.$("[data-testid=math-panel]")), 3000);
 const board = await page.$eval("[data-testid=board]", (el) => {
   const r = el.getBoundingClientRect();
@@ -375,3 +375,10 @@ check("no page errors", errors.length === 0, errors.slice(0, 3).join(" | "));
 await browser.close();
 console.log(failures ? `\n${failures} FAILED` : "\nall passed");
 process.exit(failures ? 1 : 0);
+
+/** Choose an entry from one of the board's top bar menus (File, Tools or Study). */
+async function pickMenu(p, menu, item) {
+  await p.click(`[data-testid=menu-${menu}]`);
+  await p.waitForSelector(`[data-testid=${item}]`, { visible: true });
+  await p.click(`[data-testid=${item}]`);
+}
